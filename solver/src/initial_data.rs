@@ -387,4 +387,50 @@ mod tests {
         assert!((m1 / m2).log2() > 3.0, "momentum constraint not converging");
         assert!((h1 / h2).log2() > 3.0, "Hamiltonian constraint not converging");
     }
+
+    /// Test X1 (initial data): in the weak-field limit the nonlinear data
+    /// agree with the linear code's consistent data. Linear theory gives
+    /// h_ij = ½ δ_ij h̄_00 = −8π ∇⁻²ρ δ_ij; the nonlinear conformally flat data
+    /// give γ_ij − δ_ij = (ψ⁴ − 1) δ_ij ≈ 4(ψ − 1) δ_ij = −8π ∇⁻²ρ δ_ij. Their
+    /// relative difference is a nonlinear O(ε) effect, so halving the field
+    /// amplitude A (ε ∝ A²) must divide it by ≈ 4.
+    #[test]
+    fn weak_field_limit_matches_linear_code() {
+        use crate::linear::{set_consistent_gravity_data, sym_index, GravitySource, LinearBoundary, LinearGrid, LIN_FIELDS, OFF_E, OFF_H};
+        let (n, half, s) = (33, 6.0, 1.0);
+        let h = 2.0 * half / (n - 1) as f64;
+        let rel = |amp: f64| {
+            let em = pulse(amp, s);
+            let rho_bar = conformal_energy_density(n, h, em);
+            let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100);
+            let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
+            lin.fill(|x| {
+                let (e, _) = em(x);
+                let mut r = [0.0; LIN_FIELDS];
+                r[OFF_E..OFF_E + 3].copy_from_slice(&e);
+                r
+            });
+            set_consistent_gravity_data(&mut lin, 0.0, GravitySource::Electromagnetic);
+            let (mut diff, mut scale): (f64, f64) = (0.0, 0.0);
+            for ix in 0..n {
+                for iy in 0..n {
+                    for iz in 0..n {
+                        let x = lin.point(ix, iy, iz);
+                        if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > 9.0 {
+                            continue;
+                        }
+                        let h_xx = 0.5 * lin.get(ix, iy, iz, OFF_H + sym_index(0, 0));
+                        let nonlin = data.psi[(ix * n + iy) * n + iz].powi(4) - 1.0;
+                        diff = diff.max((nonlin - h_xx).abs());
+                        scale = scale.max(h_xx.abs());
+                    }
+                }
+            }
+            diff / scale
+        };
+        let (r1, r2) = (rel(0.3), rel(0.15));
+        println!("X1 (initial data): relative difference nonlinear vs linear {r1:.3e} (A = 0.3), {r2:.3e} (A = 0.15), ratio {:.2}", r1 / r2);
+        assert!(r1 < 0.05, "not in the weak-field regime");
+        assert!((r1 / r2 - 4.0).abs() < 0.4, "difference does not scale like ε ∝ A²");
+    }
 }
