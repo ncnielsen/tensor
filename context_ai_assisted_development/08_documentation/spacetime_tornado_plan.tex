@@ -1,0 +1,829 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\pd}{\partial}
+\newcommand{\verdict}[1]{\textbf{#1}}
+
+\title{The Spacetime Tornado\\[4pt]
+\large Goal, science, research plan, software plan and progress}
+\author{Tensor project --- planning document}
+\date{4 December 2026 (version 2)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This document restates the goal of the spacetime-tornado project, sets out the
+physics needed to test it, reviews the current simulation plan against that goal,
+and replaces it with a new plan, written as if starting from scratch. The new plan
+is split into a science plan (no code) and a software plan with test cases. The
+last section records how far the existing code base has come and which parts of it
+carry over.
+
+The main conclusion is that the current plan is sound engineering but cannot yet
+answer the scientific question. It has no defined observable for ``a tornado''. It
+drives the field equations with a source that violates energy--momentum
+conservation. It uses reflecting boundaries that act as artificial mirrors and
+could produce a false positive. And it has no strategy for the roughly $10^{-38}$
+amplitudes involved. The new plan turns the article's idea into falsifiable
+hypotheses, establishes a linear baseline first, and only then runs nonlinear
+Einstein--Maxwell simulations at scaled amplitudes.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%======================================================================
+\section{The goal}
+%======================================================================
+
+\subsection{The idea in the article}
+
+The motivating article (\emph{Artificial spacetime manipulation --- or how to create
+a spacetime tornado}, N.\,C.~Nielsen) argues as follows.
+
+\begin{enumerate}
+  \item Gravity is spacetime curvature, and every form of energy sources it through
+        Einstein's field equations $G_{\mu\nu} = 8\pi G c^{-4}\, T_{\mu\nu}$.
+  \item Gravity is extremely weak: no energy source available on Earth can produce
+        measurable curvature \emph{instantaneously}.
+  \item A laser avoids the same kind of limit by \emph{storage and pumping}: mirrors
+        trap light, and energy is added over a long time until it reaches a large
+        steady state.
+  \item Spacetime cannot be reflected by a material mirror, but curvature interacts
+        with curvature. If gravitational waves behave like waves in a fluid, they
+        can interfere constructively.
+  \item A ring of electromagnetic emitters, switched in a software-controlled
+        rotating sequence, could produce constructively interfering gravitational
+        waves that set spacetime rotating. Pumping more energy in would build a
+        tornado-like rotating structure.
+  \item This should first be demonstrated in a computer simulation of Einstein's
+        and Maxwell's equations; a physical prototype would come later.
+\end{enumerate}
+
+\subsection{The goal stated precisely}
+
+To be testable by simulation, the idea has to be expressed as a set of separate
+claims. Each one has a different scientific status.
+
+\begin{description}
+  \item[H1 --- Interference.] A phased ring of time-varying electromagnetic sources
+        produces gravitational radiation whose pattern can be controlled
+        (constructive in chosen directions, carrying a chosen azimuthal mode $m$).
+  \item[H2 --- Rotation.] That radiation, and the electromagnetic field itself,
+        carry angular momentum. The spacetime near the array therefore acquires a
+        rotational (frame-dragging, gravitomagnetic) component.
+  \item[H3 --- Accumulation.] Repeated, correctly timed pumping makes the
+        gravitational energy and angular momentum stored in a bounded region grow
+        \emph{beyond} what the same sources would produce by linear superposition.
+        In other words, spacetime itself acts as the storage medium (the
+        ``mirrors'').
+  \item[H4 --- Practicality.] The amplitudes reachable with realistic
+        electromagnetic sources make the accumulated effect large enough to matter,
+        either directly or through a threshold or runaway mechanism.
+\end{description}
+
+\noindent
+The \emph{spacetime tornado} is defined operationally as a region in which the
+frame-dragging angular velocity $\omega$ and the quasi-local angular momentum $J$
+of the gravitational field (Section~\ref{sec:observables}) grow under pumping and
+persist after pumping stops.
+
+\paragraph{Goal of the simulation project.} Determine, quantitatively and with
+controlled numerical error, whether H1--H3 hold in general relativity coupled to
+Maxwell electrodynamics, and estimate the energy requirements behind H4. A clear
+\emph{negative} result (``in GR, a pump of this type does not accumulate; here is
+why and by how much'') counts as a successful outcome of the project.
+
+%======================================================================
+\section{The science}
+%======================================================================
+
+\subsection{Field equations and units}
+
+We use geometric units $G = c = 1$ and Gaussian electromagnetic units, with
+signature $(-,+,+,+)$. The coupled Einstein--Maxwell system is
+\begin{align}
+  G_{\mu\nu} &= 8\pi\,\bigl(T^{\mathrm{EM}}_{\mu\nu} + T^{\mathrm{drv}}_{\mu\nu}\bigr), \\
+  \nabla_\nu F^{\mu\nu} &= 4\pi J^\mu, \qquad \nabla_{[\lambda} F_{\mu\nu]} = 0, \\
+  T^{\mathrm{EM}}_{\mu\nu} &= \frac{1}{4\pi}\Bigl(F_{\mu\alpha}F_\nu{}^{\alpha}
+      - \tfrac14 g_{\mu\nu} F_{\alpha\beta}F^{\alpha\beta}\Bigr),
+\end{align}
+where $T^{\mathrm{drv}}$ is the stress--energy of whatever material carries the
+driving currents $J^\mu$ (the ``emitters'').
+
+\paragraph{Consistency (the Bianchi identity).} Because $\nabla_\mu G^{\mu\nu}
+\equiv 0$, the field equations can only be solved if the \emph{total} source is
+conserved, $\nabla_\mu T^{\mu\nu} = 0$. For the electromagnetic part alone,
+\begin{equation}
+  \nabla_\mu T_{\mathrm{EM}}^{\mu\nu} = -F^{\nu}{}_{\lambda} J^{\lambda},
+\end{equation}
+the Lorentz force density on the currents. Two consequences follow:
+(i) the electromagnetic field must obey Maxwell's equations, so it cannot be
+prescribed arbitrarily; and (ii) wherever currents flow, the momentum they exchange
+with the field must be accounted for in $T^{\mathrm{drv}}$. Without both, the
+constraint equations are violated at the source, and the result is not a solution
+of general relativity.
+
+\subsection{3+1 (ADM) decomposition}
+
+Spacetime is foliated into spatial slices with line element
+\begin{equation}
+  \dd s^2 = -\alpha^2\dd t^2 + \gamma_{ij}(\dd x^i + \beta^i\dd t)(\dd x^j + \beta^j \dd t),
+\end{equation}
+with lapse $\alpha$, shift $\beta^i$, spatial metric $\gamma_{ij}$ and extrinsic
+curvature $K_{ij}$. The matter enters through its projections onto the normal
+observer $n^\mu$:
+\begin{equation}
+  \rho = n^\mu n^\nu T_{\mu\nu},\quad
+  j_i = -\gamma_i{}^\mu n^\nu T_{\mu\nu},\quad
+  S_{ij} = \gamma_i{}^\mu\gamma_j{}^\nu T_{\mu\nu},\quad S = \gamma^{ij}S_{ij}.
+\end{equation}
+The ADM evolution equations are
+\begin{align}
+  \pd_t\gamma_{ij} &= -2\alpha K_{ij} + \mathcal{L}_\beta \gamma_{ij}, \\
+  \pd_t K_{ij} &= -D_iD_j\alpha + \alpha\bigl(R_{ij} + K K_{ij} - 2K_{ik}K^k{}_j\bigr)
+     - 8\pi\alpha\Bigl(S_{ij} - \tfrac12\gamma_{ij}(S-\rho)\Bigr) + \mathcal{L}_\beta K_{ij},
+\end{align}
+and every slice must satisfy the Hamiltonian and momentum constraints
+\begin{equation}
+  \mathcal{H} \equiv R + K^2 - K_{ij}K^{ij} - 16\pi\rho = 0, \qquad
+  \mathcal{M}_i \equiv D_j\bigl(K^j{}_i - \delta^j{}_i K\bigr) - 8\pi j_i = 0.
+\end{equation}
+
+\paragraph{Why plain ADM is not enough.} As a system of evolution equations, ADM is
+only weakly hyperbolic: small constraint violations (unavoidable at the level of
+truncation error) can grow without bound. Production codes use the BSSN formulation
+or its constraint-damped relative Z4c, with \emph{1+log} slicing
+$\pd_t\alpha = \beta^k\pd_k\alpha - 2\alpha K$ and a Gamma-driver shift. Geodesic
+slicing ($\alpha=1$, $\beta^i=0$) forms coordinate caustics wherever there is
+positive curvature. It is a test configuration only.
+
+\subsection{Maxwell's equations in 3+1 form}
+
+With $E^i = F^{i\mu}n_\mu$ and $B^i = \tfrac12\epsilon^{ijk}F_{jk}$ measured by the
+normal observer,
+\begin{align}
+  \pd_t E^i &= \epsilon^{ijk}D_j(\alpha B_k) - 4\pi\alpha J^i + \alpha K E^i + \mathcal{L}_\beta E^i, \\
+  \pd_t B^i &= -\epsilon^{ijk}D_j(\alpha E_k) + \alpha K B^i + \mathcal{L}_\beta B^i,
+\end{align}
+with constraints $D_iE^i = 4\pi\rho_e$ and $D_iB^i = 0$. The electromagnetic matter
+terms are
+\begin{equation}
+  \rho = \frac{E^2+B^2}{8\pi},\quad
+  j_i = \frac{(\mathbf{E}\times\mathbf{B})_i}{4\pi},\quad
+  S_{ij} = \frac{1}{4\pi}\Bigl[-E_iE_j - B_iB_j + \tfrac12\gamma_{ij}(E^2+B^2)\Bigr],
+  \quad S = \rho .
+\end{equation}
+
+\subsection{Weak fields: linearized gravity and gravitomagnetism}
+
+Writing $g_{\mu\nu} = \eta_{\mu\nu} + h_{\mu\nu}$ with $|h|\ll1$, the trace-reversed
+perturbation $\bar h_{\mu\nu} = h_{\mu\nu}-\tfrac12\eta_{\mu\nu}h$ satisfies, in Lorenz
+gauge $\pd^\mu\bar h_{\mu\nu}=0$,
+\begin{equation}
+  \Box\,\bar h_{\mu\nu} = -16\pi\, T_{\mu\nu}.
+\end{equation}
+These are ten flat-space wave equations. They are \emph{linear}: solutions
+superpose exactly. The gauge condition is preserved only if $\pd^\mu T_{\mu\nu}=0$,
+which is the linearized form of the consistency condition above.
+
+Writing $\bar h_{00} = 4\Phi$ and $\bar h_{0i} = -2A_i$ gives Maxwell-like
+\emph{gravitoelectromagnetic} fields. A source with angular momentum $J$ produces a
+gravitomagnetic field whose effect on local inertial frames is the Lense--Thirring
+precession. On the rotation axis,
+\begin{equation}
+  \Omega_{\mathrm{LT}} \simeq \frac{2J}{r^3}\quad\bigl(\text{SI: } 2GJ/(c^2r^3)\bigr).
+\end{equation}
+In this linear regime, the ``rotation of spacetime'' sought by the project
+\emph{is} frame dragging.
+
+Gravitational-wave emission is given to leading order by the quadrupole formula.
+With $Q_{ij}$ the trace-free mass (energy) quadrupole,
+\begin{equation}
+  \frac{\dd E}{\dd t} = \frac15\bigl\langle \dddot Q_{ij}\dddot Q_{ij}\bigr\rangle,
+  \qquad
+  \frac{\dd J^i}{\dd t} = \frac25\,\epsilon^{ijk}\bigl\langle \ddot Q_{ja}\dddot Q_{ka}\bigr\rangle .
+\end{equation}
+A rotating pattern with azimuthal number $m$ therefore radiates angular momentum
+together with energy, at the ratio $\dd J/\dd E = m/\omega_{\mathrm{GW}}$.
+
+\subsection{Orders of magnitude}\label{sec:scales}
+
+In geometric units the only dimensionless measure of strength is
+\begin{equation}
+  \eps = \frac{G\,E}{c^4 R},
+\end{equation}
+where $E$ is the energy involved and $R$ the size of the region. The metric
+perturbation is $|h|\sim\eps$. Table~\ref{tab:scales} compares laboratory
+electromagnetic sources with astrophysical ones.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Configuration & Energy & $\eps = GE/(c^4R)$ \\
+\midrule
+\SI{1}{T} field filling \SI{1}{m^3} ($R=\SI{1}{m}$) & \SI{4.0e5}{J} & $3\times10^{-39}$ \\
+\SI{45}{T} (strongest steady magnet), \SI{1}{litre} ($R=\SI{0.1}{m}$) & \SI{8.1e5}{J} & $7\times10^{-38}$ \\
+\SI{1}{GJ} stored within $R=\SI{1}{m}$ & \SI{1e9}{J} & $8\times10^{-36}$ \\
+Earth's surface & --- & $7\times10^{-10}$ \\
+Sun's surface & --- & $2\times10^{-6}$ \\
+Neutron star & --- & $\sim0.2$ \\
+\bottomrule
+\end{tabular}
+\caption{Gravitational strength parameter for laboratory and astrophysical sources.}
+\label{tab:scales}
+\end{table}
+
+Two further estimates for the \SI{1}{T}, \SI{1}{m^3} case:
+\begin{itemize}
+  \item \textbf{Radiated power.} If all the field energy rotated as a quadrupole at
+        \SI{1}{kHz} ($I \sim (E/c^2)R^2$), the radiated power would be
+        $P = \tfrac{32}{5}\tfrac{G}{c^5}I^2\Omega^6 \approx \SI{2e-52}{W}$. Even with
+        \SI{1}{GJ}, $P\approx\SI{1e-45}{W}$.
+  \item \textbf{Frame dragging.} The maximum angular momentum the field can hold is
+        $J \lesssim ER/c \approx \SI{1.3e-3}{kg.m^2/s}$, giving
+        $\Omega_{\mathrm{LT}} \approx \SI{2e-30}{rad/s}$.
+\end{itemize}
+
+\paragraph{Consequences for simulation.}
+\begin{enumerate}
+  \item Physical amplitudes ($\eps\sim10^{-38}$) cannot be represented as a deviation
+        of $\gamma_{ij}$ from $\delta_{ij}$ in 64-bit floating point, whose relative
+        precision is $\sim10^{-16}$. A full nonlinear code can only be run at
+        \emph{scaled} amplitudes ($\eps \sim 10^{-6}$ to $10^{-1}$).
+  \item Vacuum Einstein--Maxwell theory has no intrinsic length scale, so one
+        simulation at amplitude $\eps$ describes every physical configuration with
+        the same $\eps$ and geometry.
+  \item Any observable $Q$ can be expanded as
+        \begin{equation}
+          Q(\eps) = \eps\,Q_1 + \eps^2 Q_2 + O(\eps^3).
+        \end{equation}
+        $Q_1$ comes from linear theory. Everything the article hopes for beyond
+        linear superposition lives in $Q_2$ and higher terms. At physical
+        amplitudes these are suppressed by a further factor of $\sim10^{-38}$
+        \emph{unless} the dependence on $\eps$ is not analytic (a threshold,
+        instability or resonance). Measuring how $Q$ scales with $\eps$ is
+        therefore the central measurement.
+\end{enumerate}
+
+\subsection{What known physics predicts for each hypothesis}
+
+\begin{description}
+  \item[H1 (interference).] Expected to hold. Linear gravity is a wave theory, and a
+        phased array of quadrupole sources behaves like a phased antenna array.
+  \item[H2 (rotation).] Expected to hold at order $\eps$. Rotating radiation
+        carries angular momentum ($\dd J = (m/\omega)\,\dd E$), and electromagnetic
+        fields carrying angular momentum ($\mathbf{E}\times\mathbf{B}$ circulating
+        around an axis) source frame dragging directly.
+  \item[H3 (accumulation).] Not expected at linear order. In linear theory, the
+        field of a source that has switched off radiates away at the speed of light.
+        What remains is (a) the stationary field of whatever energy and angular
+        momentum is still stored in the \emph{matter and electromagnetic} sector and
+        (b) the permanent ``memory'' strain. Nothing confines gravitational waves the
+        way mirrors confine light. Storage in spacetime itself would require
+        nonlinear self-confinement. Wheeler's \emph{geons} are the classic example,
+        and the analysis by Brill and Hartle indicates that weak-field geons are not
+        stable and disperse. Second-order effects that \emph{do} exist include the
+        effective stress--energy of gravitational waves (Isaacson), nonlinear
+        (Christodoulou) memory, and graviton--photon conversion in background fields
+        (Gertsenshtein). All are of order $\eps^2$.
+  \item[H4 (practicality).] By Section~\ref{sec:scales}, order-$\eps$ effects are of
+        size $10^{-38}$ and order-$\eps^2$ effects $10^{-76}$. Only a non-analytic
+        mechanism could change this.
+\end{description}
+
+\paragraph{The reframed scientific question.} The laser analogy works if the
+\emph{storage} is placed where storage is possible: an electromagnetic cavity or
+ring holding angular momentum. Spacetime rotation then follows linearly from the
+stored $J$ (H2). The genuinely open question in the article is H3: \emph{does
+spacetime curvature, driven by phased sources, store energy and angular momentum
+nonlinearly, and is there an amplitude threshold at which it does so?} The
+simulation programme is designed to answer exactly this, against a linear baseline.
+
+\paragraph{The mirror trap.} A simulation box with reflecting outer boundaries
+\emph{is} a gravitational-wave cavity. Waves reflect back and accumulate, which
+looks exactly like H3. Absorbing (outgoing-radiation) boundary conditions, combined
+with a check that results do not depend on the domain size, are therefore a
+precondition for every claim about accumulation.
+
+\subsection{Observables}\label{sec:observables}
+
+\begin{itemize}
+  \item \textbf{Frame dragging:} $\omega = -\beta^\phi$ in a suitable gauge, or the
+        gauge-invariant gravitomagnetic part of the Weyl tensor,
+        $B_{ij} = {}^*C_{i\mu j\nu}n^\mu n^\nu$, evaluated on the array axis.
+  \item \textbf{Quasi-local angular momentum} inside a coordinate sphere $S$:
+        $J_S = \frac{1}{8\pi}\oint_S (K_{ij}-\gamma_{ij}K)\,\phi^i\,\dd S^j$.
+  \item \textbf{Radiation:} the Weyl scalar $\Psi_4$ decomposed into
+        spin-weighted spherical harmonics on extraction spheres, giving the
+        radiated energy and angular momentum
+        \[
+          \frac{\dd E}{\dd t} = \lim_{r\to\infty}\frac{r^2}{16\pi}\oint\Bigl|\int^t\!\Psi_4\,\dd t'\Bigr|^2\dd\Omega,
+          \qquad
+          \frac{\dd J_z}{\dd t} = -\lim_{r\to\infty}\frac{r^2}{16\pi}\,\mathrm{Re}\oint
+          \Bigl(\pd_\phi\!\int\!\Psi_4\Bigr)\overline{\Bigl(\iint\!\Psi_4\Bigr)}\dd\Omega .
+        \]
+  \item \textbf{Electromagnetic fluxes:} Poynting energy and angular momentum
+        through the same spheres.
+  \item \textbf{Energy budget:} injected work = electromagnetic energy stored +
+        electromagnetic radiated + gravitational radiated + gravitational stored.
+  \item \textbf{Constraint norms:} $\|\mathcal H\|_2$, $\|\mathcal M_i\|_2$,
+        $\|D_iE^i - 4\pi\rho_e\|_2$, $\|D_iB^i\|_2$, monitored at every output.
+\end{itemize}
+
+\subsection{Falsification criteria}
+
+For a pump protocol $P$ (ring radius, number of emitters, mode $m$, frequency,
+duty cycle, number of cycles) define the \emph{gravitational storage}
+$\mathcal{S}(t)$ as the gravitational-sector angular momentum (or energy) inside a
+sphere of radius $R_s$ enclosing the array, after subtracting the stationary
+contribution of the electromagnetic field present at that moment. Define the
+\emph{nonlinear excess}
+\begin{equation}
+  \Delta(\eps) = \frac{\mathcal{S}(\eps) - \eps\,\mathcal{S}_1}{\eps\,\mathcal{S}_1},
+\end{equation}
+where $\mathcal{S}_1$ comes from the linear code. Then:
+\begin{itemize}
+  \item H3 is \textbf{supported} if, for some protocol, $\mathcal S$ keeps growing
+        over successive pump cycles \emph{and} persists after pumping stops, with
+        $\Delta$ resolved above numerical error. Error is measured by three
+        resolutions and two domain sizes.
+  \item H3 is \textbf{refuted for protocol $P$} if $\mathcal S$ returns to its
+        linear value within one light-crossing time of the array after pumping
+        stops, at every tested $\eps$ up to $\eps_{\max}\approx0.1$.
+  \item H4 can only be supported if $\Delta(\eps)$ shows non-analytic behaviour
+        (a threshold $\eps_c$). Otherwise the physical effect is
+        $\Delta\sim\eps \sim 10^{-38}$, and the project reports the energy that
+        would be required instead.
+\end{itemize}
+
+%======================================================================
+\section{Evaluation of the current plan}
+%======================================================================
+
+The current plan (\texttt{projects/simulation/plan.md}, ``Option B'') prescribes an
+analytic 4-potential $A_\mu$ for Gaussian magnetic flux tubes on a ring, switched
+on one at a time by $\lfloor t/\text{period}\rfloor \bmod N$. It computes
+$T^{\mathrm{EM}}_{\mu\nu}$ algebraically, projects it to $(\rho, j_i, S_{ij})$ and
+adds it to an ADM evolution with geodesic slicing, flat initial data and frozen
+boundary cells, on grids of up to $100^3$ points.
+
+\begin{longtable}{@{}p{3.3cm}p{7.2cm}p{4.3cm}@{}}
+\toprule
+Aspect & Finding & Verdict \\
+\midrule
+\endhead
+Definition of success &
+No observable is defined for ``tornado'', ``rotation'' or ``accumulation'', and no
+pass/fail criterion. A run produces numbers but answers no question. &
+\verdict{Missing --- critical} \\
+Maxwell's equations &
+The article requires Maxwell's equations; the plan prescribes $A_\mu$ and never
+evolves the field. Fields do not propagate, and there is no electromagnetic
+radiation and no back-reaction of the metric on the field. &
+\verdict{Missing --- critical} \\
+Source conservation &
+A prescribed field, switched discontinuously in time, has
+$\nabla_\mu T^{\mu\nu}\ne0$. By the Bianchi identity the field equations then have
+no solution; the evolution generates constraint violation at the source. &
+\verdict{Inconsistent --- critical} \\
+Choice of source &
+Static magnetic flux tubes have no time-varying quadrupole while on; all the
+gravitational signal comes from the unphysical on/off jumps (broadband, set by
+the grid). &
+\verdict{Poor fit to H1/H2} \\
+Initial data &
+Flat data with $\rho>0$ at $t=0$ violates $\mathcal H=0$ from the start. &
+\verdict{Inconsistent} \\
+Boundaries &
+Frozen boundary cells reflect all outgoing waves, turning the box into a cavity.
+This is the ``mirror'' the hypothesis needs, which makes a false positive for H3
+likely. &
+\verdict{Critical risk} \\
+Formulation \& gauge &
+ADM is weakly hyperbolic; geodesic slicing forms caustics. The project's own
+\texttt{evolution\_formulations.md} already recommends against both for
+production runs. &
+\verdict{Not viable long-term} \\
+Amplitude &
+Physical $\eps\sim10^{-38}$ is below double precision around
+$\gamma_{ij}=\delta_{ij}$. The plan has no scaling or extrapolation strategy. &
+\verdict{Missing} \\
+Linear baseline &
+Without a linear (superposition) reference, no effect can be attributed to
+nonlinearity, which is what H3 is about. &
+\verdict{Missing --- critical} \\
+Diagnostics &
+Only $\|\mathcal H\|$ is planned. There is no $\Psi_4$, no angular momentum, no
+energy budget and no frame-dragging measure. &
+\verdict{Insufficient} \\
+Domain \& resolution &
+$N=100$, $h=0.1$ gives a domain of 10 length units, with no link to wavelength,
+array size or extraction radius. &
+\verdict{Unjustified} \\
+\midrule
+Architecture &
+Clean layering: tensor-core $\to$ solver $\to$ simulation, with a generic
+\texttt{AdmMatter} interface independent of the electromagnetic physics. &
+\verdict{Keep} \\
+Numerics base &
+4th-order stencils, analytic $\pd\Gamma$, Kreiss--Oliger dissipation, RK4 with
+matter recomputed at each substep, a zero-allocation parallel RHS, and tests
+checking convergence order. &
+\verdict{Keep} \\
+Engineering practice &
+Test-first, benchmarks, documented decisions, flat-array conventions. &
+\verdict{Keep} \\
+\bottomrule
+\end{longtable}
+
+\paragraph{Summary.} The engineering is good and largely reusable; the physics
+model and the experimental design are what need replacing. The single most
+important missing pieces are a conserved, Maxwell-consistent source; absorbing
+boundaries; and a linear baseline with an amplitude scan, so that nonlinear
+accumulation can be told apart from superposition and from numerical artefacts.
+
+%======================================================================
+\section{Science plan (starting over)}
+%======================================================================
+
+The plan has five phases. Each ends with a \emph{gate}: a decision that is made on
+evidence before any further effort is spent.
+
+\begin{center}
+\begin{tikzpicture}[node distance=6mm and 6mm,
+  box/.style={draw, rounded corners, align=center, minimum width=2.4cm, minimum height=1.1cm, font=\small},
+  arr/.style={-{Stealth[length=2mm]}}]
+\node[box] (a) {A\\Theory \&\\estimates};
+\node[box, right=of a] (b) {B\\Linear\\baseline};
+\node[box, right=of b] (c) {C\\Nonlinear\\validation};
+\node[box, right=of c] (d) {D\\Pump\\experiments};
+\node[box, right=of d] (e) {E\\Interpretation};
+\draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d); \draw[arr] (d) -- (e);
+\end{tikzpicture}
+\end{center}
+
+\subsection*{Phase A --- Theory and estimates}
+\begin{itemize}
+  \item Fix the precise definitions of H1--H4, the observables and the criteria
+        (Section~2 of this document).
+  \item Choose the \emph{source model}. The primary model is source-free
+        Einstein--Maxwell: the emitters on the ring are represented by the
+        electromagnetic pulses they emit, placed in the initial data as a train of
+        phased, circularly polarised pulses at increasing radii, so that they arrive
+        at the centre one after another. This is a time-sequenced pump that is
+        exactly conserved and needs no driver model. The secondary model is driven
+        antennas with a rigid-anchor driver stress tensor $T^{\mathrm{drv}}$ that
+        restores $\nabla_\mu T^{\mu\nu}=0$.
+  \item Compute the quadrupole-formula prediction for each protocol analytically.
+        These numbers become the targets for Phase B.
+  \item \textbf{Gate A:} the definitions and predictions are written down before
+        any simulation is run.
+\end{itemize}
+
+\subsection*{Phase B --- Linear baseline}
+\begin{itemize}
+  \item Solve flat-space Maxwell equations plus linearized gravity
+        ($\Box\bar h_{\mu\nu} = -16\pi T_{\mu\nu}$) for each protocol. This is cheap,
+        exactly linear and works at any amplitude.
+  \item Measure: radiation patterns and mode content (H1); energy and angular
+        momentum fluxes; frame dragging near the axis (H2); and $\mathcal S_1(t)$
+        under repeated pumping.
+  \item Optionally, compute the second-order source (quadratic in the first-order
+        fields) and solve for the $\eps^2$ correction directly. This predicts
+        $Q_2$ independently of the nonlinear code.
+  \item \textbf{Gate B:} H1 and H2 are confirmed or refuted at linear order, and
+        $\mathcal S_1$ is known. If the linear storage already returns to zero after
+        pumping, the only remaining question is $Q_2$ and beyond.
+\end{itemize}
+
+\subsection*{Phase C --- Nonlinear validation}
+\begin{itemize}
+  \item Evolve the full Einstein--Maxwell system (Z4c or BSSN, 1+log, Gamma-driver,
+        absorbing boundaries, constraint-solved initial data).
+  \item Validate on standard test problems (robust stability, linear wave, gauge
+        wave), on electromagnetic waves on flat backgrounds, and on the limit
+        $\eps\to0$, where the nonlinear code must reproduce the linear code.
+  \item \textbf{Gate C:} the code converges at its design order, the constraints
+        converge to zero, and the small-$\eps$ results match Phase B within error
+        bars. No science run is trusted before this.
+\end{itemize}
+
+\subsection*{Phase D --- Pump experiments}
+\begin{itemize}
+  \item For each protocol, scan $\eps \in \{10^{-6}, 10^{-4}, 10^{-3}, 10^{-2},
+        3\cdot10^{-2}, 10^{-1}\}$, plus the number of pump cycles, the mode $m$
+        and the frequency relative to the light-crossing time of the ring.
+  \item Each point is run at three resolutions and two domain sizes. Report
+        $\Delta(\eps)$ with error bars, along with $\mathcal S(t)$ during and after
+        pumping.
+  \item Look specifically for non-analytic behaviour (thresholds, growth rates
+        that change sign, trapped long-lived modes).
+  \item \textbf{Gate D:} H3 is supported, refuted, or bounded ($|\Delta| < $ some
+        limit) for every protocol tested.
+\end{itemize}
+
+\subsection*{Phase E --- Interpretation}
+\begin{itemize}
+  \item Extrapolate $Q(\eps)$ to physical $\eps$ using the fitted $Q_1$ and $Q_2$
+        (or the threshold, if one exists). Translate into SI energies, field
+        strengths and frame-dragging rates.
+  \item Write up the result, positive or negative, as an update to the article.
+\end{itemize}
+
+%======================================================================
+\section{Software plan and test cases}
+%======================================================================
+
+\subsection{Architecture}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}lL@{}}
+\toprule
+Crate / module & Responsibility \\
+\midrule
+\texttt{tensor-core} & Tensor algebra, metric, Christoffel, Riemann, Ricci,
+  Einstein, Enzyme derivatives. Unchanged; used as the reference implementation. \\
+\texttt{solver::grid} & Uniform 3D grid with ghost zones, flat field storage,
+  2nd/4th-order and upwind stencils, Kreiss--Oliger dissipation, Sommerfeld
+  outgoing boundaries, interpolation to spheres. \\
+\texttt{solver::linear} & Flat-space Maxwell $(E,B)$ and linearized gravity
+  $\bar h_{\mu\nu}$; method of lines with RK4. \\
+\texttt{solver::z4c} & Z4c (or BSSN) evolution with matter source
+  $(\rho, j_i, S_{ij})$, 1+log slicing and Gamma-driver shift. ADM remains as the
+  reference path. \\
+\texttt{solver::maxwell} & 3+1 Maxwell on the curved slice with divergence
+  cleaning; produces \texttt{AdmMatter}. \\
+\texttt{solver::initial\_data} & Conformal (York) method for the Einstein--Maxwell
+  constraints: nonlinear elliptic solve for the conformal factor and the momentum
+  constraint (Newton iteration with multigrid or conjugate gradients). \\
+\texttt{solver::diagnostics} & Constraint norms, $\Psi_4$ and its spin-weighted
+  harmonic modes, quasi-local $J$, energy and angular momentum fluxes,
+  frame-dragging measures, energy budget. \\
+\texttt{simulation::pump} & Pump protocols: ring geometry, emitters, phases, pulse
+  shapes, schedules; produce initial data and source terms. \\
+\texttt{simulation::runner} & Configuration files, the $\eps$/resolution/domain
+  scan driver, output (CSV and binary snapshots), checkpoint and restart. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Conventions carried over.} Flat \texttt{[f64; N]} arrays in hot loops,
+per-thread scratch buffers, \texttt{rayon} parallelism, zero allocations per grid
+point, and the slower Tensor-based path kept as a test oracle for the fast path.
+Physics variables are stored as deviations from flat space where possible (for
+example $\tilde\gamma_{ij}-\delta_{ij}$) to keep precision at small $\eps$.
+
+\subsection{Milestones}
+
+\begin{longtable}{@{}p{1.0cm}p{5.6cm}p{8.2cm}@{}}
+\toprule
+ID & Milestone & Done when \\
+\midrule
+\endhead
+M1 & Grid and operators &
+Ghost zones, 2nd/4th-order and upwind stencils, Kreiss--Oliger dissipation,
+Sommerfeld boundaries, interpolation to spheres; tests G1--G5 pass. \\
+M2 & Linear Maxwell + linearized gravity &
+L1--L5 pass; Lorenz-gauge drift converges to zero. \\
+M3 & Linear diagnostics &
+Fluxes through spheres and angular momentum; D1, D2 pass. \\
+M4 & Phase B science runs &
+Linear results for every protocol, with convergence evidence. \\
+M5 & Z4c/BSSN with matter, live gauge &
+Z1--Z5 pass; ADM reference agrees on short runs. \\
+M6 & 3+1 Maxwell coupling &
+E1--E3 pass. \\
+M7 & Constraint-solved initial data &
+I1--I3 pass. \\
+M8 & Nonlinear diagnostics &
+D3--D6 pass. \\
+M9 & Pump protocols, runner, scans &
+R1--R3 pass; a full scan point runs end to end from a configuration file. \\
+M10 & Phase C/D science runs &
+X1--X3 pass; $\Delta(\eps)$ reported with error bars. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Test cases}
+
+All convergence tests use at least three resolutions and check the measured order
+to within $\pm0.3$ of the design order.
+
+\begin{longtable}{@{}p{0.9cm}p{6.2cm}p{7.7cm}@{}}
+\toprule
+ID & Test & Acceptance criterion \\
+\midrule
+\endhead
+\multicolumn{3}{@{}l}{\emph{Grid and operators}}\\
+G1 & FD derivatives of smooth trigonometric fields & Order 2 or 4 as designed \\
+G2 & Mixed second derivatives & Order 2 or 4 as designed \\
+G3 & KO dissipation on a Nyquist-frequency mode & Damped by the predicted factor; smooth modes untouched to $O(h^{5})$ \\
+G4 & Sommerfeld boundary with an outgoing spherical pulse & Reflected amplitude below 1\% at the coarsest resolution, decreasing with resolution \\
+G5 & Interpolation to a sphere & Integrals of $Y_{\ell m}$ exact to the interpolation order \\
+\multicolumn{3}{@{}l}{\emph{Linear physics}}\\
+L1 & Maxwell plane wave in a periodic box & Matches the exact solution, design order \\
+L2 & Oscillating electric dipole & Radiated power matches Larmor's formula within 2\% \\
+L3 & Linearized gravity, rotating mass quadrupole & GW power and $\dd J/\dd t$ match the quadrupole formula within 2\% \\
+L4 & Superposition & Sum of two runs equals the combined run to round-off \\
+L5 & Lorenz gauge & $\|\pd^\mu\bar h_{\mu\nu}\|$ converges to zero for conserved sources \\
+\multicolumn{3}{@{}l}{\emph{Nonlinear evolution}}\\
+Z1 & Flat space with $10^{-10}$ random noise (robust stability) & No exponential growth over 1000 crossing times \\
+Z2 & Linear wave test problem & Design-order convergence of $\gamma_{ij}$ against the exact solution \\
+Z3 & Gauge wave test problem & Stable and convergent over 100 crossing times \\
+Z4 & Small-amplitude Teukolsky wave & $\Psi_4$ matches the analytic solution \\
+Z5 & Reference check & Fast RHS equals the Tensor-based RHS to $10^{-12}$ (as in the existing \texttt{flat\_rhs\_matches\_reference\_path}) \\
+\multicolumn{3}{@{}l}{\emph{Electromagnetism in 3+1}}\\
+E1 & EM wave on a flat slice & Equals the linear code (L1) to round-off \\
+E2 & Divergence constraints & $D_iE^i$ and $D_iB^i$ converge to zero \\
+E3 & Matter projection & $\rho$, $j_i$, $S_{ij}$ match the closed-form EM expressions; $S=\rho$ \\
+\multicolumn{3}{@{}l}{\emph{Initial data}}\\
+I1 & Constraint residual & $\|\mathcal H\|$, $\|\mathcal M_i\|$ converge at design order \\
+I2 & Weak-field limit & Conformal factor matches $1 + \Phi_{\mathrm{Newton}}$ to $O(\eps^2)$ \\
+I3 & Spinning test data & Quasi-local $J$ equals the input angular momentum \\
+\multicolumn{3}{@{}l}{\emph{Diagnostics}}\\
+D1 & Energy fluxes (linear) & Injected energy = stored + radiated, to truncation error \\
+D2 & Angular-momentum fluxes (linear) & Same balance for $J_z$ \\
+D3 & $\Psi_4$ extraction & Teukolsky wave modes correct; results independent of extraction radius after $1/r$ scaling \\
+D4 & ADM mass & Schwarzschild data recovers $M$ \\
+D5 & Quasi-local $J$ & Spinning data recovers $J$ \\
+D6 & Nonlinear energy budget & Balance closes to truncation error \\
+\multicolumn{3}{@{}l}{\emph{Runner}}\\
+R1 & Configuration round trip & Parse, write and re-parse give the same configuration \\
+R2 & Checkpoint and restart & A restarted run is bitwise identical to an uninterrupted one \\
+R3 & Short end-to-end run & No NaNs; constraints bounded; output parseable \\
+\multicolumn{3}{@{}l}{\emph{Cross-validation (science-critical)}}\\
+X1 & $\eps\to0$ limit & $Q_{\mathrm{nonlinear}}(\eps)/\eps \to Q_1$ (linear code), with residual $\propto\eps$ \\
+X2 & Domain independence & Storage $\mathcal S(t)$ unchanged ($<$ error bar) when the outer boundary is moved outward by a factor of 1.5 (protects against the mirror trap) \\
+X3 & Second-order consistency & Fitted $Q_2$ agrees with the second-order perturbative prediction (if computed) \\
+\bottomrule
+\end{longtable}
+
+\subsection{Compute budget}
+
+The current 2nd-order ADM RHS costs about \SI{1.8}{\micro s} per point per RK4 step,
+and the 4th-order path about \SI{7}{\micro s}. Z4c with Maxwell is expected to cost
+2--4 times the 4th-order ADM path. A $128^3$ run of $10^4$ steps is therefore of
+order 10--40 hours on the current machine; linear runs are about 10 times cheaper.
+If extraction spheres must sit far out in the wave zone, fixed mesh refinement
+(nested boxes) becomes necessary. It is deferred until measurements of Phase B
+show that it is needed.
+
+%======================================================================
+\section{Progress}
+%======================================================================
+
+\subsection{History}
+
+\begin{itemize}
+  \item \textbf{March 2026 --- first prototype.} Built on the AAD library: a
+        stress--energy tensor, the residual $G_{\mu\nu}-8\pi T_{\mu\nu}$ at a point,
+        a Newton--Raphson solver, a 1D then 3D spatial solver, an ADM grid
+        stepper, a rotating EM source and a tornado runner with CSV output.
+        Abandoned in favour of a clean rewrite.
+  \item \textbf{April 2026 --- restart.} The context-engineering documentation was
+        written, Enzyme (LLVM-level automatic differentiation) was adopted in place
+        of AAD, and \texttt{tensor-core} was built in seven phases (tensor type,
+        operations, metric, Enzyme derivatives, Christoffel symbols, covariant
+        derivative, curvature). The solver got the Einstein residual,
+        Newton--Raphson, ADM types and evolution equations, and grid time stepping.
+  \item \textbf{June 2026 --- ADM grid.} The grid step was made about 22 times
+        faster; \texttt{adm\_rhs\_vacuum} was wired in with 1+log slicing;
+        4th-order stencils, analytic $\pd\Gamma$ and Kreiss--Oliger dissipation
+        were added; the formulation review (ADM vs.\ BSSN/Z4c/CCZ4/GHG) and the
+        Option B simulation plan were written.
+  \item \textbf{December 2026 --- flat pipeline and matter.} A zero-allocation flat
+        RHS (bit-identical to the Tensor path, about 2 times faster, about 9 times
+        fewer allocations); \texttt{AdmMatter}, \texttt{MatterGrid}, the matter
+        term in $\pd_tK_{ij}$ and the Hamiltonian constraint with matter; tests for
+        reference agreement and the matter source.
+\end{itemize}
+
+\subsection{Current state}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}lLl@{}}
+\toprule
+Component & Content & Tests \\
+\midrule
+\texttt{tensor-core} & Tensor type, operations, metric and inverse, Enzyme
+  derivatives, Christoffel symbols, covariant derivative, Riemann, Ricci, Ricci
+  scalar, Einstein tensor & 66 pass \\
+\texttt{solver::residual}, \texttt{newton} & Einstein residual (Schwarzschild via
+  Enzyme), Newton--Raphson & included below \\
+\texttt{solver::adm} & ADM state, vacuum and geodesic RHS, gauge RHS (geodesic,
+  1+log), Hamiltonian and momentum constraints, \texttt{AdmMatter},
+  $\mathcal H$ with matter & included below \\
+\texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
+  KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
+  matter term & 32 pass (solver total) \\
+\texttt{simulation} & --- & not started \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent
+Measured performance (2nd-order geodesic RK4 step, per interior point): 1.8\,\textmu s
+at $N=25$; 4th-order with 1+log and KO: 7.2\,\textmu s.
+
+\subsection{Progress against the new plan}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}lLl@{}}
+\toprule
+Milestone & Status & Estimate \\
+\midrule
+Phase A (theory) & This document provides the definitions, estimates and
+  criteria. The source-model choice and the analytic quadrupole predictions per
+  protocol remain. & 70\% \\
+M1 Grid \& operators & FD 2/4, mixed derivatives, KO dissipation and the parallel
+  stepper exist and are tested. Missing: ghost-zone abstraction, upwind stencils,
+  Sommerfeld boundaries, interpolation to spheres. & 50\% \\
+M2--M4 Linear code & Not started. Small: wave equations on the existing grid. & 0\% \\
+M5 Z4c/BSSN & ADM with 1+log and the flat fast path exists and serves as the
+  template and reference. Missing: Z4c variables and RHS, Gamma-driver. & 20\% \\
+M6 3+1 Maxwell & Matter coupling interface (\texttt{AdmMatter}, \texttt{MatterGrid},
+  $\pd_tK_{ij}$ term) done and tested. Missing: the $E$/$B$ evolution. & 25\% \\
+M7 Initial data & Not started (the Newton solver is a possible building block). & 0\% \\
+M8 Diagnostics & Hamiltonian and momentum constraints exist. & 10\% \\
+M9 Runner & Not started (March prototype had one; not carried over). & 0\% \\
+M10 Science runs & --- & 0\% \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Recommended next steps}
+
+\begin{enumerate}
+  \item Finish Phase A: choose the source model (pulse-train initial data is
+        recommended) and compute the analytic quadrupole predictions.
+  \item M1: add Sommerfeld boundaries and interpolation to spheres. Every later
+        phase depends on them.
+  \item M2--M4: build the linear code and run Phase B. This is cheap, and it
+        answers H1 and H2 and gives the baseline for H3 early.
+  \item Only then, M5--M7: Z4c with Maxwell and constraint-solved initial data.
+  \item Stop work on the prescribed-potential source and geodesic slicing
+        (Option B steps 5--8) except as unit-test fixtures.
+\end{enumerate}
+
+%======================================================================
+\section*{References}
+\addcontentsline{toc}{section}{References}
+%======================================================================
+\begin{itemize}
+  \item N.\,C.~Nielsen, \emph{Artificial spacetime manipulation --- or how to create
+        a spacetime tornado} (project article).
+  \item T.\,W.~Baumgarte, S.\,L.~Shapiro, \emph{Numerical Relativity: Solving
+        Einstein's Equations on the Computer}, Cambridge (2010); and
+        \emph{Numerical Relativity: Starting from Scratch}, Cambridge (2021).
+  \item E.~Gourgoulhon, \emph{3+1 Formalism in General Relativity}, Springer (2012).
+  \item C.\,W.~Misner, K.\,S.~Thorne, J.\,A.~Wheeler, \emph{Gravitation} (1973):
+        linearized gravity, geons, gravitational-wave stress--energy.
+  \item S.~Carroll, \emph{Spacetime and Geometry} (2004): linearized gravity,
+        quadrupole formula.
+  \item D.\,J.~Griffiths, \emph{Introduction to Electrodynamics}: radiation,
+        Larmor formula, electromagnetic angular momentum.
+  \item M.~Alcubierre et al., ``Toward standard testbeds for numerical
+        relativity'', \emph{Class.\ Quantum Grav.} 21, 589 (2004).
+  \item S.~Bernuzzi, D.~Hilditch, ``Constraint violation in free evolution
+        schemes: comparing BSSNOK with a conformal decomposition of Z4'',
+        \emph{Phys.\ Rev.\ D} 81, 084003 (2010).
+  \item J.\,A.~Wheeler, ``Geons'', \emph{Phys.\ Rev.} 97, 511 (1955);
+        D.\,R.~Brill, J.\,B.~Hartle, ``Method of the self-consistent field in
+        general relativity and its application to the gravitational geon'',
+        \emph{Phys.\ Rev.} 135, B271 (1964).
+  \item R.\,A.~Isaacson, ``Gravitational radiation in the limit of high frequency
+        II'', \emph{Phys.\ Rev.} 166, 1272 (1968).
+  \item D.~Christodoulou, ``Nonlinear nature of gravitation and gravitational-wave
+        experiments'', \emph{Phys.\ Rev.\ Lett.} 67, 1486 (1991).
+  \item M.\,E.~Gertsenshtein, ``Wave resonance of light and gravitational waves'',
+        \emph{Sov.\ Phys.\ JETP} 14, 84 (1962).
+  \item Project notes: \texttt{01\_domain/evolution\_formulations.md},
+        \texttt{projects/simulation/plan.md}.
+\end{itemize}
+
+\end{document}

@@ -12,6 +12,7 @@ the folder index for the area you need.
 - [05_prompts/INDEX.md](05_prompts/INDEX.md) — Reusable task-specific prompt templates
 - [06_references/INDEX.md](06_references/INDEX.md) — Papers, textbook formulas, prior art, external resources
 - [07_progress/INDEX.md](07_progress/INDEX.md) — Roadmap, current status, session changelog
+- [08_documentation/INDEX.md](08_documentation/INDEX.md) — LaTeX + PDF documents: research plan, evaluation, progress
 - [projects/INDEX.md](projects/INDEX.md) — Active and completed project plans (temporary, iterative)
 
 ## How to use
