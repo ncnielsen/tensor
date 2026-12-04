@@ -70,6 +70,142 @@ pub fn conformal_energy_density(n: usize, h: f64, em: impl Fn([f64; 3]) -> ([f64
     out
 }
 
+// ---------------------------------------------------------------------------
+// Data with momentum: conformal transverse-traceless method (M7b)
+// ---------------------------------------------------------------------------
+
+/// 4th-order ∂_axis of a scalar grid function at an interior point
+/// (2 ≤ index ≤ n−3); zero elsewhere.
+fn d1_scalar(u: &[f64], n: usize, h: f64, ix: usize, iy: usize, iz: usize, axis: usize) -> f64 {
+    let ok = |i: usize| (2..n - 2).contains(&i);
+    if !(ok(ix) && ok(iy) && ok(iz)) {
+        return 0.0;
+    }
+    let at = |k: isize| {
+        let (x, y, z) = match axis {
+            0 => ((ix as isize + k) as usize, iy, iz),
+            1 => (ix, (iy as isize + k) as usize, iz),
+            _ => (ix, iy, (iz as isize + k) as usize),
+        };
+        u[(x * n + y) * n + z]
+    };
+    (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * h)
+}
+
+/// Result of the CTT solve.
+#[derive(Debug, Clone)]
+pub struct MomentumData {
+    pub psi: Vec<f64>,
+    /// Conformal trace-free extrinsic curvature Ā_ij (6 components, flat
+    /// indices); physical K_ij = ψ⁻² Ā_ij (K = 0, maximal slice).
+    pub a_bar: Vec<[f64; 6]>,
+    pub adm_mass: f64,
+    pub iterations: usize,
+}
+
+/// Conformally flat, maximal-slice (K = 0) Einstein–Maxwell data for
+/// conformal fields with Ē × B̄ ≠ 0. With E = ψ⁻⁶Ē, B = ψ⁻⁶B̄ the momentum
+/// density scales as S^i = ψ⁻¹⁰ S̄^i, S̄ = (Ē × B̄)/4π, like Ā^ij = ψ¹⁰ A^ij,
+/// so the momentum constraint is linear and independent of ψ:
+/// ```text
+///   ∂_j Ā^ij = 8π S̄^i,   Ā_ij = ∂_iW_j + ∂_jW_i − ⅔ δ_ij ∂_kW_k
+///   ⇔ ∇²W^i + ⅓ ∂^i ∂_k W^k = 8π S̄^i,
+/// ```
+/// solved as W = V − ¼∇U with ∇²V^i = 8πS̄^i and ∇²U = ∂_iV^i. Then the
+/// Hamiltonian constraint ∇²ψ = −2πψ⁻³ρ̄ − ⅛ψ⁻⁷ Ā_ij Ā^ij is solved by
+/// fixed-point iteration.
+pub fn solve_with_momentum(
+    n: usize,
+    h: f64,
+    em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]),
+    tol: f64,
+    max_iter: usize,
+) -> MomentumData {
+    let npts = n * n * n;
+    let mut rho_bar = vec![0.0; npts];
+    let mut s_bar = [vec![0.0; npts], vec![0.0; npts], vec![0.0; npts]];
+    for ix in 0..n {
+        for iy in 0..n {
+            for iz in 0..n {
+                let p = (ix * n + iy) * n + iz;
+                let (e, b) = em([coord(ix, n, h), coord(iy, n, h), coord(iz, n, h)]);
+                rho_bar[p] = e.iter().chain(b.iter()).map(|v| v * v).sum::<f64>() / (8.0 * PI);
+                let c = [e[1] * b[2] - e[2] * b[1], e[2] * b[0] - e[0] * b[2], e[0] * b[1] - e[1] * b[0]];
+                for i in 0..3 {
+                    s_bar[i][p] = c[i] / (4.0 * PI);
+                }
+            }
+        }
+    }
+    // ∇²V^i = 8π S̄^i
+    let v: Vec<Vec<f64>> = (0..3)
+        .map(|i| {
+            let f: Vec<f64> = s_bar[i].iter().map(|s| 8.0 * PI * s).collect();
+            solve_free_space(&f, n, h, 1e-13, 20_000).phi
+        })
+        .collect();
+    // ∇²U = ∂_iV^i
+    let mut div_v = vec![0.0; npts];
+    for ix in 0..n {
+        for iy in 0..n {
+            for iz in 0..n {
+                div_v[(ix * n + iy) * n + iz] = (0..3).map(|i| d1_scalar(&v[i], n, h, ix, iy, iz, i)).sum();
+            }
+        }
+    }
+    let u = solve_free_space(&div_v, n, h, 1e-13, 20_000).phi;
+    // W = V − ¼∇U
+    let mut w = [vec![0.0; npts], vec![0.0; npts], vec![0.0; npts]];
+    for ix in 0..n {
+        for iy in 0..n {
+            for iz in 0..n {
+                let p = (ix * n + iy) * n + iz;
+                for i in 0..3 {
+                    w[i][p] = v[i][p] - 0.25 * d1_scalar(&u, n, h, ix, iy, iz, i);
+                }
+            }
+        }
+    }
+    // Ā_ij
+    let mut a_bar = vec![[0.0; 6]; npts];
+    let mut a2 = vec![0.0; npts];
+    for ix in 0..n {
+        for iy in 0..n {
+            for iz in 0..n {
+                let p = (ix * n + iy) * n + iz;
+                let mut dw = [[0.0; 3]; 3]; // dw[i][j] = ∂_i W_j
+                for i in 0..3 {
+                    for j in 0..3 {
+                        dw[i][j] = d1_scalar(&w[j], n, h, ix, iy, iz, i);
+                    }
+                }
+                let div = dw[0][0] + dw[1][1] + dw[2][2];
+                let mut a = [0.0; 6];
+                for (c, &(i, j)) in crate::z4c::SYM6.iter().enumerate() {
+                    a[c] = dw[i][j] + dw[j][i] - if i == j { 2.0 / 3.0 * div } else { 0.0 };
+                }
+                a2[p] = (0..3).map(|i| (0..3).map(|j| a[crate::z4c::sym6(i, j)].powi(2)).sum::<f64>()).sum();
+                a_bar[p] = a;
+            }
+        }
+    }
+    // Hamiltonian constraint
+    let mut psi: Vec<f64> = vec![1.0; npts];
+    let mut iterations = 0;
+    let mut change = f64::INFINITY;
+    while iterations < max_iter && change > tol {
+        let f: Vec<f64> = (0..npts).map(|p| -2.0 * PI * rho_bar[p] / psi[p].powi(3) - a2[p] / (8.0 * psi[p].powi(7))).collect();
+        let sol = solve_free_space(&f, n, h, 1e-13, 20_000);
+        let new: Vec<f64> = sol.phi.iter().map(|u| 1.0 + u).collect();
+        change = new.iter().zip(&psi).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        psi = new;
+        iterations += 1;
+    }
+    // M = −(1/2π)∮∂_rψ = −(1/2π)∫∇²ψ
+    let adm_mass = (0..npts).map(|p| 2.0 * PI * rho_bar[p] / psi[p].powi(3) + a2[p] / (8.0 * psi[p].powi(7))).sum::<f64>() * h * h * h / (2.0 * PI);
+    MomentumData { psi, a_bar, adm_mass, iterations }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,5 +303,88 @@ mod tests {
                 assert!((m / int_rho - 1.0).abs() < 1e-3, "weak-field limit");
             }
         }
+    }
+
+    /// Conformal fields with momentum: Ē = ∇ × (ẑ g), B̄ = ∇ × (x̂ g),
+    /// g = A e^{−r²/s²} (both divergence-free, Ē × B̄ ≠ 0).
+    fn moving_pulse(amp: f64, s: f64) -> impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync + Copy {
+        move |x: [f64; 3]| {
+            let g = amp * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / (s * s)).exp();
+            let k = -2.0 / (s * s) * g;
+            ([k * x[1], -k * x[0], 0.0], [0.0, k * x[2], -k * x[1]])
+        }
+    }
+
+    /// Test I3: data with momentum satisfies both constraints. The
+    /// conformal momentum constraint ∂_jĀ^ij − 8πS̄^i and the Hamiltonian
+    /// residual (Z4c Θ̇) both converge with resolution in |x| ≤ 2.
+    #[test]
+    fn momentum_data_satisfies_constraints() {
+        let (half, s, amp) = (6.0, 1.0, 0.3);
+        let check = |n: usize| {
+            let h = 2.0 * half / (n - 1) as f64;
+            let em = moving_pulse(amp, s);
+            let d = solve_with_momentum(n, h, em, 1e-13, 100);
+            // Momentum residual (flat, conformal)
+            let (mut mom, mut cnt) = (0.0, 0usize);
+            let comp = |c: usize| -> Vec<f64> { d.a_bar.iter().map(|a| a[c]).collect() };
+            let ac: Vec<Vec<f64>> = (0..6).map(comp).collect();
+            for ix in 0..n {
+                for iy in 0..n {
+                    for iz in 0..n {
+                        let x = [coord(ix, n, h), coord(iy, n, h), coord(iz, n, h)];
+                        if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > 4.0 {
+                            continue;
+                        }
+                        let (e, b) = em(x);
+                        let sb = [e[1] * b[2] - e[2] * b[1], e[2] * b[0] - e[0] * b[2], e[0] * b[1] - e[1] * b[0]];
+                        for i in 0..3 {
+                            let div: f64 = (0..3).map(|j| d1_scalar(&ac[crate::z4c::sym6(i, j)], n, h, ix, iy, iz, j)).sum();
+                            let r = div - 2.0 * sb[i]; // 8π S̄ = 8π (Ē×B̄)/4π = 2 Ē×B̄
+                            mom += r * r;
+                        }
+                        cnt += 1;
+                    }
+                }
+            }
+            // Hamiltonian residual via Z4c
+            let psi = d.psi.clone();
+            let a_bar = d.a_bar.clone();
+            let idx = |x: [f64; 3]| {
+                let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
+                (i(x[0]) * n + i(x[1])) * n + i(x[2])
+            };
+            let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(|x| {
+                let p = idx(x);
+                let p4 = psi[p].powi(4);
+                let k: Vec<f64> = a_bar[p].iter().map(|a| a / (psi[p] * psi[p])).collect();
+                ([p4, 0.0, 0.0, p4, 0.0, p4], [k[0], k[1], k[2], k[3], k[4], k[5]], 1.0, [0.0; 3])
+            });
+            g.fill_em(|x| {
+                let p6 = psi[idx(x)].powi(6);
+                let (e, b) = em(x);
+                ([e[0] / p6, e[1] / p6, e[2] / p6], [b[0] / p6, b[1] / p6, b[2] / p6])
+            });
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false };
+            let r = g.rhs_at_t0(&params);
+            let (mut ham, mut hc) = (0.0, 0usize);
+            for ix in 0..n {
+                for iy in 0..n {
+                    for iz in 0..n {
+                        let x = g.point(ix, iy, iz);
+                        if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] <= 4.0 {
+                            ham += r[g.index(ix, iy, iz) + Z_THETA].powi(2);
+                            hc += 1;
+                        }
+                    }
+                }
+            }
+            ((mom / cnt as f64).sqrt(), (ham / hc as f64).sqrt(), d.adm_mass)
+        };
+        let ((m1, h1, mass1), (m2, h2, mass2)) = (check(25), check(49));
+        println!("I3: momentum residual {m1:.2e} → {m2:.2e} (order {:.2}); Hamiltonian {h1:.2e} → {h2:.2e} (order {:.2}); M = {mass1:.5}, {mass2:.5}", (m1 / m2).log2(), (h1 / h2).log2());
+        assert!((m1 / m2).log2() > 3.0, "momentum constraint not converging");
+        assert!((h1 / h2).log2() > 3.0, "Hamiltonian constraint not converging");
     }
 }
