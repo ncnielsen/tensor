@@ -238,21 +238,26 @@ impl GroupGrid {
     }
 
     /// One classical RK4 step (the equations are autonomous; injections
-    /// happen between steps).
+    /// happen between steps). Memory: four copies of the state (state,
+    /// stage, current k, running sum) instead of six.
     pub fn step_rk4(&mut self, dt: f64, eps_ko: f64) {
-        let stage = |base: &GroupGrid, a: f64, k: &[f64]| {
-            let mut g = base.clone();
-            g.data.par_iter_mut().zip(k).for_each(|(v, k)| *v += a * k);
-            g
-        };
-        let k1 = self.rhs(eps_ko);
-        let k2 = stage(self, 0.5 * dt, &k1).rhs(eps_ko);
-        let k3 = stage(self, 0.5 * dt, &k2).rhs(eps_ko);
-        let k4 = stage(self, dt, &k3).rhs(eps_ko);
-        self.data
-            .par_iter_mut()
-            .enumerate()
-            .for_each(|(i, v)| *v += dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
+        let mut acc = self.rhs(eps_ko); // k1, weight 1
+        let mut stage = self.clone();
+        // k1 is in acc; each stage overwrites `stage` from y and the last k.
+        stage.data.par_iter_mut().zip(&self.data).zip(&acc).for_each(|((s, y), k)| *s = y + 0.5 * dt * k);
+        let k2 = stage.rhs(eps_ko);
+        acc.par_iter_mut().zip(&k2).for_each(|(a, k)| *a += 2.0 * k);
+        stage.data.par_iter_mut().zip(&self.data).zip(&k2).for_each(|((s, y), k)| *s = y + 0.5 * dt * k);
+        drop(k2);
+        let k3 = stage.rhs(eps_ko);
+        acc.par_iter_mut().zip(&k3).for_each(|(a, k)| *a += 2.0 * k);
+        stage.data.par_iter_mut().zip(&self.data).zip(&k3).for_each(|((s, y), k)| *s = y + dt * k);
+        drop(k3);
+        let k4 = stage.rhs(eps_ko);
+        acc.par_iter_mut().zip(&k4).for_each(|(a, k)| *a += k);
+        drop(k4);
+        drop(stage);
+        self.data.par_iter_mut().zip(&acc).for_each(|(v, a)| *v += dt / 6.0 * a);
     }
 
     // ----- diagnostics -----
