@@ -175,58 +175,63 @@ impl GroupGrid {
         (-u(2) + 8.0 * u(1) - 8.0 * u(-1) + u(-2)) / (12.0 * self.h)
     }
 
-    #[inline]
-    fn laplacian(&self, ix: usize, iy: usize, iz: usize, f: usize) -> f64 {
-        let u0 = self.data[self.idx(ix, iy, iz) + f];
-        let mut s = 0.0;
-        for axis in 0..3 {
-            let u = |k| self.at(ix, iy, iz, axis, k, f);
-            s += -u(2) + 16.0 * u(1) - 30.0 * u0 + 16.0 * u(-1) - u(-2);
-        }
-        s / (12.0 * self.h * self.h)
-    }
-
-    #[inline]
-    fn ko(&self, ix: usize, iy: usize, iz: usize, f: usize, eps: f64) -> f64 {
-        let mut s = 0.0;
-        for axis in 0..3 {
-            let u = |k| self.at(ix, iy, iz, axis, k, f);
-            s += u(3) - 6.0 * u(2) + 15.0 * u(1) - 20.0 * u(0) + 15.0 * u(-1) - 6.0 * u(-2) + u(-3);
-        }
-        eps * self.h.powi(5) * s
-    }
-
     /// Time derivative of every field.
+    ///
+    /// Hot loop: neighbours are addressed with precomputed strides (one
+    /// multiply-free offset per access). Kreiss–Oliger dissipation is applied
+    /// to the gravitational fields only; the EM fields are smooth solutions of
+    /// a linear equation and need none (the Maxwell tests run without it).
     fn rhs(&self, eps_ko: f64) -> Vec<f64> {
         let (n, st) = (self.n, self.stride);
         let (oh, op) = (self.off_h(), self.off_p());
-        let mut rhs = vec![0.0; self.data.len()];
+        let strides = [n * n * st, n * st, st];
+        let inv12h = 1.0 / (12.0 * self.h);
+        let inv12h2 = 1.0 / (12.0 * self.h * self.h);
+        let ko_scale = eps_ko * self.h.powi(5);
+        let u = &self.data;
+        let mut rhs = vec![0.0; u.len()];
         rhs.par_chunks_mut(n * n * st).enumerate().for_each(|(ix, slab)| {
             if !(BAND..n - BAND).contains(&ix) {
                 return;
             }
             for iy in BAND..n - BAND {
                 for iz in BAND..n - BAND {
+                    let p = ((ix * n + iy) * n + iz) * st;
                     let row = &mut slab[(iy * n + iz) * st..(iy * n + iz + 1) * st];
-                    let d = |axis, f| self.d1(ix, iy, iz, axis, f);
+                    let d = |axis: usize, f: usize| {
+                        let s = strides[axis];
+                        let q = p + f;
+                        (-u[q + 2 * s] + 8.0 * u[q + s] - 8.0 * u[q - s] + u[q - 2 * s]) * inv12h
+                    };
                     for g in 0..self.groups {
                         let (oe, ob) = (6 * g, 6 * g + 3);
-                        // ∂_t E = ∇×B,  ∂_t B = −∇×E
                         row[oe] = d(1, ob + 2) - d(2, ob + 1);
                         row[oe + 1] = d(2, ob) - d(0, ob + 2);
                         row[oe + 2] = d(0, ob + 1) - d(1, ob);
-                        row[ob] = -(d(1, oe + 2) - d(2, oe + 1));
-                        row[ob + 1] = -(d(2, oe) - d(0, oe + 2));
-                        row[ob + 2] = -(d(0, oe + 1) - d(1, oe));
+                        row[ob] = d(2, oe + 1) - d(1, oe + 2);
+                        row[ob + 1] = d(0, oe + 2) - d(2, oe);
+                        row[ob + 2] = d(1, oe) - d(0, oe + 1);
                     }
-                    let t = self.interaction_stress(self.idx(ix, iy, iz));
+                    let t = self.interaction_stress(p);
                     for a in 0..10 {
-                        row[oh + a] = self.get(ix, iy, iz, op + a);
-                        row[op + a] = self.laplacian(ix, iy, iz, oh + a) + 16.0 * PI * t[a];
-                    }
-                    if eps_ko != 0.0 {
-                        for (f, r) in row.iter_mut().enumerate() {
-                            *r += self.ko(ix, iy, iz, f, eps_ko);
+                        let q = p + oh + a;
+                        let mut lap = 0.0;
+                        let mut ko = 0.0;
+                        for s in strides {
+                            lap += -u[q + 2 * s] + 16.0 * u[q + s] - 30.0 * u[q] + 16.0 * u[q - s] - u[q - 2 * s];
+                        }
+                        row[oh + a] = u[p + op + a];
+                        row[op + a] = lap * inv12h2 + 16.0 * PI * t[a];
+                        if eps_ko != 0.0 {
+                            for f in [oh + a, op + a] {
+                                let q = p + f;
+                                for s in strides {
+                                    ko += u[q + 3 * s] - 6.0 * u[q + 2 * s] + 15.0 * u[q + s] - 20.0 * u[q]
+                                        + 15.0 * u[q - s] - 6.0 * u[q - 2 * s] + u[q - 3 * s];
+                                }
+                                row[f] += ko_scale * ko;
+                                ko = 0.0;
+                            }
                         }
                     }
                 }
@@ -562,3 +567,4 @@ mod tests {
         assert!(last.em_ball < 1e-2 * peak, "EM energy stayed in the ball");
     }
 }
+
