@@ -324,6 +324,18 @@ impl Z4cGrid {
         rhs
     }
 
+    /// The right-hand side of every field (no dissipation), e.g. to read
+    /// off constraint residuals of initial data: with Θ = 0, ∂_tΘ is ½α times
+    /// the Hamiltonian-constraint residual.
+    pub fn rhs_at_t0(&self, params: &Z4cParams) -> Vec<f64> {
+        self.rhs(params, 0.0)
+    }
+
+    /// Storage index of point (ix, iy, iz); add a field offset.
+    pub fn index(&self, ix: usize, iy: usize, iz: usize) -> usize {
+        self.base(ix, iy, iz)
+    }
+
     /// One RK4 step.
     pub fn step_rk4(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
         let mut acc = self.rhs(params, eps_ko);

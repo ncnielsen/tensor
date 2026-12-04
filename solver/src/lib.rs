@@ -5,6 +5,7 @@ pub mod adm;
 pub mod boundary;
 pub mod flux;
 pub mod grid;
+pub mod initial_data;
 pub mod linear;
 pub mod maxwell;
 pub mod newton;
