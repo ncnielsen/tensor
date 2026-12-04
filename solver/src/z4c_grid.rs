@@ -336,6 +336,39 @@ impl Z4cGrid {
         self.base(ix, iy, iz)
     }
 
+    /// RMS over |x| ≤ `radius` of the covariant divergence D_iV^i of a vector
+    /// field stored at `off` (e.g. [`Z_E`] or [`Z_B`]):
+    /// D_iV^i = (1/√γ) ∂_i(√γ V^i) with √γ = χ^{−3/2} (det γ̃ = 1).
+    pub fn divergence_in_ball(&self, off: usize, radius: f64) -> f64 {
+        let n = self.n;
+        let range = self.deriv_range();
+        let (mut sum, mut count) = (0.0, 0usize);
+        for ix in range.clone() {
+            for iy in range.clone() {
+                for iz in range.clone() {
+                    let x = self.point(ix, iy, iz);
+                    if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > radius * radius {
+                        continue;
+                    }
+                    let mut div = 0.0;
+                    for i in 0..3 {
+                        let f = |k: isize| {
+                            let (a, b, c) = self.shifted(ix, iy, iz, i, k);
+                            let base = self.base(a, b, c);
+                            self.data[base + Z_CHI].powf(-1.5) * self.data[base + off + i]
+                        };
+                        div += (-f(2) + 8.0 * f(1) - 8.0 * f(-1) + f(-2)) / (12.0 * self.h);
+                    }
+                    div *= self.get(ix, iy, iz, Z_CHI).powf(1.5);
+                    sum += div * div;
+                    count += 1;
+                }
+            }
+        }
+        let _ = n;
+        if count == 0 { 0.0 } else { (sum / count as f64).sqrt() }
+    }
+
     /// One RK4 step.
     pub fn step_rk4(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
         let mut acc = self.rhs(params, eps_ko);
@@ -628,6 +661,56 @@ mod tests {
         println!("E1 EM wave on Z4c grid: relative error {e1:.2e} → {e2:.2e}, order {order:.2}; |γ_xx − 1| ≤ {:.1e}", m1.max(m2));
         assert!(order > 3.5, "order {order:.2}");
         assert!(m1.max(m2) < 1e-10, "metric disturbed by more than O(A²)");
+    }
+
+    /// Test E2: Einstein–Maxwell evolution of constraint-satisfying data for
+    /// a moving EM pulse (M7b), with 1+log slicing, Gamma-driver shift and
+    /// damping. The Maxwell constraints D_iE^i = 0 and D_iB^i = 0 on the
+    /// evolving slice stay at truncation level and converge with resolution.
+    #[test]
+    fn maxwell_constraints_on_evolving_slice() {
+        use crate::initial_data::solve_with_momentum;
+        let (half, s, amp, t_end) = (6.0, 1.0, 0.3, 1.0);
+        let em = move |x: [f64; 3]| {
+            let g = amp * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / (s * s)).exp();
+            let k = -2.0 / (s * s) * g;
+            ([k * x[1], -k * x[0], 0.0], [0.0, k * x[2], -k * x[1]])
+        };
+        let run = |n: usize| {
+            let h = 2.0 * half / (n - 1) as f64;
+            let d = solve_with_momentum(n, h, em, 1e-13, 100);
+            let idx = |x: [f64; 3]| {
+                let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
+                (i(x[0]) * n + i(x[1])) * n + i(x[2])
+            };
+            let (psi, a_bar) = (d.psi.clone(), d.a_bar.clone());
+            let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(|x| {
+                let p = idx(x);
+                let p4 = psi[p].powi(4);
+                let k: Vec<f64> = a_bar[p].iter().map(|a| a / (psi[p] * psi[p])).collect();
+                ([p4, 0.0, 0.0, p4, 0.0, p4], [k[0], k[1], k[2], k[3], k[4], k[5]], 1.0, [0.0; 3])
+            });
+            g.fill_em(|x| {
+                let p6 = psi[idx(x)].powi(6);
+                let (e, b) = em(x);
+                ([e[0] / p6, e[1] / p6, e[2] / p6], [b[0] / p6, b[1] / p6, b[2] / p6])
+            });
+            let params = Z4cParams::default();
+            let dt = 0.25 * h;
+            for _ in 0..(t_end / dt).round() as usize {
+                g.step_rk4(dt, &params, 0.1);
+            }
+            assert!(g.raw().iter().all(|v| v.is_finite()));
+            (g.divergence_in_ball(Z_E, 2.0), g.divergence_in_ball(Z_B, 2.0))
+        };
+        let ((e1, b1), (e2, b2)) = (run(25), run(49));
+        println!(
+            "E2 at t = 1: div E {e1:.2e} → {e2:.2e} (order {:.2}), div B {b1:.2e} → {b2:.2e} (order {:.2})",
+            (e1 / e2).log2(),
+            (b1 / b2).log2()
+        );
+        assert!((e1 / e2).log2() > 2.5 && (b1 / b2).log2() > 2.5, "Maxwell constraints not converging");
     }
 
     #[test]
