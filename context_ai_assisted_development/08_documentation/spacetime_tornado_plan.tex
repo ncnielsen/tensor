@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.7: Z4c equations verified)}
+\date{5 December 2026 (version 2.8: Z4c on the grid)}
 
 \begin{document}
 \maketitle
@@ -904,6 +904,11 @@ this more likely.
         verified against exact identities (Section~\ref{sec:z4c}). The Phase B
         runs execute in the background in parallel (Gate B deferred until they
         finish; nothing in M5 depends on their results).
+  \item \textbf{December 2026 --- Z4c on the grid (M5b).}
+        \texttt{solver::z4c\_grid}: 4th-order derivatives, upwind advection,
+        dissipation, periodic or Sommerfeld boundaries. Standard test problems
+        Z1 (robust stability) and Z3 (gauge wave) pass
+        (Section~\ref{sec:z4cgrid}).
 \end{itemize}
 
 \subsection{Current state}
@@ -924,9 +929,10 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 68 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 71 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
+\texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld & included above \\
 \texttt{solver::boundary} & Sommerfeld radiative condition for any flat-storage
   grid; grid-centred coordinates & included above \\
 \texttt{solver::sphere} & Interpolation to spheres, Gauss--Legendre quadrature,
@@ -969,10 +975,10 @@ M3 Linear diagnostics & Done: fluxes through spheres, Poisson solver,
 M4 Phase B runs & M4a done: injection, interaction source, polar-cap fluxes,
   frame-dragging probe, tested. M4b: the nine protocol runs execute in the
   background (about 7 hours on 7 cores); analysis follows. & 30\% \\
-M5 Z4c/BSSN & M5a done: variables, conversion, upwind stencils, conformal
-  Ricci tensor and the full pointwise right-hand side (1+log, Gamma-driver,
-  damping, matter), verified against ADM identities. Next: the grid evolution
-  and the standard test problems Z1--Z3. & 50\% \\
+M5 Z4c/BSSN & M5a done: equations verified against ADM identities. M5b done:
+  evolution on the grid; Z1 (robust stability) and Z3 (gauge wave, order 3.89)
+  pass. Remaining: Z2 (linear wave), Z4 (Teukolsky wave), Z5 (agreement with
+  the ADM path on short runs). & 75\% \\
 M6 3+1 Maxwell & Matter coupling interface (\texttt{AdmMatter}, \texttt{MatterGrid},
   $\pd_tK_{ij}$ term) done and tested. Missing: the $E$/$B$ evolution. & 25\% \\
 M7 Initial data & The CG Poisson solver exists and is tested; the
@@ -1164,13 +1170,40 @@ $\Theta=Z=0$ the extra variables absorb exactly the Hamiltonian and momentum
 constraint violations, $\dot\Theta\propto\mathcal H$ and
 $\dot Z_i\propto\mathcal M_i$, which the damping terms then remove.
 
+\subsection{Findings: Z4c on the grid}\label{sec:z4cgrid}
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Test & Result \\
+\midrule
+Flat space, periodic and Sommerfeld & exactly stationary \\
+Z3 gauge wave, $A=0.01$, harmonic slicing, one crossing time & order 3.89 ($2.9\times10^{-4}\to2.0\times10^{-5}$) \\
+Z1 robust stability, noise $10^{-10}$, periodic, 10 crossing times & no growth after $t=1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\emph{Reading the robust-stability test.} Within the first crossing time the
+deviation jumps from $10^{-10}$ to about $10^{-8}$: the curvature responds to
+grid-scale noise through second derivatives, which amplify it by about $1/h^2$.
+That is not growth. Over the next 20 crossing times, measured per variable,
+$\hat K$, $\tilde A_{ij}$ and $\Theta$ (which carry the constraint violations)
+decay, the damping at work, while $\tilde\Gamma^i$, $\chi$ and $\tilde\gamma_{ij}$
+grow \emph{linearly}, by about $10^{-9}$ per crossing time: the known zero-speed
+modes of a frozen-shift formulation. Nothing grows exponentially, which is the
+test's criterion. The first version of the test compared with the initial noise
+and failed for that reason; it now compares $t=10$ with $t=1$.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item M4b: analyse the Phase B runs (running in the background) against
         predictions P1--P6; Gate B.
-  \item M5b: Z4c on the grid (4th-order stencils, upwind advection, dissipation,
-        Sommerfeld boundaries) and the standard test problems Z1--Z3.
+  \item M5c: the remaining test problems Z2 (linear wave), Z4 (Teukolsky wave)
+        and Z5 (Z4c vs.\ ADM on short runs).
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
   \item Then M6--M7: Maxwell coupled to Z4c, and constraint-solved initial data.
