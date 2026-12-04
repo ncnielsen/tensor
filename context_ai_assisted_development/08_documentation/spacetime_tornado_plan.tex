@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.11: time-symmetric initial data)}
+\date{5 December 2026 (version 2.12: Einstein--Maxwell initial data)}
 
 \begin{document}
 \maketitle
@@ -929,14 +929,14 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 79 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 80 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
   optionally coupled to Maxwell (Einstein--Maxwell) & included above \\
 \texttt{solver::maxwell} & 3+1 Maxwell on a curved slice; EM matter terms & included above \\
-\texttt{solver::initial\_data} & Time-symmetric conformally flat Einstein--Maxwell
-  data; nonlinear Hamiltonian-constraint solve & included above \\
+\texttt{solver::initial\_data} & Conformally flat Einstein--Maxwell data:
+  time-symmetric, and with momentum (CTT method) & included above \\
 \texttt{solver::boundary} & Sommerfeld radiative condition for any flat-storage
   grid; grid-centred coordinates & included above \\
 \texttt{solver::sphere} & Interpolation to spheres, Gauss--Legendre quadrature,
@@ -987,10 +987,9 @@ M6 3+1 Maxwell & Done: curved-slice Maxwell equations and EM matter terms,
   coupled to Z4c on the grid; tests E1 (order 3.88), E3 and an exact
   coordinate-transformation check pass. Open: E2 (divergence constraints on a
   curved, evolving slice). & 85\% \\
-M7 Initial data & M7a done: time-symmetric conformally flat data
-  ($\nabla^2\psi=-2\pi\psi^{-3}\bar\rho$), tests I1 (residual converges, order
-  3.28) and I2 (far field and weak-field limit). Open: the momentum constraint
-  for $E\times B\neq0$ (moving pulses), test I3. & 50\% \\
+M7 Initial data & Done: time-symmetric data (I1, I2) and data with momentum
+  by the conformal transverse-traceless method (I3: both constraints converge,
+  orders 3.32 and 3.13). & 100\% \\
 M8 Diagnostics & Hamiltonian and momentum constraints, and flux integrals for
   the linear fields (EM, GW energy and $J_z$) exist. & 25\% \\
 M9 Runner & Not started (March prototype had one; not carried over). & 0\% \\
@@ -1253,15 +1252,28 @@ I2: weak-field limit $M/\int\bar\rho$ & 0.99998 \\
 \end{tabular}
 \end{center}
 
+\paragraph{Data with momentum (M7b).} For moving pulses ($E\times B\neq0$) take a
+maximal slice ($K=0$) and $\tilde A^{ij}=\psi^{-10}\bar A^{ij}$. With
+$E=\psi^{-6}\bar E$ the momentum density scales the same way,
+$S^i=\psi^{-10}\bar S^i$, so the momentum constraint becomes linear and
+independent of $\psi$: $\pd_j\bar A^{ij}=8\pi\bar S^i$ with
+$\bar A_{ij}=\pd_iW_j+\pd_jW_i-\tfrac23\delta_{ij}\pd_kW_k$, i.e.\
+$\nabla^2W^i+\tfrac13\pd^i\pd_kW^k=8\pi\bar S^i$, solved as $W=V-\tfrac14\nabla U$
+with $\nabla^2V^i=8\pi\bar S^i$, $\nabla^2U=\pd_iV^i$ (four Poisson solves). The
+Hamiltonian constraint gains the term $-\tfrac18\psi^{-7}\bar A_{ij}\bar A^{ij}$.
+Test I3: the momentum residual converges at order 3.32 and the Hamiltonian
+residual (from the Z4c $\dot\Theta$) at order 3.13.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item M4b: analyse the Phase B runs (running in the background) against
         predictions P1--P6; Gate B.
   \item M5: the Teukolsky-wave test (Z4) remains.
-  \item M7b: initial data with momentum (the momentum constraint for moving
-        pulses, $E\times B\neq0$), test I3; then X1, the small-amplitude
-        comparison of the coupled nonlinear code with the linear code.
+  \item X1: the small-amplitude comparison of the coupled nonlinear code with
+        the linear code (gauge-invariant observables), and E2 (Maxwell
+        divergence constraints on an evolving slice).
+  \item M4b: analyse the Phase B runs when they finish; Gate B.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 
