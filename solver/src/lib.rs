@@ -6,6 +6,7 @@ pub mod boundary;
 pub mod flux;
 pub mod grid;
 pub mod linear;
+pub mod maxwell;
 pub mod newton;
 pub mod poisson;
 pub mod residual;

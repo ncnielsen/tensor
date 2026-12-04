@@ -23,19 +23,51 @@ pub enum Z4cBoundary {
     Sommerfeld,
 }
 
-/// n³ grid of Z4c fields.
+/// Offset of the electric field E^i when the grid carries Maxwell fields
+/// (B^i follows at +3).
+pub const Z_E: usize = Z4C_FIELDS;
+pub const Z_B: usize = Z4C_FIELDS + 3;
+
+/// n³ grid of Z4c fields, optionally with the electromagnetic field
+/// (Einstein–Maxwell: 28 fields per point).
 #[derive(Clone)]
 pub struct Z4cGrid {
     n: usize,
     h: f64,
     boundary: Z4cBoundary,
+    /// Fields per point: 22, or 28 with Maxwell.
+    stride: usize,
     data: Vec<f64>,
 }
 
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, h, boundary, data: vec![0.0; n * n * n * F] }
+        Self { n, h, boundary, stride: F, data: vec![0.0; n * n * n * F] }
+    }
+
+    /// Einstein–Maxwell grid: the Z4c fields plus E^i, B^i at [`Z_E`], [`Z_B`].
+    pub fn new_with_maxwell(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
+        assert!(n > 2 * BAND);
+        let stride = F + 6;
+        Self { n, h, boundary, stride, data: vec![0.0; n * n * n * stride] }
+    }
+
+    pub fn has_maxwell(&self) -> bool {
+        self.stride > F
+    }
+
+    /// Set the electromagnetic field everywhere from `em(x) = (E^i, B^i)`.
+    pub fn fill_em(&mut self, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync) {
+        assert!(self.has_maxwell());
+        let (n, st) = (self.n, self.stride);
+        let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
+        self.data.par_chunks_mut(st).enumerate().for_each(|(p, row)| {
+            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+            let (e, b) = em([pts[ix], pts[iy], pts[iz]]);
+            row[Z_E..Z_E + 3].copy_from_slice(&e);
+            row[Z_B..Z_B + 3].copy_from_slice(&b);
+        });
     }
 
     pub fn n(&self) -> usize { self.n }
@@ -57,7 +89,7 @@ impl Z4cGrid {
 
     #[inline]
     fn base(&self, ix: usize, iy: usize, iz: usize) -> usize {
-        ((ix * self.n + iy) * self.n + iz) * F
+        ((ix * self.n + iy) * self.n + iz) * self.stride
     }
 
     pub fn get(&self, ix: usize, iy: usize, iz: usize, f: usize) -> f64 {
@@ -70,7 +102,8 @@ impl Z4cGrid {
     pub fn fill_from_adm(&mut self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync) {
         let n = self.n;
         let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
-        self.data.par_chunks_mut(F).enumerate().for_each(|(p, row)| {
+        let st = self.stride;
+        self.data.par_chunks_mut(st).enumerate().for_each(|(p, row)| {
             let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
             let (g, k, alpha, beta) = adm([pts[ix], pts[iy], pts[iz]]);
             let z = from_adm(&g, &k);
@@ -86,7 +119,7 @@ impl Z4cGrid {
         let inv: Vec<[f64; 6]> = (0..n * n * n)
             .map(|p| {
                 let mut g = [0.0; 6];
-                g.copy_from_slice(&self.data[p * F + Z_GT..p * F + Z_GT + 6]);
+                g.copy_from_slice(&self.data[p * st + Z_GT..p * st + Z_GT + 6]);
                 inverse(&g)
             })
             .collect();
@@ -181,8 +214,9 @@ impl Z4cGrid {
     fn rhs(&self, params: &Z4cParams, eps_ko: f64) -> Vec<f64> {
         let n = self.n;
         let interior = self.interior();
+        let st = self.stride;
         let mut rhs = vec![0.0; self.data.len()];
-        rhs.par_chunks_mut(n * n * F).enumerate().for_each(|(ix, slab)| {
+        rhs.par_chunks_mut(n * n * st).enumerate().for_each(|(ix, slab)| {
             if !interior.contains(&ix) {
                 return;
             }
@@ -230,9 +264,39 @@ impl Z4cGrid {
                             *a = (0..3).map(|k| advect_upwind4(|s| self.at(ix, iy, iz, k, s, f), beta[k], self.h)).sum();
                         }
                     }
-                    let r = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), params);
-                    let row = &mut slab[(iy * n + iz) * F..(iy * n + iz + 1) * F];
-                    row.copy_from_slice(&r);
+                    let row = &mut slab[(iy * n + iz) * st..(iy * n + iz + 1) * st];
+                    let mut matter = Z4cMatter::default();
+                    if st > F {
+                        // Physical metric and its derivatives from the conformal variables:
+                        // γ_ij = γ̃_ij/χ, ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ².
+                        let chi = u[Z_CHI];
+                        let mut gamma = [0.0; 6];
+                        for c in 0..6 {
+                            gamma[c] = u[Z_GT + c] / chi;
+                        }
+                        let e = [self.data[b + Z_E], self.data[b + Z_E + 1], self.data[b + Z_E + 2]];
+                        let bf = [self.data[b + Z_B], self.data[b + Z_B + 1], self.data[b + Z_B + 2]];
+                        let (rho, s_i, s_ij, s_tr) = crate::maxwell::em_matter(&e, &bf, &gamma);
+                        matter = Z4cMatter { rho, s_i, s_ij, s: s_tr };
+                        let mut md = crate::maxwell::MaxwellDerivs::default();
+                        for k in 0..3 {
+                            for c in 0..6 {
+                                md.dgamma[k][c] = d.dgt[k][c] / chi - u[Z_GT + c] * d.dchi[k] / (chi * chi);
+                            }
+                            md.dalpha[k] = d.dalpha[k];
+                            for i in 0..3 {
+                                md.dbeta[k][i] = d.dbeta[k][i];
+                                md.de[k][i] = self.d1(ix, iy, iz, k, Z_E + i);
+                                md.db[k][i] = self.d1(ix, iy, iz, k, Z_B + i);
+                            }
+                        }
+                        let ktr = u[Z_KHAT] + 2.0 * u[crate::z4c::Z_THETA];
+                        let (edot, bdot) = crate::maxwell::maxwell_rhs(&e, &bf, &gamma, ktr, u[Z_ALPHA], &beta, &[0.0; 3], &md);
+                        row[Z_E..Z_E + 3].copy_from_slice(&edot);
+                        row[Z_B..Z_B + 3].copy_from_slice(&bdot);
+                    }
+                    let r = z4c_rhs(&u, &d, &adv, &matter, params);
+                    row[..F].copy_from_slice(&r);
                     if eps_ko != 0.0 {
                         let scale = eps_ko * self.h.powi(5);
                         for (f, rv) in row.iter_mut().enumerate() {
@@ -248,14 +312,14 @@ impl Z4cGrid {
             }
         });
         if self.boundary == Z4cBoundary::Sommerfeld {
-            let fields: Vec<RadiativeField> = (0..F)
+            let fields: Vec<RadiativeField> = (0..st)
                 .map(|f| {
                     let flat = if f == Z_CHI || f == Z_ALPHA { 1.0 } else if (Z_GT..Z_GT + 6).contains(&f) && [0, 3, 5].contains(&(f - Z_GT)) { 1.0 } else { 0.0 };
                     let speed = if f == Z_ALPHA { std::f64::consts::SQRT_2 } else { 1.0 };
                     RadiativeField { offset: f, asymptotic: flat, speed }
                 })
                 .collect();
-            sommerfeld_rhs(&self.data, &mut rhs, n, self.h, F, BAND, &fields);
+            sommerfeld_rhs(&self.data, &mut rhs, n, self.h, st, BAND, &fields);
         }
         rhs
     }
@@ -490,6 +554,68 @@ mod tests {
         let order = (d1 / d2).log2();
         println!("Z5 Z4c vs ADM (t = 0.5): relative difference {d1:.2e} → {d2:.2e}, order {order:.2}");
         assert!(order > 3.0, "order {order:.2}");
+    }
+
+    /// Coupling wiring: a uniform static E field (B = 0) on flat data is a
+    /// solution of Maxwell's equations, and its stress–energy gives exact
+    /// right-hand sides: K̂̇ = 4πα(S + ρ) = E², Θ̇ = −8πρ = −E²,
+    /// Ã̇_ij = −8π S_ij^TF = 2E_iE_j − ⅔δ_ij E², and Ė = Ḃ = χ̇ = Γ̃̇ = 0.
+    #[test]
+    fn maxwell_coupling_wiring() {
+        let ev = [0.3, 0.1, -0.2];
+        let mut g = Z4cGrid::new_with_maxwell(9, 0.25, Z4cBoundary::Periodic);
+        g.fill_from_adm(flat);
+        g.fill_em(|_| (ev, [0.0; 3]));
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: true };
+        let r = g.rhs(&params, 0.0);
+        let p = g.base(4, 4, 4);
+        let e2: f64 = ev.iter().map(|v| v * v).sum();
+        assert!((r[p + Z_KHAT] - e2).abs() < 1e-14, "K̂̇ = {}", r[p + Z_KHAT]);
+        assert!((r[p + Z_THETA] + e2).abs() < 1e-14, "Θ̇ = {}", r[p + Z_THETA]);
+        for (c, &(i, j)) in crate::z4c::SYM6.iter().enumerate() {
+            let expect = 2.0 * ev[i] * ev[j] - if i == j { 2.0 / 3.0 * e2 } else { 0.0 };
+            assert!((r[p + crate::z4c::Z_AT + c] - expect).abs() < 1e-14, "Ã̇[{c}]");
+        }
+        for f in [Z_CHI, Z_GAM, Z_GAM + 1, Z_GAM + 2, Z_E, Z_E + 1, Z_E + 2, Z_B, Z_B + 1, Z_B + 2] {
+            assert!(r[p + f].abs() < 1e-14, "field {f}: {}", r[p + f]);
+        }
+    }
+
+    /// Test E1: a weak EM plane wave (A = 1e-6) on the coupled
+    /// Einstein–Maxwell grid converges to the exact wave at 4th order; its
+    /// gravitational effect is O(A²) and leaves the metric flat to 1e-10.
+    #[test]
+    fn maxwell_plane_wave_on_z4c_grid() {
+        let amp = 1e-6;
+        let run = |n: usize| {
+            let h = 1.0 / n as f64;
+            let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Periodic);
+            g.fill_from_adm(flat);
+            g.fill_em(|x| {
+                let c = (2.0 * PI * x[0]).cos();
+                ([0.0, 0.0, amp * c], [0.0, -amp * c, 0.0])
+            });
+            let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false };
+            let dt = 0.25 * h;
+            let steps = (1.0 / dt).round() as usize;
+            for _ in 0..steps {
+                g.step_rk4(dt, &params, 0.0);
+            }
+            let t = steps as f64 * dt;
+            let (mut err, mut metric): (f64, f64) = (0.0, 0.0);
+            for ix in 0..n {
+                let x = g.point(ix, 0, 0);
+                let c = (2.0 * PI * (x[0] - t)).cos();
+                err = err.max((g.get(ix, 0, 0, Z_E + 2) - amp * c).abs()).max((g.get(ix, 0, 0, Z_B + 1) + amp * c).abs());
+                metric = metric.max((g.get(ix, 0, 0, Z_GT) / g.get(ix, 0, 0, Z_CHI) - 1.0).abs());
+            }
+            (err / amp, metric)
+        };
+        let ((e1, m1), (e2, m2)) = (run(10), run(20));
+        let order = (e1 / e2).log2();
+        println!("E1 EM wave on Z4c grid: relative error {e1:.2e} → {e2:.2e}, order {order:.2}; |γ_xx − 1| ≤ {:.1e}", m1.max(m2));
+        assert!(order > 3.5, "order {order:.2}");
+        assert!(m1.max(m2) < 1e-10, "metric disturbed by more than O(A²)");
     }
 
     #[test]
