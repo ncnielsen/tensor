@@ -1,0 +1,113 @@
+//! Phase B runs (research plan, M4b): the linear pump experiment.
+//!
+//! Usage: `cargo run --release -p simulation --example phase_b -- <name>...`
+//! Names: baseline, baseline_fine, baseline_box, k2, k3, b0, slow_k1, slow_k2,
+//! circular, or `all`.
+//!
+//! Each run writes `simulation/results/phase_b/<name>.csv` (time series) and
+//! appends one line to `simulation/results/phase_b/summary.csv`.
+
+use simulation::phase_b::{run, PhaseBConfig, PhaseBResult};
+use simulation::pump::{Polarisation, PumpProtocol};
+use std::fs;
+use std::io::Write;
+use std::time::Instant;
+
+fn config(name: &str) -> PhaseBConfig {
+    let base = PumpProtocol::default();
+    let mut cfg = match name {
+        "baseline" => PhaseBConfig::for_protocol(base),
+        "baseline_fine" => {
+            let mut c = PhaseBConfig::for_protocol(base);
+            c.h = base.wavelength / 12.0;
+            c
+        }
+        "baseline_box" => {
+            let mut c = PhaseBConfig::for_protocol(base);
+            c.half *= 1.5;
+            c
+        }
+        "k2" => PhaseBConfig::for_protocol(PumpProtocol { cycles: 2, ..base }),
+        "k3" => PhaseBConfig::for_protocol(PumpProtocol { cycles: 3, ..base }),
+        "b0" => PhaseBConfig::for_protocol(PumpProtocol { impact_parameter: 0.0, ..base }),
+        "slow_k1" => PhaseBConfig::for_protocol(PumpProtocol { interval: 3.0, ..base }),
+        "slow_k2" => PhaseBConfig::for_protocol(PumpProtocol { interval: 3.0, cycles: 2, ..base }),
+        "circular" => PhaseBConfig::for_protocol(PumpProtocol { polarisation: Polarisation::CircularPlus, ..base }),
+        other => panic!("unknown run {other}"),
+    };
+    cfg.sample_every = 2;
+    cfg
+}
+
+const ALL: [&str; 9] = ["baseline", "k2", "k3", "b0", "slow_k1", "slow_k2", "circular", "baseline_fine", "baseline_box"];
+
+fn write_series(name: &str, cfg: &PhaseBConfig, r: &PhaseBResult) -> std::io::Result<()> {
+    let mut f = fs::File::create(format!("simulation/results/phase_b/{name}.csv"))?;
+    let nr = cfg.extraction.len();
+    write!(f, "t,em_ball,omega_centre,lorenz_ball,max_hbar")?;
+    for k in 0..nr {
+        let r = cfg.extraction[k];
+        write!(f, ",P_sphere_R{r},tau_sphere_R{r},P_caps_R{r},tau_caps_R{r}")?;
+    }
+    writeln!(f)?;
+    for s in &r.samples {
+        write!(f, "{:.6},{:.9e},{:.9e},{:.6e},{:.6e}", s.t, s.em_ball, s.omega_centre, s.lorenz_ball, s.max_hbar)?;
+        for k in 0..nr {
+            write!(f, ",{:.9e},{:.9e},{:.9e},{:.9e}", s.sphere[k].gw_power, s.sphere[k].gw_torque_z, s.caps[k].gw_power, s.caps[k].gw_torque_z)?;
+        }
+        writeln!(f)?;
+    }
+    Ok(())
+}
+
+fn main() -> std::io::Result<()> {
+    fs::create_dir_all("simulation/results/phase_b")?;
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let names: Vec<&str> = if args.iter().any(|a| a == "all") { ALL.to_vec() } else { args.iter().map(|s| s.as_str()).collect() };
+    let summary_path = "simulation/results/phase_b/summary.csv";
+    let new_summary = !std::path::Path::new(summary_path).exists();
+    let mut summary = fs::OpenOptions::new().create(true).append(true).open(summary_path)?;
+    if new_summary {
+        writeln!(
+            summary,
+            "name,n,h,half,emitters,cycles,interval,b,polarisation,injected_U,peak_em_ball,final_em_ball,\
+             E_gw_sphere_R1,E_gw_sphere_R2,J_gw_sphere_R1,J_gw_sphere_R2,E_gw_caps_R1,E_gw_caps_R2,J_gw_caps_R1,J_gw_caps_R2,\
+             omega_peak,omega_mean_pumping,lorenz_max,max_hbar_peak,wall_seconds"
+        )?;
+    }
+    for name in names {
+        let cfg = config(name);
+        let p = cfg.protocol;
+        eprintln!("== {name}: {:?}", p);
+        let t0 = Instant::now();
+        let r = run(&cfg, |line| eprintln!("   [{name}] {line}"));
+        let wall = t0.elapsed().as_secs_f64();
+        write_series(name, &cfg, &r)?;
+        let e = |k: usize, caps: bool, torque: bool| {
+            r.integrate(|s| {
+                let f = if caps { s.caps[k] } else { s.sphere[k] };
+                if torque { f.gw_torque_z } else { f.gw_power }
+            })
+        };
+        let peak = r.samples.iter().map(|s| s.em_ball).fold(0.0, f64::max);
+        let last = r.samples.last().unwrap();
+        let t_last_fire = p.shots().last().unwrap().fire_time;
+        let pumping: Vec<f64> = r.samples.iter().filter(|s| s.t >= 0.0 && s.t <= t_last_fire + p.ring_radius).map(|s| s.omega_centre).collect();
+        let omega_mean = pumping.iter().sum::<f64>() / pumping.len().max(1) as f64;
+        let omega_peak = r.samples.iter().map(|s| s.omega_centre).fold(0.0f64, |m, v| if v.abs() > m.abs() { v } else { m });
+        let lorenz_max = r.samples.iter().map(|s| s.lorenz_ball).fold(0.0, f64::max);
+        let hmax = r.samples.iter().map(|s| s.max_hbar).fold(0.0, f64::max);
+        writeln!(
+            summary,
+            "{name},{},{},{},{},{},{},{},{:?},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.0}",
+            r.n, cfg.h, cfg.half, p.emitters, p.cycles, p.interval, p.impact_parameter, p.polarisation,
+            r.injected_energy, peak, last.em_ball,
+            e(0, false, false), e(1, false, false), e(0, false, true), e(1, false, true),
+            e(0, true, false), e(1, true, false), e(0, true, true), e(1, true, true),
+            omega_peak, omega_mean, lorenz_max, hmax, wall
+        )?;
+        summary.flush()?;
+        eprintln!("== {name} done in {wall:.0} s");
+    }
+    Ok(())
+}

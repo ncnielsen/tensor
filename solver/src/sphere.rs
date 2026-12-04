@@ -196,6 +196,16 @@ impl SphereQuadrature {
         Self { radius, n_theta, n_phi, nodes }
     }
 
+    /// The subset of whole rings with |cos θ| ≥ `cos_min`: two polar caps.
+    /// Ring structure (n_φ nodes per ring, ring-major order) is preserved, so
+    /// ring-wise operations still work. Weights are unchanged, so integrals
+    /// over the subset are integrals over the caps.
+    pub fn polar_caps(&self, cos_min: f64) -> Self {
+        let nodes: Vec<SphereNode> = self.nodes.iter().copied().filter(|q| q.theta.cos().abs() >= cos_min).collect();
+        let n_theta = nodes.len() / self.n_phi;
+        Self { radius: self.radius, n_theta, n_phi: self.n_phi, nodes }
+    }
+
     /// Highest spherical-harmonic degree integrated exactly.
     pub fn max_exact_degree(&self) -> usize {
         2 * self.n_theta - 1
@@ -470,6 +480,21 @@ mod tests {
         println!("G5: error {coarse:.3e} (n=25) → {fine:.3e} (n=97), order {order:.2}");
         assert!(fine < 2e-6 * exact22, "finest relative error {:e} too large", fine / exact22);
         assert!(order > 3.5, "convergence order {order:.2}");
+    }
+
+    /// Polar caps keep whole rings; ∮_caps cos²θ dΩ = 2π·(2/3)(1 − c³) for
+    /// |cos θ| ≥ c, up to the ring discretisation (only rings with
+    /// |cos θ_k| ≥ c are kept, so compare with the same node set).
+    #[test]
+    fn polar_caps_keep_whole_rings() {
+        let q = SphereQuadrature::new(2.0, 16);
+        let caps = q.polar_caps(0.5);
+        assert_eq!(caps.nodes.len() % caps.n_phi, 0);
+        assert!(caps.n_theta > 0 && caps.n_theta < q.n_theta);
+        assert!(caps.nodes.iter().all(|n| n.theta.cos().abs() >= 0.5));
+        let full = q.integrate(|t, _| t.cos().powi(2));
+        let part = caps.integrate(|t, _| t.cos().powi(2));
+        assert!(part > 0.0 && part < full);
     }
 
     /// Integrating an analytic integrand on the sphere is exact up to the

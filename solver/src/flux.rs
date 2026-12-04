@@ -104,12 +104,38 @@ fn tt_project(x: &[[f64; 3]; 3], n: [f64; 3]) -> [[f64; 3]; 3] {
     out
 }
 
+/// Where the fields live in a flat-storage grid (stride and offsets).
+/// `e`/`b` may be `None` to skip the electromagnetic fluxes.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldLayout {
+    pub stride: usize,
+    pub e: Option<usize>,
+    pub b: Option<usize>,
+    /// Offset of h̄_μν (10 components in `sym_index` order).
+    pub hbar: usize,
+    /// Offset of Π_μν = ∂_t h̄_μν.
+    pub pi: usize,
+}
+
+/// Layout of a [`LinearGrid`].
+pub const LINEAR_LAYOUT: FieldLayout = FieldLayout { stride: LIN_FIELDS, e: Some(OFF_E), b: Some(OFF_B), hbar: OFF_H, pi: OFF_P };
+
 /// Outgoing EM and GW fluxes through the sphere `q` at the current instant.
 pub fn sphere_fluxes(grid: &LinearGrid, q: &SphereQuadrature) -> Result<Fluxes, OutsideGrid> {
     assert_eq!(grid.boundary(), LinearBoundary::Sommerfeld, "fluxes need grid-centred coordinates");
-    let (n, h) = (grid.n(), grid.h());
-    let raw = grid.raw();
-    let field = |off: usize, x: [f64; 3]| interpolate(raw, n, h, LIN_FIELDS, off, x);
+    sphere_fluxes_raw(grid.raw(), grid.n(), grid.h(), LINEAR_LAYOUT, q)
+}
+
+/// Fluxes for any n³ grid with grid-centred coordinates and the given layout.
+/// The quadrature may be a subset of whole rings (e.g. polar caps).
+pub fn sphere_fluxes_raw(
+    raw: &[f64],
+    n: usize,
+    h: f64,
+    layout: FieldLayout,
+    q: &SphereQuadrature,
+) -> Result<Fluxes, OutsideGrid> {
+    let field = |off: usize, x: [f64; 3]| interpolate(raw, n, h, layout.stride, off, x);
     let r = q.radius;
     let nodes = &q.nodes;
 
@@ -122,9 +148,11 @@ pub fn sphere_fluxes(grid: &LinearGrid, q: &SphereQuadrature) -> Result<Fluxes, 
         let nv = [x[0] / r, x[1] / r, x[2] / r];
         let mut e = [0.0; 3];
         let mut b = [0.0; 3];
-        for i in 0..3 {
-            e[i] = field(OFF_E + i, x)?;
-            b[i] = field(OFF_B + i, x)?;
+        if let (Some(oe), Some(ob)) = (layout.e, layout.b) {
+            for i in 0..3 {
+                e[i] = field(oe + i, x)?;
+                b[i] = field(ob + i, x)?;
+            }
         }
         // EM power: (E × B)·n / 4π
         let s = [e[1] * b[2] - e[2] * b[1], e[2] * b[0] - e[0] * b[2], e[0] * b[1] - e[1] * b[0]];
@@ -143,7 +171,7 @@ pub fn sphere_fluxes(grid: &LinearGrid, q: &SphereQuadrature) -> Result<Fluxes, 
         for a in 0..3 {
             for c in a..3 {
                 let k = sym_index(a + 1, c + 1);
-                let (hv, pv) = (field(OFF_H + k, x)?, field(OFF_P + k, x)?);
+                let (hv, pv) = (field(layout.hbar + k, x)?, field(layout.pi + k, x)?);
                 hb[a][c] = hv;
                 hb[c][a] = hv;
                 pb[a][c] = pv;
