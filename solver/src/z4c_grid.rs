@@ -391,6 +391,107 @@ mod tests {
         assert!(d10 < 5.0 * d1, "exponential-looking growth: {d1:e} → {d10:e}");
     }
 
+    /// Linear wave (Alcubierre et al. 2004): γ = δ + b with
+    /// b_yy = −b_zz = A sin(2π(x − t)), α = 1, β = 0, K_ij = −½ ∂_t b_ij.
+    /// With A = 1e-8 the nonlinear terms are below round-off, so this is an
+    /// exact solution of the evolved equations.
+    fn linear_wave(amp: f64, t: f64) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync {
+        move |x: [f64; 3]| {
+            let ph = 2.0 * PI * (x[0] - t);
+            let b = amp * ph.sin();
+            let kb = PI * amp * ph.cos(); // −½ ∂_t b = π A cos
+            ([1.0, 0.0, 0.0, 1.0 + b, 0.0, 1.0 - b], [0.0, 0.0, 0.0, kb, 0.0, -kb], 1.0, [0.0; 3])
+        }
+    }
+
+    fn linear_wave_error(n: usize) -> f64 {
+        let amp = 1e-8;
+        let h = 1.0 / n as f64;
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
+        g.fill_from_adm(linear_wave(amp, 0.0));
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false };
+        let dt = 0.25 * h;
+        let steps = (1.0 / dt).round() as usize;
+        for _ in 0..steps {
+            g.step_rk4(dt, &params, 0.0);
+        }
+        let exact = linear_wave(amp, steps as f64 * dt);
+        let mut err: f64 = 0.0;
+        for ix in 0..n {
+            let (ge, _, _, _) = exact(g.point(ix, 0, 0));
+            let gyy = g.get(ix, 0, 0, Z_GT + 3) / g.get(ix, 0, 0, Z_CHI);
+            err = err.max((gyy - ge[3]).abs());
+        }
+        err / amp
+    }
+
+    /// Test Z2: the linear wave converges at 4th order (error relative to A).
+    #[test]
+    fn linear_wave_converges() {
+        let (e1, e2) = (linear_wave_error(10), linear_wave_error(20));
+        let order = (e1 / e2).log2();
+        println!("Z2 linear wave (A = 1e-8, t = 1): relative error {e1:.2e} → {e2:.2e}, order {order:.2}");
+        assert!(order > 3.5, "order {order:.2}");
+    }
+
+    /// Test Z5: Z4c and the verified ADM code evolve the same smooth,
+    /// constraint-satisfying data (flat γ, K = 0, a Gaussian bump in α,
+    /// 1+log slicing, zero shift) for a short time. Both solve the same PDEs,
+    /// so their difference in γ_xx and α is truncation error and must
+    /// converge to zero at 4th order. Compared in |x| ≤ 1, which boundary
+    /// effects cannot reach by t = 0.5.
+    #[test]
+    fn z4c_agrees_with_adm() {
+        use crate::adm::Gauge;
+        use crate::grid::{adm_step_rk4_with_boundary, AdmGrid, FdOrder, OuterBoundary};
+        let (amp, sigma, half, t_end) = (0.01, 1.0, 3.0, 0.5);
+        let alpha0 = move |x: [f64; 3]| 1.0 + amp * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / (sigma * sigma)).exp();
+        let diff = |n: usize| {
+            let h = 2.0 * half / (n - 1) as f64;
+            let dt = 0.25 * h;
+            let steps = (t_end / dt).round() as usize;
+            // ADM
+            let mut a = AdmGrid::new(n, h);
+            a.init_flat_all();
+            for ix in 0..n {
+                for iy in 0..n {
+                    for iz in 0..n {
+                        a.set_alpha_val(ix, iy, iz, alpha0([coord(ix, n, h), coord(iy, n, h), coord(iz, n, h)]));
+                    }
+                }
+            }
+            for _ in 0..steps {
+                adm_step_rk4_with_boundary(&mut a, dt, Gauge::OnePlusLog, FdOrder::Fourth, 0.0, OuterBoundary::Sommerfeld);
+            }
+            // Z4c
+            let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            z.fill_from_adm(|x| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], alpha0(x), [0.0; 3]));
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: false };
+            for _ in 0..steps {
+                z.step_rk4(dt, &params, 0.0);
+            }
+            let mut d: f64 = 0.0;
+            for ix in 0..n {
+                for iy in 0..n {
+                    for iz in 0..n {
+                        let x = z.point(ix, iy, iz);
+                        if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > 1.0 {
+                            continue;
+                        }
+                        let gxx_z = z.get(ix, iy, iz, Z_GT) / z.get(ix, iy, iz, Z_CHI);
+                        let gxx_a = a.gamma(ix, iy, iz).component(&[0, 0]);
+                        d = d.max((gxx_z - gxx_a).abs()).max((z.get(ix, iy, iz, Z_ALPHA) - a.alpha_val(ix, iy, iz)).abs());
+                    }
+                }
+            }
+            d / amp
+        };
+        let (d1, d2) = (diff(25), diff(49));
+        let order = (d1 / d2).log2();
+        println!("Z5 Z4c vs ADM (t = 0.5): relative difference {d1:.2e} → {d2:.2e}, order {order:.2}");
+        assert!(order > 3.0, "order {order:.2}");
+    }
+
     #[test]
     #[ignore]
     fn diagnose_noise_growth() {
