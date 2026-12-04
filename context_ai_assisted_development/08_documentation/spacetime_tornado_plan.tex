@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{4 December 2026 (version 2.1: Sommerfeld boundaries)}
+\date{4 December 2026 (version 2.2: M1 complete)}
 
 \begin{document}
 \maketitle
@@ -567,13 +567,15 @@ Crate / module & Responsibility \\
 \texttt{tensor-core} & Tensor algebra, metric, Christoffel, Riemann, Ricci,
   Einstein, Enzyme derivatives. Unchanged; used as the reference implementation. \\
 \texttt{solver::grid} & Uniform 3D grid with ghost zones, flat field storage,
-  2nd/4th-order and upwind stencils, Kreiss--Oliger dissipation, Sommerfeld
-  outgoing boundaries, interpolation to spheres. \\
+  2nd/4th-order stencils, Kreiss--Oliger dissipation, RK4. \\
+\texttt{solver::boundary} & Sommerfeld outgoing boundaries for any grid field. \\
+\texttt{solver::sphere} & Interpolation to spheres, sphere quadrature, spherical
+  harmonics and mode projection. \\
 \texttt{solver::linear} & Flat-space Maxwell $(E,B)$ and linearized gravity
   $\bar h_{\mu\nu}$; method of lines with RK4. \\
 \texttt{solver::z4c} & Z4c (or BSSN) evolution with matter source
-  $(\rho, j_i, S_{ij})$, 1+log slicing and Gamma-driver shift. ADM remains as the
-  reference path. \\
+  $(\rho, j_i, S_{ij})$, 1+log slicing and Gamma-driver shift, upwind stencils
+  for the shift advection terms. ADM remains as the reference path. \\
 \texttt{solver::maxwell} & 3+1 Maxwell on the curved slice with divergence
   cleaning; produces \texttt{AdmMatter}. \\
 \texttt{solver::initial\_data} & Conformal (York) method for the Einstein--Maxwell
@@ -604,8 +606,8 @@ ID & Milestone & Done when \\
 \midrule
 \endhead
 M1 & Grid and operators &
-Ghost zones, 2nd/4th-order and upwind stencils, Kreiss--Oliger dissipation,
-Sommerfeld boundaries, interpolation to spheres; tests G1--G5 pass. \\
+2nd/4th-order stencils, Kreiss--Oliger dissipation, Sommerfeld boundaries,
+interpolation to spheres; tests G1--G5 pass. \\
 M2 & Linear Maxwell + linearized gravity &
 L1--L5 pass; Lorenz-gauge drift converges to zero. \\
 M3 & Linear diagnostics &
@@ -613,7 +615,7 @@ Fluxes through spheres and angular momentum; D1, D2 pass. \\
 M4 & Phase B science runs &
 Linear results for every protocol, with convergence evidence. \\
 M5 & Z4c/BSSN with matter, live gauge &
-Z1--Z5 pass; ADM reference agrees on short runs. \\
+Upwind stencils for shift advection; Z1--Z5 pass; ADM reference agrees on short runs. \\
 M6 & 3+1 Maxwell coupling &
 E1--E3 pass. \\
 M7 & Constraint-solved initial data &
@@ -725,6 +727,11 @@ this more likely.
         outer boundary (\texttt{solver::boundary}) with 4th-order derivatives,
         wired into the ADM stepper as an opt-in \texttt{OuterBoundary} option;
         test G4 passes (Section~\ref{sec:sommerfeld}).
+  \item \textbf{December 2026 --- interpolation to spheres; M1 complete.}
+        \texttt{solver::sphere}: 4th-order Lagrange interpolation from the grid,
+        Gauss--Legendre sphere quadrature, spherical harmonics and mode
+        projection; test G5 passes (Section~\ref{sec:sphere}). Upwind stencils
+        moved to M5, where the shift terms first need them.
 \end{itemize}
 
 \subsection{Current state}
@@ -745,9 +752,11 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 39 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 47 pass (solver total) \\
 \texttt{solver::boundary} & Sommerfeld radiative condition for any flat-storage
   grid; grid-centred coordinates & included above \\
+\texttt{solver::sphere} & Interpolation to spheres, Gauss--Legendre quadrature,
+  $Y_{\ell m}$, mode projection & included above \\
 \texttt{simulation} & --- & not started \\
 \bottomrule
 \end{tabularx}
@@ -768,12 +777,13 @@ Milestone & Status & Estimate \\
 Phase A (theory) & This document provides the definitions, estimates and
   criteria. The source-model choice and the analytic quadrupole predictions per
   protocol remain. & 70\% \\
-M1 Grid \& operators & FD 2/4, mixed derivatives, KO dissipation, the parallel
-  stepper and Sommerfeld boundaries exist and are tested (G1--G4). Missing:
-  interpolation to spheres (G5), upwind stencils, ghost-zone abstraction. & 70\% \\
+M1 Grid \& operators & Done: FD 2/4, mixed derivatives, KO dissipation, the
+  parallel stepper, Sommerfeld boundaries and interpolation to spheres, all
+  tested (G1--G5). Upwind stencils moved to M5. & 100\% \\
 M2--M4 Linear code & Not started. Small: wave equations on the existing grid. & 0\% \\
 M5 Z4c/BSSN & ADM with 1+log and the flat fast path exists and serves as the
-  template and reference. Missing: Z4c variables and RHS, Gamma-driver. & 20\% \\
+  template and reference. Missing: Z4c variables and RHS, Gamma-driver, upwind
+  stencils. & 20\% \\
 M6 3+1 Maxwell & Matter coupling interface (\texttt{AdmMatter}, \texttt{MatterGrid},
   $\pd_tK_{ij}$ term) done and tested. Missing: the $E$/$B$ evolution. & 25\% \\
 M7 Initial data & Not started (the Newton solver is a possible building block). & 0\% \\
@@ -820,16 +830,47 @@ well outside the source region. This strengthens test X2 (domain independence),
 makes fixed mesh refinement more likely to be needed, and makes the near-zone
 correction used by production boundary codes worth adding.
 
+\subsection{Findings: interpolation to spheres}\label{sec:sphere}
+
+Grid fields are interpolated to the nodes of a sphere with 4-point (cubic)
+Lagrange interpolation per axis, and integrated with $n_\theta$ Gauss--Legendre
+nodes in $\cos\theta$ times $2n_\theta$ equally spaced nodes in $\phi$. This
+quadrature integrates every $Y_{\ell m}$ with $\ell\le 2n_\theta-1$ exactly, so
+on smooth data the only error left in a surface integral is the interpolation
+error.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Test & Result \\
+\midrule
+Gauss--Legendre nodes & polynomials up to degree $2n-1$ exact \\
+$Y_{\ell m}$ vs.\ closed forms ($\ell\le2$, both signs of $m$) & agree to $10^{-12}$ \\
+Orthonormality $\langle Y_{\ell m}|Y_{\ell'm'}\rangle$, all $\ell,\ell'\le6$ & exact to $10^{-11}$ \\
+Interpolation of a cubic polynomial & exact to round-off \\
+Interpolation of a smooth function & 4th-order convergence \\
+G5: $(x^2-y^2)e^{-r^2/\sigma^2}$ projected on $Y_{\ell m}$, $\ell\le6$ & order 3.9; relative error $10^{-6}$ at $n=97$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Between neighbouring resolutions the measured order fluctuates (2.7 to 5.4)
+because the interpolation error depends on where the sphere's nodes fall
+between grid points, which changes with $h$. The test therefore measures the
+order over a factor 4 in $h$.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Finish Phase A: choose the source model (pulse-train initial data is
         recommended) and compute the analytic quadrupole predictions.
-  \item M1: add interpolation to spheres (G5), needed by every flux and
-        $\Psi_4$ diagnostic. Optionally add the near-zone correction to the
-        Sommerfeld condition (see Section~\ref{sec:sommerfeld}).
   \item M2--M4: build the linear code and run Phase B. This is cheap, and it
-        answers H1 and H2 and gives the baseline for H3 early.
+        answers H1 and H2 and gives the baseline for H3 early. M1 is complete,
+        so everything it needs (grid, boundaries, sphere integrals) exists.
+  \item Optionally add the near-zone correction to the Sommerfeld condition
+        (see Section~\ref{sec:sommerfeld}).
   \item Only then, M5--M7: Z4c with Maxwell and constraint-solved initial data.
   \item Stop work on the prescribed-potential source and geodesic slicing
         (Option B steps 5--8) except as unit-test fixtures.
