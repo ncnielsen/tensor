@@ -10,3 +10,4 @@ pub mod newton;
 pub mod poisson;
 pub mod residual;
 pub mod sphere;
+pub mod z4c;
