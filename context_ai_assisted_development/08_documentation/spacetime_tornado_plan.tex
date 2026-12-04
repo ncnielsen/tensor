@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.12: Einstein--Maxwell initial data)}
+\date{5 December 2026 (version 2.13: Einstein--Maxwell evolution, E2)}
 
 \begin{document}
 \maketitle
@@ -929,7 +929,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 80 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 81 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -984,9 +984,9 @@ M5 Z4c/BSSN & M5a done: equations verified against ADM identities. M5b done:
   Z3 (gauge wave, order 3.89) and Z5 (Z4c vs.\ ADM, order 3.90) pass.
   Remaining: Z4 (Teukolsky wave). & 90\% \\
 M6 3+1 Maxwell & Done: curved-slice Maxwell equations and EM matter terms,
-  coupled to Z4c on the grid; tests E1 (order 3.88), E3 and an exact
-  coordinate-transformation check pass. Open: E2 (divergence constraints on a
-  curved, evolving slice). & 85\% \\
+  coupled to Z4c on the grid; tests E1 (order 3.88), E2 (divergence
+  constraints on an evolving slice, order 3.56), E3 and an exact
+  coordinate-transformation check pass. & 100\% \\
 M7 Initial data & Done: time-symmetric data (I1, I2) and data with momentum
   by the conformal transverse-traceless method (I3: both constraints converge,
   orders 3.32 and 3.13). & 100\% \\
@@ -1217,6 +1217,7 @@ Test & Result \\
 E3: EM matter terms; flat limit vs.\ linear code; $S=\rho$ in a curved metric & exact \\
 Plane wave of flat spacetime in tilted coordinates $T=t+f(x)$ & curved-slice RHS $=$ exact $\pd_t$, 8 digits \\
 Coupling wiring: uniform $E$ on flat data & $\dot{\hat K}=E^2$, $\dot\Theta=-E^2$, $\dot{\tilde A}_{ij}=2E_iE_j-\tfrac23\delta_{ij}E^2$ exact \\
+E2: $D_iE^i$, $D_iB^i$ after evolving M7b data to $t=1$ (full system) & converge, order 3.56 \\
 E1: weak EM plane wave on the coupled Einstein--Maxwell grid & order 3.88; metric flat to $10^{-12}$ \\
 \bottomrule
 \end{tabular}
@@ -1271,8 +1272,7 @@ residual (from the Z4c $\dot\Theta$) at order 3.13.
         predictions P1--P6; Gate B.
   \item M5: the Teukolsky-wave test (Z4) remains.
   \item X1: the small-amplitude comparison of the coupled nonlinear code with
-        the linear code (gauge-invariant observables), and E2 (Maxwell
-        divergence constraints on an evolving slice).
+        the linear code (gauge-invariant observables).
   \item M4b: analyse the Phase B runs when they finish; Gate B.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
