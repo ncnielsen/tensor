@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.9: Z4c test problems Z1, Z2, Z3, Z5)}
+\date{5 December 2026 (version 2.10: Einstein--Maxwell coupled)}
 
 \begin{document}
 \maketitle
@@ -929,10 +929,12 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 73 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 77 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
-\texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld & included above \\
+\texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
+  optionally coupled to Maxwell (Einstein--Maxwell) & included above \\
+\texttt{solver::maxwell} & 3+1 Maxwell on a curved slice; EM matter terms & included above \\
 \texttt{solver::boundary} & Sommerfeld radiative condition for any flat-storage
   grid; grid-centred coordinates & included above \\
 \texttt{solver::sphere} & Interpolation to spheres, Gauss--Legendre quadrature,
@@ -979,8 +981,10 @@ M5 Z4c/BSSN & M5a done: equations verified against ADM identities. M5b done:
   evolution on the grid; Z1 (robust stability), Z2 (linear wave, order 3.96),
   Z3 (gauge wave, order 3.89) and Z5 (Z4c vs.\ ADM, order 3.90) pass.
   Remaining: Z4 (Teukolsky wave). & 90\% \\
-M6 3+1 Maxwell & Matter coupling interface (\texttt{AdmMatter}, \texttt{MatterGrid},
-  $\pd_tK_{ij}$ term) done and tested. Missing: the $E$/$B$ evolution. & 25\% \\
+M6 3+1 Maxwell & Done: curved-slice Maxwell equations and EM matter terms,
+  coupled to Z4c on the grid; tests E1 (order 3.88), E3 and an exact
+  coordinate-transformation check pass. Open: E2 (divergence constraints on a
+  curved, evolving slice). & 85\% \\
 M7 Initial data & The CG Poisson solver exists and is tested; the
   nonlinear constraint solve is not started. & 10\% \\
 M8 Diagnostics & Hamiltonian and momentum constraints, and flux integrals for
@@ -1199,16 +1203,43 @@ modes of a frozen-shift formulation. Nothing grows exponentially, which is the
 test's criterion. The first version of the test compared with the initial noise
 and failed for that reason; it now compares $t=10$ with $t=1$.
 
+\subsection{Findings: Maxwell on curved slices}\label{sec:maxwell}
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Test & Result \\
+\midrule
+E3: EM matter terms; flat limit vs.\ linear code; $S=\rho$ in a curved metric & exact \\
+Plane wave of flat spacetime in tilted coordinates $T=t+f(x)$ & curved-slice RHS $=$ exact $\pd_t$, 8 digits \\
+Coupling wiring: uniform $E$ on flat data & $\dot{\hat K}=E^2$, $\dot\Theta=-E^2$, $\dot{\tilde A}_{ij}=2E_iE_j-\tfrac23\delta_{ij}E^2$ exact \\
+E1: weak EM plane wave on the coupled Einstein--Maxwell grid & order 3.88; metric flat to $10^{-12}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+The tilted-coordinate test is the strong one. Flat spacetime described with the
+time coordinate $t=T-f(x)$ has a static lapse $\alpha=1/\sqrt{1-f'^2}$, shift
+$\beta_x=-f'$ and extrinsic curvature $K=D_i\beta^i/\alpha\neq0$. A plane wave of
+the inertial frame, transformed into these coordinates, must satisfy the
+curved-slice equations exactly, so every term (lapse gradient, shift, $K$,
+$\sqrt\gamma$ in the Levi-Civita tensor) is exercised against an independent
+answer.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item M4b: analyse the Phase B runs (running in the background) against
         predictions P1--P6; Gate B.
   \item M5: the Teukolsky-wave test (Z4) remains.
-  \item M6: Maxwell on the curved slice, coupled to Z4c through its matter terms.
+  \item M7: constraint-solved initial data for Einstein--Maxwell (the Poisson
+        solver of M3 is the starting point); then X1, the small-amplitude
+        comparison of the coupled nonlinear code with the linear code.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
-  \item Then M6--M7: Maxwell coupled to Z4c, and constraint-solved initial data.
+
   \item Stop work on the prescribed-potential source and geodesic slicing
         (Option B steps 5--8) except as unit-test fixtures.
 \end{enumerate}
