@@ -1,0 +1,423 @@
+//! Z4c on the grid (research plan, M5b).
+//!
+//! 22 fields per point (layout of [`crate::z4c`]: χ, γ̃, K̂, Ã, Θ, Γ̃, α, β),
+//! 4th-order central derivatives, 4th-order upwind advection along β,
+//! 6th-order Kreiss–Oliger dissipation, classical RK4. Two boundary modes:
+//! periodic (for the standard test problems) or a 3-cell Sommerfeld band
+//! (χ, γ̃ → flat values, α → 1 at speed √2, everything else → 0).
+
+use crate::boundary::{coord, sommerfeld_rhs, RadiativeField};
+use crate::z4c::{
+    advect_upwind4, from_adm, inverse, sym6, z4c_rhs, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
+    Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
+};
+use rayon::prelude::*;
+
+const BAND: usize = 3;
+const F: usize = Z4C_FIELDS;
+
+/// Boundary treatment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Z4cBoundary {
+    Periodic,
+    Sommerfeld,
+}
+
+/// n³ grid of Z4c fields.
+#[derive(Clone)]
+pub struct Z4cGrid {
+    n: usize,
+    h: f64,
+    boundary: Z4cBoundary,
+    data: Vec<f64>,
+}
+
+impl Z4cGrid {
+    pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
+        assert!(n > 2 * BAND);
+        Self { n, h, boundary, data: vec![0.0; n * n * n * F] }
+    }
+
+    pub fn n(&self) -> usize { self.n }
+    pub fn h(&self) -> f64 { self.h }
+    pub fn raw(&self) -> &[f64] { &self.data }
+    pub fn raw_mut(&mut self) -> &mut [f64] { &mut self.data }
+
+    /// Coordinate of index i: x = i·h (periodic, period n·h) or grid-centred.
+    pub fn coord(&self, i: usize) -> f64 {
+        match self.boundary {
+            Z4cBoundary::Periodic => i as f64 * self.h,
+            Z4cBoundary::Sommerfeld => coord(i, self.n, self.h),
+        }
+    }
+
+    pub fn point(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {
+        [self.coord(ix), self.coord(iy), self.coord(iz)]
+    }
+
+    #[inline]
+    fn base(&self, ix: usize, iy: usize, iz: usize) -> usize {
+        ((ix * self.n + iy) * self.n + iz) * F
+    }
+
+    pub fn get(&self, ix: usize, iy: usize, iz: usize, f: usize) -> f64 {
+        self.data[self.base(ix, iy, iz) + f]
+    }
+
+    /// Initialise from ADM data `adm(x) = (γ_ij, K_ij, α, β^i)` with Θ = 0;
+    /// Γ̃^i = −∂_j γ̃^ij by 4th-order differences (on the outer two layers of
+    /// a Sommerfeld grid it is left at 0).
+    pub fn fill_from_adm(&mut self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync) {
+        let n = self.n;
+        let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
+        self.data.par_chunks_mut(F).enumerate().for_each(|(p, row)| {
+            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+            let (g, k, alpha, beta) = adm([pts[ix], pts[iy], pts[iz]]);
+            let z = from_adm(&g, &k);
+            row[Z_CHI] = z.chi;
+            row[Z_GT..Z_GT + 6].copy_from_slice(&z.gamma_t);
+            row[Z_KHAT] = z.k_hat;
+            row[crate::z4c::Z_AT..crate::z4c::Z_AT + 6].copy_from_slice(&z.a_t);
+            row[Z_THETA] = 0.0;
+            row[Z_GAM..Z_GAM + 3].fill(0.0);
+            row[Z_ALPHA] = alpha;
+            row[Z_BETA..Z_BETA + 3].copy_from_slice(&beta);
+        });
+        let inv: Vec<[f64; 6]> = (0..n * n * n)
+            .map(|p| {
+                let mut g = [0.0; 6];
+                g.copy_from_slice(&self.data[p * F + Z_GT..p * F + Z_GT + 6]);
+                inverse(&g)
+            })
+            .collect();
+        let range = self.deriv_range();
+        for ix in range.clone() {
+            for iy in range.clone() {
+                for iz in range.clone() {
+                    let mut gam = [0.0; 3];
+                    for i in 0..3 {
+                        for j in 0..3 {
+                            let at = |k: isize| {
+                                let (x, y, z) = self.shifted(ix, iy, iz, j, k);
+                                inv[(x * n + y) * n + z][sym6(i, j)]
+                            };
+                            gam[i] -= (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * self.h);
+                        }
+                    }
+                    let b = self.base(ix, iy, iz);
+                    self.data[b + Z_GAM..b + Z_GAM + 3].copy_from_slice(&gam);
+                }
+            }
+        }
+    }
+
+    /// Indices where 4th-order central derivatives exist.
+    fn deriv_range(&self) -> std::ops::Range<usize> {
+        match self.boundary {
+            Z4cBoundary::Periodic => 0..self.n,
+            Z4cBoundary::Sommerfeld => 2..self.n - 2,
+        }
+    }
+
+    /// Evolved (non-boundary) indices.
+    fn interior(&self) -> std::ops::Range<usize> {
+        match self.boundary {
+            Z4cBoundary::Periodic => 0..self.n,
+            Z4cBoundary::Sommerfeld => BAND..self.n - BAND,
+        }
+    }
+
+    #[inline]
+    fn shifted(&self, ix: usize, iy: usize, iz: usize, axis: usize, k: isize) -> (usize, usize, usize) {
+        let w = |i: usize| match self.boundary {
+            Z4cBoundary::Periodic => (i as isize + k).rem_euclid(self.n as isize) as usize,
+            Z4cBoundary::Sommerfeld => (i as isize + k) as usize,
+        };
+        match axis {
+            0 => (w(ix), iy, iz),
+            1 => (ix, w(iy), iz),
+            _ => (ix, iy, w(iz)),
+        }
+    }
+
+    #[inline]
+    fn at(&self, ix: usize, iy: usize, iz: usize, axis: usize, k: isize, f: usize) -> f64 {
+        let (x, y, z) = self.shifted(ix, iy, iz, axis, k);
+        self.data[self.base(x, y, z) + f]
+    }
+
+    #[inline]
+    fn d1(&self, ix: usize, iy: usize, iz: usize, a: usize, f: usize) -> f64 {
+        let u = |k| self.at(ix, iy, iz, a, k, f);
+        (-u(2) + 8.0 * u(1) - 8.0 * u(-1) + u(-2)) / (12.0 * self.h)
+    }
+
+    /// ∂_a∂_b u_f (4th order; mixed derivatives as products of 1D stencils).
+    fn d2(&self, ix: usize, iy: usize, iz: usize, a: usize, b: usize, f: usize) -> f64 {
+        let h2 = self.h * self.h;
+        if a == b {
+            let u = |k| self.at(ix, iy, iz, a, k, f);
+            (-u(2) + 16.0 * u(1) - 30.0 * u(0) + 16.0 * u(-1) - u(-2)) / (12.0 * h2)
+        } else {
+            let w = [1.0, -8.0, 0.0, 8.0, -1.0];
+            let mut s = 0.0;
+            for (i, wi) in w.iter().enumerate() {
+                if *wi == 0.0 {
+                    continue;
+                }
+                let (x, y, z) = self.shifted(ix, iy, iz, a, i as isize - 2);
+                for (j, wj) in w.iter().enumerate() {
+                    if *wj == 0.0 {
+                        continue;
+                    }
+                    let (x2, y2, z2) = self.shifted(x, y, z, b, j as isize - 2);
+                    s += wi * wj * self.data[self.base(x2, y2, z2) + f];
+                }
+            }
+            s / (144.0 * h2)
+        }
+    }
+
+    fn rhs(&self, params: &Z4cParams, eps_ko: f64) -> Vec<f64> {
+        let n = self.n;
+        let interior = self.interior();
+        let mut rhs = vec![0.0; self.data.len()];
+        rhs.par_chunks_mut(n * n * F).enumerate().for_each(|(ix, slab)| {
+            if !interior.contains(&ix) {
+                return;
+            }
+            for iy in interior.clone() {
+                for iz in interior.clone() {
+                    let b = self.base(ix, iy, iz);
+                    let mut u = [0.0; F];
+                    u.copy_from_slice(&self.data[b..b + F]);
+                    let mut d = Z4cDerivs::default();
+                    for k in 0..3 {
+                        d.dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
+                        d.dkhat[k] = self.d1(ix, iy, iz, k, Z_KHAT);
+                        d.dtheta[k] = self.d1(ix, iy, iz, k, Z_THETA);
+                        d.dalpha[k] = self.d1(ix, iy, iz, k, Z_ALPHA);
+                        for c in 0..6 {
+                            d.dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
+                        }
+                        for i in 0..3 {
+                            d.dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
+                            d.dbeta[k][i] = self.d1(ix, iy, iz, k, Z_BETA + i);
+                        }
+                        for l in k..3 {
+                            let set = |arr: &mut [f64; 9], v: f64| {
+                                arr[k * 3 + l] = v;
+                                arr[l * 3 + k] = v;
+                            };
+                            set(&mut d.ddchi, self.d2(ix, iy, iz, k, l, Z_CHI));
+                            set(&mut d.ddalpha, self.d2(ix, iy, iz, k, l, Z_ALPHA));
+                            for c in 0..6 {
+                                let v = self.d2(ix, iy, iz, k, l, Z_GT + c);
+                                d.ddgt[k * 3 + l][c] = v;
+                                d.ddgt[l * 3 + k][c] = v;
+                            }
+                            for i in 0..3 {
+                                let v = self.d2(ix, iy, iz, k, l, Z_BETA + i);
+                                d.ddbeta[k * 3 + l][i] = v;
+                                d.ddbeta[l * 3 + k][i] = v;
+                            }
+                        }
+                    }
+                    let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
+                    let mut adv = [0.0; F];
+                    if beta.iter().any(|v| *v != 0.0) {
+                        for (f, a) in adv.iter_mut().enumerate() {
+                            *a = (0..3).map(|k| advect_upwind4(|s| self.at(ix, iy, iz, k, s, f), beta[k], self.h)).sum();
+                        }
+                    }
+                    let r = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), params);
+                    let row = &mut slab[(iy * n + iz) * F..(iy * n + iz + 1) * F];
+                    row.copy_from_slice(&r);
+                    if eps_ko != 0.0 {
+                        let scale = eps_ko * self.h.powi(5);
+                        for (f, rv) in row.iter_mut().enumerate() {
+                            let mut s = 0.0;
+                            for a in 0..3 {
+                                let v = |k| self.at(ix, iy, iz, a, k, f);
+                                s += v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
+                            }
+                            *rv += scale * s;
+                        }
+                    }
+                }
+            }
+        });
+        if self.boundary == Z4cBoundary::Sommerfeld {
+            let fields: Vec<RadiativeField> = (0..F)
+                .map(|f| {
+                    let flat = if f == Z_CHI || f == Z_ALPHA { 1.0 } else if (Z_GT..Z_GT + 6).contains(&f) && [0, 3, 5].contains(&(f - Z_GT)) { 1.0 } else { 0.0 };
+                    let speed = if f == Z_ALPHA { std::f64::consts::SQRT_2 } else { 1.0 };
+                    RadiativeField { offset: f, asymptotic: flat, speed }
+                })
+                .collect();
+            sommerfeld_rhs(&self.data, &mut rhs, n, self.h, F, BAND, &fields);
+        }
+        rhs
+    }
+
+    /// One RK4 step.
+    pub fn step_rk4(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
+        let mut acc = self.rhs(params, eps_ko);
+        let mut stage = self.clone();
+        stage.data.iter_mut().zip(&self.data).zip(&acc).for_each(|((s, y), k)| *s = y + 0.5 * dt * k);
+        let k2 = stage.rhs(params, eps_ko);
+        acc.iter_mut().zip(&k2).for_each(|(a, k)| *a += 2.0 * k);
+        stage.data.iter_mut().zip(&self.data).zip(&k2).for_each(|((s, y), k)| *s = y + 0.5 * dt * k);
+        let k3 = stage.rhs(params, eps_ko);
+        acc.iter_mut().zip(&k3).for_each(|(a, k)| *a += 2.0 * k);
+        stage.data.iter_mut().zip(&self.data).zip(&k3).for_each(|((s, y), k)| *s = y + dt * k);
+        let k4 = stage.rhs(params, eps_ko);
+        acc.iter_mut().zip(&k4).for_each(|(a, k)| *a += k);
+        self.data.iter_mut().zip(&acc).for_each(|(v, a)| *v += dt / 6.0 * a);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::PI;
+
+    fn flat(_: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
+        ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])
+    }
+
+    /// Flat space is an exact stationary solution in both boundary modes.
+    #[test]
+    fn flat_space_stays_flat() {
+        for bc in [Z4cBoundary::Periodic, Z4cBoundary::Sommerfeld] {
+            let mut g = Z4cGrid::new(9, 0.2, bc);
+            g.fill_from_adm(flat);
+            let before = g.raw().to_vec();
+            for _ in 0..5 {
+                g.step_rk4(0.05, &Z4cParams::default(), 0.1);
+            }
+            let drift = g.raw().iter().zip(&before).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            assert!(drift < 1e-14, "{bc:?}: drift {drift:e}");
+        }
+    }
+
+    /// Gauge wave (Alcubierre et al. 2004): ds² = −H dt² + H dx² + dy² + dz²,
+    /// H = 1 − A sin(2π(x − t)/d), an exact solution of flat space in
+    /// harmonic slicing with zero shift: γ_xx = H, α = √H,
+    /// K_xx = −πA cos(2π(x − t)/d)/(d √H).
+    fn gauge_wave(amp: f64, t: f64) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync {
+        move |x: [f64; 3]| {
+            let ph = 2.0 * PI * (x[0] - t);
+            let hh = 1.0 - amp * ph.sin();
+            ([hh, 0.0, 0.0, 1.0, 0.0, 1.0], [-PI * amp * ph.cos() / hh.sqrt(), 0.0, 0.0, 0.0, 0.0, 0.0], hh.sqrt(), [0.0; 3])
+        }
+    }
+
+    fn gauge_wave_error(n: usize, t_end: f64) -> f64 {
+        let amp = 0.01;
+        let h = 1.0 / n as f64;
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
+        g.fill_from_adm(gauge_wave(amp, 0.0));
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false };
+        let dt = 0.25 * h;
+        let steps = (t_end / dt).round() as usize;
+        for _ in 0..steps {
+            g.step_rk4(dt, &params, 0.0);
+        }
+        let t = steps as f64 * dt;
+        let exact = gauge_wave(amp, t);
+        let mut err: f64 = 0.0;
+        for ix in 0..n {
+            let x = g.point(ix, 0, 0);
+            let (ge, _, ae, _) = exact(x);
+            // γ_xx = γ̃_xx/χ
+            let gxx = g.get(ix, 0, 0, Z_GT) / g.get(ix, 0, 0, Z_CHI);
+            err = err.max((gxx - ge[0]).abs()).max((g.get(ix, 0, 0, Z_ALPHA) - ae).abs());
+        }
+        err
+    }
+
+    /// Test Z3: the gauge wave converges to the exact solution at 4th order.
+    #[test]
+    fn gauge_wave_converges() {
+        let (e1, e2) = (gauge_wave_error(10, 1.0), gauge_wave_error(20, 1.0));
+        let order = (e1 / e2).log2();
+        println!("Z3 gauge wave (A = 0.01, t = 1): error {e1:.2e} → {e2:.2e}, order {order:.2}");
+        assert!(order > 3.5, "order {order:.2}");
+        assert!(e2 < 5e-5, "error {e2:e} at n = 20 (relative to A = 0.01)");
+    }
+
+    /// Test Z1 (short form): flat space plus random noise of amplitude 1e-10
+    /// in every field, periodic box, harmonic slicing, zero shift, κ₁ = 0.02.
+    ///
+    /// Criterion: no exponential growth. Within the first crossing time the
+    /// deviation jumps to ~1e-8: the curvature's direct response to grid-scale
+    /// noise (second derivatives amplify it by ~1/h²), not growth. After that,
+    /// measured over 20 crossing times (`diagnose_noise_growth`): K̂, Ã, Θ
+    /// decay (damping), while Γ̃, χ, γ̃ grow *linearly* by ~1e-9 per crossing
+    /// time, the known zero-speed modes of a frozen-shift formulation. So the
+    /// test compares t = 10 with t = 1 and allows less than a factor 5.
+    #[test]
+    fn robust_stability_noise_does_not_grow() {
+        let n = 12;
+        let h = 1.0 / n as f64;
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
+        g.fill_from_adm(flat);
+        let mut state: u64 = 0x2545F4914F6CDD1D;
+        let flat_vals = g.raw().to_vec();
+        for (i, v) in g.raw_mut().iter_mut().enumerate() {
+            if i % F >= Z_BETA {
+                continue; // keep β = 0 (frozen shift)
+            }
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let r = ((state >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0;
+            *v += 1e-10 * r;
+        }
+        let dev = |g: &Z4cGrid| g.raw().iter().zip(&flat_vals).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false };
+        let dt = 0.25 * h;
+        let per = (1.0 / dt).round() as usize;
+        let mut d1 = 0.0;
+        for c in 1..=10 {
+            for _ in 0..per {
+                g.step_rk4(dt, &params, 0.1);
+            }
+            if c == 1 {
+                d1 = dev(&g);
+            }
+        }
+        let d10 = dev(&g);
+        println!("Z1 robust stability: max deviation {d1:.2e} at t = 1 → {d10:.2e} at t = 10");
+        assert!(d10 < 5.0 * d1, "exponential-looking growth: {d1:e} → {d10:e}");
+    }
+
+    #[test]
+    #[ignore]
+    fn diagnose_noise_growth() {
+        let n = 12;
+        let h = 1.0 / n as f64;
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
+        g.fill_from_adm(flat);
+        let mut state: u64 = 0x2545F4914F6CDD1D;
+        let flat_vals = g.raw().to_vec();
+        for (i, v) in g.raw_mut().iter_mut().enumerate() {
+            if i % F >= Z_BETA { continue; }
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let r = ((state >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0;
+            *v += 1e-10 * r;
+        }
+        let groups = [("chi", 0, 1), ("gt", 1, 7), ("khat", 7, 8), ("at", 8, 14), ("theta", 14, 15), ("gam", 15, 18), ("alpha", 18, 19)];
+        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false };
+        let dt = 0.25 * h;
+        let per = (1.0 / dt).round() as usize;
+        for c in 0..=20 {
+            let mut line = format!("t={c:2}");
+            for (name, a, b) in groups {
+                let m = g.raw().chunks(F).zip(flat_vals.chunks(F)).map(|(r, f)| (a..b).map(|k| (r[k] - f[k]).abs()).fold(0.0, f64::max)).fold(0.0, f64::max);
+                line += &format!(" {name}={m:.1e}");
+            }
+            println!("{line}");
+            for _ in 0..per { g.step_rk4(dt, &params, 0.1); }
+        }
+    }
+}

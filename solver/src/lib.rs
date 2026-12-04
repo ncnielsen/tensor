@@ -11,3 +11,4 @@ pub mod poisson;
 pub mod residual;
 pub mod sphere;
 pub mod z4c;
+pub mod z4c_grid;

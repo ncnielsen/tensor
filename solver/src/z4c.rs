@@ -274,15 +274,18 @@ pub struct Z4cParams {
     pub kappa2: f64,
     /// Gamma-driver damping η.
     pub eta: f64,
-    /// Evolve α with 1+log slicing (else α frozen).
+    /// Evolve α (1+log slicing unless `harmonic`; else α frozen).
     pub evolve_lapse: bool,
+    /// Harmonic slicing ∂_t α = −α² K̂ instead of 1+log ∂_t α = −2α K̂
+    /// (the standard gauge-wave test problem needs it).
+    pub harmonic: bool,
     /// Evolve β with the Gamma-driver (else β frozen).
     pub evolve_shift: bool,
 }
 
 impl Default for Z4cParams {
     fn default() -> Self {
-        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, evolve_shift: true }
+        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true }
     }
 }
 
@@ -436,7 +439,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         r[Z_GAM + i] = v;
     }
     if p.evolve_lapse {
-        r[Z_ALPHA] = -2.0 * alpha * khat;
+        r[Z_ALPHA] = if p.harmonic { -alpha * alpha * khat } else { -2.0 * alpha * khat };
     }
     if p.evolve_shift {
         for i in 0..3 {
@@ -851,7 +854,7 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, evolve_shift: false };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
 
         let (chidot, gtdot, ktrdot, atdot) = z4c_from_adm_rates(x);
