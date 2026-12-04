@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.8: Z4c on the grid)}
+\date{5 December 2026 (version 2.9: Z4c test problems Z1, Z2, Z3, Z5)}
 
 \begin{document}
 \maketitle
@@ -907,8 +907,8 @@ this more likely.
   \item \textbf{December 2026 --- Z4c on the grid (M5b).}
         \texttt{solver::z4c\_grid}: 4th-order derivatives, upwind advection,
         dissipation, periodic or Sommerfeld boundaries. Standard test problems
-        Z1 (robust stability) and Z3 (gauge wave) pass
-        (Section~\ref{sec:z4cgrid}).
+        Z1 (robust stability) and Z3 (gauge wave) pass, then Z2 (linear wave)
+        and Z5 (agreement with the ADM code) (Section~\ref{sec:z4cgrid}).
 \end{itemize}
 
 \subsection{Current state}
@@ -929,7 +929,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 71 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 73 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld & included above \\
@@ -976,9 +976,9 @@ M4 Phase B runs & M4a done: injection, interaction source, polar-cap fluxes,
   frame-dragging probe, tested. M4b: the nine protocol runs execute in the
   background (about 7 hours on 7 cores); analysis follows. & 30\% \\
 M5 Z4c/BSSN & M5a done: equations verified against ADM identities. M5b done:
-  evolution on the grid; Z1 (robust stability) and Z3 (gauge wave, order 3.89)
-  pass. Remaining: Z2 (linear wave), Z4 (Teukolsky wave), Z5 (agreement with
-  the ADM path on short runs). & 75\% \\
+  evolution on the grid; Z1 (robust stability), Z2 (linear wave, order 3.96),
+  Z3 (gauge wave, order 3.89) and Z5 (Z4c vs.\ ADM, order 3.90) pass.
+  Remaining: Z4 (Teukolsky wave). & 90\% \\
 M6 3+1 Maxwell & Matter coupling interface (\texttt{AdmMatter}, \texttt{MatterGrid},
   $\pd_tK_{ij}$ term) done and tested. Missing: the $E$/$B$ evolution. & 25\% \\
 M7 Initial data & The CG Poisson solver exists and is tested; the
@@ -1181,6 +1181,8 @@ Test & Result \\
 Flat space, periodic and Sommerfeld & exactly stationary \\
 Z3 gauge wave, $A=0.01$, harmonic slicing, one crossing time & order 3.89 ($2.9\times10^{-4}\to2.0\times10^{-5}$) \\
 Z1 robust stability, noise $10^{-10}$, periodic, 10 crossing times & no growth after $t=1$ \\
+Z2 linear wave, $A=10^{-8}$, harmonic slicing, one crossing time & order 3.96 \\
+Z5 Z4c vs.\ ADM, 1+log gauge pulse, $|x|\le1$ at $t=0.5$ & difference converges at order 3.90 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1202,8 +1204,8 @@ and failed for that reason; it now compares $t=10$ with $t=1$.
 \begin{enumerate}
   \item M4b: analyse the Phase B runs (running in the background) against
         predictions P1--P6; Gate B.
-  \item M5c: the remaining test problems Z2 (linear wave), Z4 (Teukolsky wave)
-        and Z5 (Z4c vs.\ ADM on short runs).
+  \item M5: the Teukolsky-wave test (Z4) remains.
+  \item M6: Maxwell on the curved slice, coupled to Z4c through its matter terms.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
   \item Then M6--M7: Maxwell coupled to Z4c, and constraint-solved initial data.
