@@ -85,6 +85,99 @@ pub fn invert_metric(g: &Tensor<0, 2>) -> Tensor<2, 0> {
     inv
 }
 
+/// Invert a metric in-place into a pre-allocated buffer (no heap allocation).
+///
+/// `g_flat`: row-major `dim²` components of g_{μν}.
+/// `out`: row-major `dim²` components of g^{μν} (must be at least `dim²`).
+/// `scratch`: temporary buffer of at least `dim * 2 * dim` elements for the
+/// augmented matrix. Pass `&mut Vec<f64>` — it will be resized if needed
+/// (resizing only allocates on the first call; subsequent calls with the same
+/// dim reuse the existing allocation).
+///
+/// Same algorithm as `invert_metric` (Gaussian elimination with partial
+/// pivoting) but writes into `out` instead of allocating a `Tensor`.
+pub fn invert_metric_into(g_flat: &[f64], dim: usize, out: &mut [f64]) {
+    assert_eq!(g_flat.len(), dim * dim);
+    assert!(out.len() >= dim * dim);
+
+    let cols = 2 * dim;
+    let mut aug = vec![0.0f64; dim * cols];
+    invert_metric_into_scratch(g_flat, dim, out, &mut aug);
+}
+
+/// Same as `invert_metric_into` but takes a reusable scratch buffer for the
+/// augmented matrix, avoiding even the single `vec!` allocation.
+pub fn invert_metric_into_scratch(
+    g_flat: &[f64],
+    dim: usize,
+    out: &mut [f64],
+    scratch: &mut Vec<f64>,
+) {
+    assert_eq!(g_flat.len(), dim * dim);
+    assert!(out.len() >= dim * dim);
+
+    let cols = 2 * dim;
+    let aug_len = dim * cols;
+    if scratch.len() < aug_len {
+        scratch.resize(aug_len, 0.0);
+    }
+    let aug = &mut scratch[..aug_len];
+    for v in aug.iter_mut() { *v = 0.0; }
+
+    for i in 0..dim {
+        for j in 0..dim {
+            aug[i * cols + j] = g_flat[i * dim + j];
+        }
+        aug[i * cols + dim + i] = 1.0;
+    }
+
+    for col in 0..dim {
+        let mut max_row = col;
+        let mut max_val = aug[col * cols + col].abs();
+        for row in (col + 1)..dim {
+            let val = aug[row * cols + col].abs();
+            if val > max_val {
+                max_val = val;
+                max_row = row;
+            }
+        }
+        assert!(max_val > 1e-14, "singular metric: zero pivot at column {}", col);
+
+        if max_row != col {
+            for j in 0..cols {
+                aug.swap(col * cols + j, max_row * cols + j);
+            }
+        }
+
+        let pivot = aug[col * cols + col];
+        for row in (col + 1)..dim {
+            let factor = aug[row * cols + col] / pivot;
+            for j in col..cols {
+                aug[row * cols + j] -= factor * aug[col * cols + j];
+            }
+        }
+    }
+
+    for col in (0..dim).rev() {
+        let pivot = aug[col * cols + col];
+        for j in 0..cols {
+            aug[col * cols + j] /= pivot;
+        }
+        for row in 0..col {
+            let factor = aug[row * cols + col];
+            for j in 0..cols {
+                aug[row * cols + j] -= factor * aug[col * cols + j];
+            }
+        }
+    }
+
+    for i in 0..dim {
+        for j in 0..dim {
+            out[i * dim + j] = aug[i * cols + dim + j];
+        }
+    }
+}
+
 /// Lower one upper index using the metric.
 ///
 /// Lowers the `upper_idx`-th upper index of `t`. The lowered index becomes

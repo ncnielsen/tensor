@@ -45,7 +45,8 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static A: Counting = Counting;
 
-use solver::grid::{adm_step_rk4, AdmGrid};
+use solver::adm::Gauge;
+use solver::grid::{adm_step_rk4, adm_step_rk4_with_gauge, AdmGrid, FdOrder};
 use tensor_core::{
     christoffel::Christoffel,
     curvature::{riemann, ricci_tensor, ChristoffelDerivative},
@@ -165,17 +166,15 @@ fn bench_core() {
 }
 
 fn bench_grid() {
-    println!("\n== grid: adm_step_rk4 (geodesic, 3D) ==");
+    println!("\n== grid: adm_step_rk4 (geodesic, 2nd-order, 3D) ==");
     println!("  {:>4}  {:>9}  {:>12}  {:>14}", "N", "interior", "ms / step", "us / pt / step");
 
-    for &n in &[5usize, 9, 13, 17, 25] {
+    for &n in &[7usize, 9, 13, 17, 25] {
         let mut grid = AdmGrid::new(n, 0.1);
         grid.init_flat_all();
-        // Perturb interior K slightly so we're not on a trivial all-zero path.
-        let interior = n - 4;
+        let interior = n - 6; // 3-cell band
         let npts = interior * interior * interior;
 
-        // pick iteration count so total time stays reasonable
         let iters: u64 = if npts <= 1 {
             2000
         } else if npts <= 200 {
@@ -187,7 +186,6 @@ fn bench_grid() {
         };
 
         let dt = 1e-4;
-        // warm
         adm_step_rk4(&mut grid, dt);
         let t0 = Instant::now();
         for _ in 0..iters {
@@ -198,13 +196,41 @@ fn bench_grid() {
         println!("  {n:>4}  {npts:>9}  {per_step_ms:>12.4}  {per_pt_us:>14.3}");
     }
 
-    println!("\n== projection: full tornado run ==");
+    println!("\n== grid: adm_step_rk4_with_gauge (1+log, 4th-order, KO=0.1) ==");
+    println!("  {:>4}  {:>9}  {:>12}  {:>14}", "N", "interior", "ms / step", "us / pt / step");
+    for &n in &[7usize, 9, 13, 17, 25] {
+        let mut grid = AdmGrid::new(n, 0.1);
+        grid.init_flat_all();
+        let interior = n - 6;
+        let npts = interior * interior * interior;
+
+        let iters: u64 = if npts <= 1 {
+            2000
+        } else if npts <= 200 {
+            200
+        } else if npts <= 3000 {
+            20
+        } else {
+            5
+        };
+
+        let dt = 1e-4;
+        adm_step_rk4_with_gauge(&mut grid, dt, Gauge::OnePlusLog, FdOrder::Fourth, 0.1);
+        let t0 = Instant::now();
+        for _ in 0..iters {
+            adm_step_rk4_with_gauge(black_box(&mut grid), dt, Gauge::OnePlusLog, FdOrder::Fourth, 0.1);
+        }
+        let per_step_ms = t0.elapsed().as_secs_f64() * 1e3 / iters as f64;
+        let per_pt_us = per_step_ms * 1e3 / npts as f64;
+        println!("  {n:>4}  {npts:>9}  {per_step_ms:>12.4}  {per_pt_us:>14.3}");
+    }
+
+    println!("\n== projection: full tornado run (2nd-order) ==");
     let per_pt_us = {
-        // re-measure at N=17 for a stable per-point number
         let n = 17usize;
         let mut grid = AdmGrid::new(n, 0.1);
         grid.init_flat_all();
-        let npts = (n - 4) * (n - 4) * (n - 4);
+        let npts = (n - 6) * (n - 6) * (n - 6);
         adm_step_rk4(&mut grid, 1e-4);
         let t0 = Instant::now();
         for _ in 0..20 {
@@ -213,7 +239,7 @@ fn bench_grid() {
         t0.elapsed().as_secs_f64() * 1e6 / 20.0 / npts as f64
     };
     for &(n, steps) in &[(50usize, 1000u64), (50, 10_000), (100, 10_000)] {
-        let npts = (n - 4) * (n - 4) * (n - 4);
+        let npts = (n - 6) * (n - 6) * (n - 6);
         let secs = per_pt_us * 1e-6 * npts as f64 * steps as f64;
         println!(
             "  N={n:>3}  {steps:>6} steps  ({npts:>8} pts)  ->  {:>10.1} s  ({:.2} h)",
@@ -224,7 +250,7 @@ fn bench_grid() {
 }
 
 fn bench_allocs() {
-    println!("\n== heap allocations per RK4 step (N=9, 125 interior pts) ==");
+    println!("\n== heap allocations per RK4 step (N=9, 27 interior pts, 3-cell band) ==");
     let mut grid = AdmGrid::new(9, 0.1);
     grid.init_flat_all();
     adm_step_rk4(&mut grid, 1e-4); // warm
@@ -237,7 +263,7 @@ fn bench_allocs() {
     let allocs = ALLOCS.load(Ordering::Relaxed) - a0;
     let bytes = BYTES.load(Ordering::Relaxed) - b0;
 
-    let npts = 125u64;
+    let npts = 27u64; // (9-6)³
     let per_pt = allocs as f64 / npts as f64 / 4.0; // 4 RK4 stages
     println!("  allocations / step      : {allocs}");
     println!("  bytes / step            : {bytes}");

@@ -1,12 +1,11 @@
 use crate::adm::{
-    adm_rhs_vacuum, gauge_rhs, hamiltonian_constraint, AdmState,
-    ExtrinsicCurvature, Gauge, GaugeDeriv,
+    hamiltonian_constraint, AdmMatter, AdmState, ExtrinsicCurvature, Gauge, GaugeDeriv,
 };
 use rayon::prelude::*;
 use tensor_core::{
     christoffel::Christoffel,
     curvature::ChristoffelDerivative,
-    metric::invert_metric,
+    metric::{invert_metric, invert_metric_into_scratch},
     tensor::Tensor,
 };
 
@@ -110,9 +109,22 @@ impl AdmGrid {
         for i in 0..DIM {
             for j in 0..DIM {
                 k.set_component(i, j, self.data[self.idx(ix, iy, iz, OFF_K + i * DIM + j)]);
+
             }
         }
         k
+    }
+
+    /// Write γ_{ij} at (ix,iy,iz) into `out` (9 elements, row-major i*3+j). No allocation.
+    pub fn gamma_into(&self, ix: usize, iy: usize, iz: usize, out: &mut [f64]) {
+        let base = self.idx(ix, iy, iz, OFF_GAMMA);
+        out[..9].copy_from_slice(&self.data[base..base + 9]);
+    }
+
+    /// Write K_{ij} at (ix,iy,iz) into `out` (9 elements, row-major i*3+j). No allocation.
+    pub fn k_into(&self, ix: usize, iy: usize, iz: usize, out: &mut [f64]) {
+        let base = self.idx(ix, iy, iz, OFF_K);
+        out[..9].copy_from_slice(&self.data[base..base + 9]);
     }
 
     pub fn set_k_tensor(&mut self, ix: usize, iy: usize, iz: usize, k: &ExtrinsicCurvature) {
@@ -184,6 +196,59 @@ impl AdmGrid {
 }
 
 // ---------------------------------------------------------------------------
+// MatterGrid — flat storage of AdmMatter per grid point
+// ---------------------------------------------------------------------------
+
+const MATTER_FIELDS: usize = 14; // rho(1) + j(3) + s_ij(9) + s_trace(1)
+const M_OFF_RHO: usize = 0;
+const M_OFF_J: usize = 1;
+const M_OFF_SIJ: usize = 4;
+const M_OFF_STRACE: usize = 13;
+
+/// One `AdmMatter` per grid point, flat storage. Same N³ layout as `AdmGrid`.
+/// Produced by the simulation crate; consumed by `adm_step_rk4_with_source`.
+pub struct MatterGrid {
+    n: usize,
+    data: Vec<f64>,
+}
+
+impl MatterGrid {
+    pub fn new(n: usize) -> Self {
+        Self { n, data: vec![0.0; n * n * n * MATTER_FIELDS] }
+    }
+
+    pub fn n(&self) -> usize { self.n }
+    pub fn raw(&self) -> &[f64] { &self.data }
+    pub fn raw_mut(&mut self) -> &mut [f64] { &mut self.data }
+
+    #[inline]
+    fn base(&self, ix: usize, iy: usize, iz: usize) -> usize {
+        ((ix * self.n + iy) * self.n + iz) * MATTER_FIELDS
+    }
+
+    pub fn rho_at(&self, ix: usize, iy: usize, iz: usize) -> f64 {
+        self.data[self.base(ix, iy, iz) + M_OFF_RHO]
+    }
+
+    pub fn s_trace_at(&self, ix: usize, iy: usize, iz: usize) -> f64 {
+        self.data[self.base(ix, iy, iz) + M_OFF_STRACE]
+    }
+
+    pub fn s_ij_at(&self, ix: usize, iy: usize, iz: usize, i: usize, j: usize) -> f64 {
+        self.data[self.base(ix, iy, iz) + M_OFF_SIJ + i * 3 + j]
+    }
+
+    /// Write an `AdmMatter` at (ix,iy,iz).
+    pub fn set_matter(&mut self, ix: usize, iy: usize, iz: usize, matter: &AdmMatter) {
+        let b = self.base(ix, iy, iz);
+        self.data[b + M_OFF_RHO] = matter.rho;
+        self.data[b + M_OFF_J..b + M_OFF_J + 3].copy_from_slice(&matter.j);
+        self.data[b + M_OFF_SIJ..b + M_OFF_SIJ + 9].copy_from_slice(&matter.s_ij);
+        self.data[b + M_OFF_STRACE] = matter.s_trace;
+    }
+}
+
+// ---------------------------------------------------------------------------
 // FD operators — dispatch on FdOrder for all spatial derivatives
 // ---------------------------------------------------------------------------
 //
@@ -236,6 +301,7 @@ fn partial_gamma_at(
 }
 
 /// Central FD of K_{ij} in each spatial direction. Same stencil/layout as `partial_gamma_at`.
+#[allow(dead_code)]
 fn partial_k_at(
     grid: &AdmGrid,
     ix: usize, iy: usize, iz: usize,
@@ -583,61 +649,352 @@ fn christoffel_deriv_analytic_at(
 // ---------------------------------------------------------------------------
 
 /// Dense flat index into the Christoffel cache, which covers the cube
-/// `[BAND-1, n-(BAND-1))³ = [2, n-2)³` (interior plus the 1-cell halo that
-/// 2nd-order FD of ∂Γ reads; 4th-order analytic ∂Γ reads only the point itself).
+/// `[BAND-1, n-(BAND-1))³ = [2, n-2)³`. Returns a *linear* index (not byte
+/// offset); multiply by `CH_LEN` (=27) to get the flat buffer offset.
 #[inline]
 fn cache_idx(n: usize, ix: usize, iy: usize, iz: usize) -> usize {
-    let m = n - 2 * (BAND - 1); // n - 4 for BAND=3
-    let base = BAND - 1;        // 2 for BAND=3
+    let m = n - 2 * (BAND - 1);
+    let base = BAND - 1;
     ((ix - base) * m + (iy - base)) * m + (iz - base)
 }
 
-/// Compute Christoffel symbols once at every point in `[2, n-2)³`.
-fn christoffel_cache(grid: &AdmGrid, order: FdOrder) -> Vec<Christoffel> {
-    let n = grid.n();
-    let m = n - 2 * (BAND - 1);
-    let base = BAND - 1;
-    (0..m * m * m)
-        .into_par_iter()
-        .map(|idx| {
-            let iz = idx % m + base;
-            let iy = (idx / m) % m + base;
-            let ix = idx / (m * m) + base;
-            christoffel_at(grid, ix, iy, iz, order)
-        })
-        .collect()
-}
+/// Number of f64 per Christoffel entry (dim³ = 27 for dim=3).
+const CH_LEN: usize = DIM * DIM * DIM;
 
-/// 2nd-order FD-of-FD ∂Γ from cached Christoffels (reach ±1 in cache).
-fn christoffel_deriv_cached(
-    cache: &[Christoffel],
-    n: usize,
-    h: f64,
+// ---------------------------------------------------------------------------
+// Flat (SOA) FD helpers — write into raw &mut [f64] slices, zero allocations
+// ---------------------------------------------------------------------------
+
+/// ∂_k γ_{ij} into `out[k*9 + i*3 + j]` (27 elements).
+fn partial_gamma_into(
+    grid: &AdmGrid,
     ix: usize, iy: usize, iz: usize,
-) -> ChristoffelDerivative {
-    let h2 = 2.0 * h;
-    let d3 = DIM * DIM * DIM;
-    let d2 = DIM * DIM;
-    let mut data = vec![0.0f64; DIM.pow(4)];
+    order: FdOrder,
+    out: &mut [f64],
+) {
+    let n = grid.n();
+    let h = grid.h();
+    let raw = grid.raw();
+    let gbase = |x: usize, y: usize, z: usize| ((x * n + y) * n + z) * FIELDS + OFF_GAMMA;
 
-    let directions = [
-        (&cache[cache_idx(n, ix + 1, iy, iz)], &cache[cache_idx(n, ix - 1, iy, iz)], 0usize),
-        (&cache[cache_idx(n, ix, iy + 1, iz)], &cache[cache_idx(n, ix, iy - 1, iz)], 1usize),
-        (&cache[cache_idx(n, ix, iy, iz + 1)], &cache[cache_idx(n, ix, iy, iz - 1)], 2usize),
+    let dirs = [
+        (gbase(ix + 2, iy, iz), gbase(ix + 1, iy, iz), gbase(ix - 1, iy, iz), gbase(ix - 2, iy, iz)),
+        (gbase(ix, iy + 2, iz), gbase(ix, iy + 1, iz), gbase(ix, iy - 1, iz), gbase(ix, iy - 2, iz)),
+        (gbase(ix, iy, iz + 2), gbase(ix, iy, iz + 1), gbase(ix, iy, iz - 1), gbase(ix, iy, iz - 2)),
     ];
-
-    for (gp, gm, l) in directions {
-        for i in 0..DIM {
-            for j in 0..DIM {
-                for k in 0..DIM {
-                    data[i * d3 + j * d2 + k * DIM + l] =
-                        (gp.component(i, j, k) - gm.component(i, j, k)) / h2;
+    for (k, &(p2, p1, m1, m2)) in dirs.iter().enumerate() {
+        let dst = &mut out[k * 9..k * 9 + 9];
+        match order {
+            FdOrder::Second => {
+                let d = 2.0 * h;
+                for c in 0..9 { dst[c] = (raw[p1 + c] - raw[m1 + c]) / d; }
+            }
+            FdOrder::Fourth => {
+                let d = 12.0 * h;
+                for c in 0..9 {
+                    dst[c] = (-raw[p2 + c] + 8.0 * raw[p1 + c] - 8.0 * raw[m1 + c] + raw[m2 + c]) / d;
                 }
             }
         }
     }
+}
 
-    ChristoffelDerivative::from_flat(DIM, data)
+/// ∂_k K_{ij} into `out[k*9 + i*3 + j]` (27 elements).
+fn partial_k_into(
+    grid: &AdmGrid,
+    ix: usize, iy: usize, iz: usize,
+    order: FdOrder,
+    out: &mut [f64],
+) {
+    let n = grid.n();
+    let h = grid.h();
+    let raw = grid.raw();
+    let kbase = |x: usize, y: usize, z: usize| ((x * n + y) * n + z) * FIELDS + OFF_K;
+
+    let dirs = [
+        (kbase(ix + 2, iy, iz), kbase(ix + 1, iy, iz), kbase(ix - 1, iy, iz), kbase(ix - 2, iy, iz)),
+        (kbase(ix, iy + 2, iz), kbase(ix, iy + 1, iz), kbase(ix, iy - 1, iz), kbase(ix, iy - 2, iz)),
+        (kbase(ix, iy, iz + 2), kbase(ix, iy, iz + 1), kbase(ix, iy, iz - 1), kbase(ix, iy, iz - 2)),
+    ];
+    for (k, &(p2, p1, m1, m2)) in dirs.iter().enumerate() {
+        let dst = &mut out[k * 9..k * 9 + 9];
+        match order {
+            FdOrder::Second => {
+                let d = 2.0 * h;
+                for c in 0..9 { dst[c] = (raw[p1 + c] - raw[m1 + c]) / d; }
+            }
+            FdOrder::Fourth => {
+                let d = 12.0 * h;
+                for c in 0..9 {
+                    dst[c] = (-raw[p2 + c] + 8.0 * raw[p1 + c] - 8.0 * raw[m1 + c] + raw[m2 + c]) / d;
+                }
+            }
+        }
+    }
+}
+
+/// ∂_m ∂_n γ_{ij} into `out[(m*3+n)*9 + i*3 + j]` (81 elements).
+fn partial2_gamma_into(
+    grid: &AdmGrid,
+    ix: usize, iy: usize, iz: usize,
+    order: FdOrder,
+    out: &mut [f64],
+) {
+    let n = grid.n();
+    let h = grid.h();
+    let raw = grid.raw();
+    let h_sq = h * h;
+    let gbase = |x: usize, y: usize, z: usize| ((x * n + y) * n + z) * FIELDS + OFF_GAMMA;
+    let g = |x: usize, y: usize, z: usize, c: usize| raw[gbase(x, y, z) + c];
+
+    for m in 0..DIM {
+        for n_dir in 0..DIM {
+            let idx = (m * DIM + n_dir) * 9;
+            for c in 0..9 {
+                out[idx + c] = if m == n_dir {
+                    let (p2, p1, m1, m2) = neighbors4(ix, iy, iz, m);
+                    match order {
+                        FdOrder::Second => {
+                            (g(p1.0, p1.1, p1.2, c) - 2.0 * g(ix, iy, iz, c) + g(m1.0, m1.1, m1.2, c)) / h_sq
+                        }
+                        FdOrder::Fourth => {
+                            (-g(p2.0, p2.1, p2.2, c) + 16.0 * g(p1.0, p1.1, p1.2, c)
+                             - 30.0 * g(ix, iy, iz, c) + 16.0 * g(m1.0, m1.1, m1.2, c)
+                             - g(m2.0, m2.1, m2.2, c)) / (12.0 * h_sq)
+                        }
+                    }
+                } else {
+                    let f_at = |x: usize, y: usize, z: usize| g(x, y, z, c);
+                    compute_mixed_2nd(f_at, ix, iy, iz, m, n_dir, order, h_sq)
+                };
+            }
+        }
+    }
+}
+
+/// Γ^i_{jk} from g^{ij} + ∂_k g_{ij} into `out[i*9 + j*3 + k]` (27 elements).
+///
+/// `g_inv`: flat g^{ij} (9 elements). `pg`: flat ∂_k g_{ij} (27 elements,
+/// layout `pg[k*9 + a*3 + b]`).
+fn christoffel_from_metric_into(g_inv: &[f64], pg: &[f64], out: &mut [f64]) {
+    for i in 0..DIM {
+        for j in 0..DIM {
+            for k in j..DIM {
+                let mut val = 0.0;
+                for l in 0..DIM {
+                    let term = pg[j * 9 + l * 3 + k]
+                        + pg[k * 9 + l * 3 + j]
+                        - pg[l * 9 + j * 3 + k];
+                    val += g_inv[i * 3 + l] * term;
+                }
+                val *= 0.5;
+                out[i * 9 + j * 3 + k] = val;
+                out[i * 9 + k * 3 + j] = val; // symmetry
+            }
+        }
+    }
+}
+
+/// ∂_l Γ^i_{jk} via analytic chain rule into `out[i*27 + j*9 + k*3 + l]` (81 elements).
+///
+/// `g_inv`: flat g^{ij} (9). `pg`: flat ∂_m g_{ab} (27, `pg[m*9+a*3+b]`).
+/// `p2g`: flat ∂_m∂_n g_{ab} (81, `p2g[(m*3+n)*9+a*3+b]`).
+fn christoffel_deriv_analytic_into(g_inv: &[f64], pg: &[f64], p2g: &[f64], out: &mut [f64]) {
+    let p2 = |m: usize, n: usize, a: usize, b: usize| p2g[(m * 3 + n) * 9 + a * 3 + b];
+
+    for i in 0..DIM {
+        for j in 0..DIM {
+            for k in 0..DIM {
+                for m in 0..DIM {
+                    let mut val = 0.0;
+                    for l in 0..DIM {
+                        // ∂_m g^{il} = −g^{ia} g^{lb} ∂_m g_{ab}
+                        let mut d_ginv_il = 0.0;
+                        for a in 0..DIM {
+                            for b in 0..DIM {
+                                d_ginv_il -= g_inv[i * 3 + a] * g_inv[l * 3 + b] * pg[m * 9 + a * 3 + b];
+                            }
+                        }
+                        let bracket1 = pg[j * 9 + l * 3 + k]
+                            + pg[k * 9 + l * 3 + j]
+                            - pg[l * 9 + j * 3 + k];
+                        let term1 = 0.5 * d_ginv_il * bracket1;
+
+                        let bracket2 = p2(m, j, l, k) + p2(m, k, l, j) - p2(m, l, j, k);
+                        let term2 = 0.5 * g_inv[i * 3 + l] * bracket2;
+                        val += term1 + term2;
+                    }
+                    out[i * 27 + j * 9 + k * 3 + m] = val;
+                }
+            }
+        }
+    }
+}
+
+/// ∂_l Γ^i_{jk} via 2nd-order FD-of-FD from flat cache into `out` (81 elements).
+fn christoffel_deriv_cached_into(
+    cache: &[f64],
+    n: usize,
+    h: f64,
+    ix: usize, iy: usize, iz: usize,
+    out: &mut [f64],
+) {
+    let h2 = 2.0 * h;
+    let dirs = [
+        (cache_idx(n, ix + 1, iy, iz), cache_idx(n, ix - 1, iy, iz), 0usize),
+        (cache_idx(n, ix, iy + 1, iz), cache_idx(n, ix, iy - 1, iz), 1usize),
+        (cache_idx(n, ix, iy, iz + 1), cache_idx(n, ix, iy, iz - 1), 2usize),
+    ];
+    for &(pp, pm, l) in &dirs {
+        let gp = &cache[pp * CH_LEN..pp * CH_LEN + CH_LEN];
+        let gm = &cache[pm * CH_LEN..pm * CH_LEN + CH_LEN];
+        for c in 0..CH_LEN {
+            out[c * 3 + l] = (gp[c] - gm[c]) / h2;
+        }
+    }
+}
+
+/// Riemann R^ρ_{σμν} from flat Γ + ∂Γ into `out[ρ*27+σ*9+μ*3+ν]` (81 elements).
+fn riemann_into(ch: &[f64], dch: &[f64], out: &mut [f64]) {
+    for rho in 0..DIM {
+        for sigma in 0..DIM {
+            for mu in 0..DIM {
+                for nu in 0..DIM {
+                    let mut val = dch[rho * 27 + nu * 9 + sigma * 3 + mu]
+                        - dch[rho * 27 + mu * 9 + sigma * 3 + nu];
+                    for lam in 0..DIM {
+                        val += ch[rho * 9 + mu * 3 + lam] * ch[lam * 9 + nu * 3 + sigma]
+                             - ch[rho * 9 + nu * 3 + lam] * ch[lam * 9 + mu * 3 + sigma];
+                    }
+                    out[rho * 27 + sigma * 9 + mu * 3 + nu] = val;
+                }
+            }
+        }
+    }
+}
+
+/// Ricci R_{μν} = Σ_λ R^λ_{μλν} from flat Riemann (81) into `out[μ*3+ν]` (9 elements).
+fn ricci_tensor_into(riem: &[f64], out: &mut [f64]) {
+    for mu in 0..DIM {
+        for nu in 0..DIM {
+            let mut val = 0.0;
+            for lam in 0..DIM {
+                val += riem[lam * 27 + mu * 9 + lam * 3 + nu];
+            }
+            out[mu * 3 + nu] = val;
+        }
+    }
+}
+
+/// K_{im} K^m_j = K_{im} γ^{ml} K_{lj} into `out[i*3+j]` (9 elements).
+fn kk_product_into(k: &[f64], g_inv: &[f64], out: &mut [f64]) {
+    for i in 0..DIM {
+        for j in 0..DIM {
+            let mut val = 0.0;
+            for m in 0..DIM {
+                let mut km_j = 0.0;
+                for l in 0..DIM {
+                    km_j += g_inv[m * 3 + l] * k[l * 3 + j];
+                }
+                val += k[i * 3 + m] * km_j;
+            }
+            out[i * 3 + j] = val;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Per-thread scratch buffers
+// ---------------------------------------------------------------------------
+
+/// Scratch buffers for one interior-point RHS evaluation. Allocated once per
+/// rayon worker thread via `map_init`, reused across all points on that thread.
+/// Total: ~400 f64 ≈ 3.2 KB.
+struct PointScratch {
+    gamma: [f64; 9],
+    gamma_inv: [f64; 9],
+    k: [f64; 9],
+    partial_gamma: [f64; 27],
+    partial_k: [f64; 27],
+    partial2_gamma: [f64; 81],
+    christoffel: [f64; 27],
+    dchristoffel: [f64; 81],
+    riemann: [f64; 81],
+    ricci: [f64; 9],
+    kk: [f64; 9],
+    metric_aug: Vec<f64>,
+}
+
+impl PointScratch {
+    fn new() -> Self {
+        Self {
+            gamma: [0.0; 9],
+            gamma_inv: [0.0; 9],
+            k: [0.0; 9],
+            partial_gamma: [0.0; 27],
+            partial_k: [0.0; 27],
+            partial2_gamma: [0.0; 81],
+            christoffel: [0.0; 27],
+            dchristoffel: [0.0; 81],
+            riemann: [0.0; 81],
+            ricci: [0.0; 9],
+            kk: [0.0; 9],
+            metric_aug: Vec::new(),
+        }
+    }
+}
+
+/// Scratch for cache construction (one Christoffel entry).
+struct CacheScratch {
+    gamma: [f64; 9],
+    gamma_inv: [f64; 9],
+    partial_gamma: [f64; 27],
+    metric_aug: Vec<f64>,
+}
+
+impl CacheScratch {
+    fn new() -> Self {
+        Self {
+            gamma: [0.0; 9],
+            gamma_inv: [0.0; 9],
+            partial_gamma: [0.0; 27],
+            metric_aug: Vec::new(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Christoffel cache — flat Vec<f64> SOA, built with per-thread scratch
+// ---------------------------------------------------------------------------
+
+/// Compute Christoffel symbols at every point in `[2, n-2)³` into a single
+/// flat `Vec<f64>` (SOA layout, no per-entry Vec allocation).
+fn christoffel_cache_flat(grid: &AdmGrid, order: FdOrder) -> Vec<f64> {
+    let n = grid.n();
+    let m = n - 2 * (BAND - 1);
+    let base = BAND - 1;
+    let total = m * m * m * CH_LEN;
+    let mut cache = vec![0.0f64; total];
+
+    cache
+        .par_chunks_mut(CH_LEN)
+        .enumerate()
+        .map_init(
+            || CacheScratch::new(),
+            |s, (idx, chunk)| {
+                let iz = idx % m + base;
+                let iy = (idx / m) % m + base;
+                let ix = idx / (m * m) + base;
+
+                grid.gamma_into(ix, iy, iz, &mut s.gamma);
+                invert_metric_into_scratch(&s.gamma, DIM, &mut s.gamma_inv, &mut s.metric_aug);
+                partial_gamma_into(grid, ix, iy, iz, order, &mut s.partial_gamma);
+                christoffel_from_metric_into(&s.gamma_inv, &s.partial_gamma, chunk);
+            },
+        )
+        .for_each(|_| {});
+
+    cache
 }
 
 // ---------------------------------------------------------------------------
@@ -687,61 +1044,168 @@ fn ko_dissipation_field(
 }
 
 // ---------------------------------------------------------------------------
-// Grid-level RHS
+// Grid-level RHS — flat pipeline, zero per-point allocations
 // ---------------------------------------------------------------------------
 
 /// Evaluate the general-gauge vacuum ADM RHS at every interior point.
 ///
-/// Writes the full 22-field RHS: ∂_t γ_{ij} (9), ∂_t K_{ij} (9), ∂_t α (1),
-/// ∂_t β^i (3). Uses `adm_rhs_vacuum` for the metric/extrinsic-curvature
-/// evolution and `gauge_rhs` for the gauge variables. KO dissipation is
-/// applied to γ and K (the dynamical fields).
-fn vacuum_rhs(grid: &AdmGrid, gauge: Gauge, order: FdOrder, eps_ko: f64) -> AdmGrid {
+/// Uses a flat SOA Christoffel cache and per-thread `PointScratch` buffers to
+/// achieve zero heap allocations per interior point (only the result grid and
+/// the cache itself are allocated, once per call).
+fn vacuum_rhs(grid: &AdmGrid, matter: Option<&MatterGrid>, gauge: Gauge, order: FdOrder, eps_ko: f64) -> AdmGrid {
     let n = grid.n();
     let h = grid.h();
     let mut rhs = AdmGrid::new(n, h);
 
-    let cache = christoffel_cache(grid, order);
+    let cache = christoffel_cache_flat(grid, order);
 
     let m = n - 2 * BAND;
     let results: Vec<(usize, [f64; FIELDS])> = (0..m * m * m)
         .into_par_iter()
-        .map(|idx| {
-            let iz = idx % m + BAND;
-            let iy = (idx / m) % m + BAND;
-            let ix = idx / (m * m) + BAND;
+        .map_init(
+            || PointScratch::new(),
+            |s, idx| {
+                let iz = idx % m + BAND;
+                let iy = (idx / m) % m + BAND;
+                let ix = idx / (m * m) + BAND;
 
-            let gamma = grid.gamma(ix, iy, iz);
-            let k = grid.k_tensor(ix, iy, iz);
-            let alpha = grid.alpha_val(ix, iy, iz);
-            let beta = grid.beta_val(ix, iy, iz);
-            let state = AdmState::new(gamma, k, alpha, beta);
+                // Read state from grid into scratch (0 allocs)
+                grid.gamma_into(ix, iy, iz, &mut s.gamma);
+                grid.k_into(ix, iy, iz, &mut s.k);
+                let alpha = grid.alpha_val(ix, iy, iz);
+                let beta = grid.beta_val(ix, iy, iz);
 
-            let ch = &cache[cache_idx(n, ix, iy, iz)];
-            let dch = christoffel_deriv_for_order(grid, &cache, n, h, ix, iy, iz, order);
-            let pg = partial_gamma_at(grid, ix, iy, iz, order);
-            let pk = partial_k_at(grid, ix, iy, iz, order);
-            let gd = gauge_deriv_at(grid, ix, iy, iz, order);
+                // γ^{ij} (0 allocs)
+                invert_metric_into_scratch(&s.gamma, DIM, &mut s.gamma_inv, &mut s.metric_aug);
 
-            let (gamma_dot, k_dot) = adm_rhs_vacuum(&state, ch, &dch, &pg, &pk, &gd);
-            let (alpha_dot, beta_dot) = gauge_rhs(&state, gauge);
+                // Γ from cache (flat read, 0 allocs)
+                let ch_off = cache_idx(n, ix, iy, iz) * CH_LEN;
+                s.christoffel.copy_from_slice(&cache[ch_off..ch_off + CH_LEN]);
 
-            let base = ((ix * n + iy) * n + iz) * FIELDS;
-            let mut row = [0.0f64; FIELDS];
-            row[..9].copy_from_slice(gamma_dot.as_slice());
-            row[9..18].copy_from_slice(k_dot.as_slice());
-            row[OFF_ALPHA] = alpha_dot;
-            row[OFF_BETA..OFF_BETA + 3].copy_from_slice(&beta_dot);
-
-            if eps_ko != 0.0 {
-                for c in 0..9 {
-                    row[c] += ko_dissipation_field(grid, OFF_GAMMA + c, ix, iy, iz, eps_ko);
-                    row[OFF_K + c] += ko_dissipation_field(grid, OFF_K + c, ix, iy, iz, eps_ko);
+                // ∂Γ (0 allocs)
+                match order {
+                    FdOrder::Second => {
+                        christoffel_deriv_cached_into(&cache, n, h, ix, iy, iz, &mut s.dchristoffel);
+                    }
+                    FdOrder::Fourth => {
+                        partial_gamma_into(grid, ix, iy, iz, order, &mut s.partial_gamma);
+                        partial2_gamma_into(grid, ix, iy, iz, order, &mut s.partial2_gamma);
+                        christoffel_deriv_analytic_into(
+                            &s.gamma_inv, &s.partial_gamma, &s.partial2_gamma,
+                            &mut s.dchristoffel,
+                        );
+                    }
                 }
-            }
 
-            (base, row)
-        })
+                // ∂_k γ_{ij}, ∂_k K_{ij} for Lie terms (0 allocs)
+                // (Already computed for Fourth; recompute for Second to be safe.)
+                partial_gamma_into(grid, ix, iy, iz, order, &mut s.partial_gamma);
+                partial_k_into(grid, ix, iy, iz, order, &mut s.partial_k);
+
+                // Gauge derivatives (stack arrays, 0 allocs)
+                let gd = gauge_deriv_at(grid, ix, iy, iz, order);
+
+                // Riemann, Ricci, kk (0 allocs)
+                riemann_into(&s.christoffel, &s.dchristoffel, &mut s.riemann);
+                ricci_tensor_into(&s.riemann, &mut s.ricci);
+                kk_product_into(&s.k, &s.gamma_inv, &mut s.kk);
+
+                // K = γ^{ij} K_{ij}
+                let k_tr: f64 = (0..9)
+                    .map(|c| s.gamma_inv[c] * s.k[c])
+                    .sum();
+
+                // --- ∂_t γ_{ij} = -2α K_{ij} + β^k ∂_k γ_{ij} + γ_{ik}∂_jβ^k + γ_{jk}∂_iβ^k ---
+                let mut gamma_dot = [0.0f64; 9];
+                for i in 0..DIM {
+                    for j in i..DIM {
+                        let lie: f64 = (0..DIM)
+                            .map(|k| beta[k] * s.partial_gamma[k * 9 + i * 3 + j])
+                            .sum();
+                        let sym: f64 = (0..DIM)
+                            .map(|k| {
+                                s.gamma[i * 3 + k] * gd.partial_beta[k][j]
+                                + s.gamma[j * 3 + k] * gd.partial_beta[k][i]
+                            })
+                            .sum();
+                        let val = -2.0 * alpha * s.k[i * 3 + j] + lie + sym;
+                        gamma_dot[i * 3 + j] = val;
+                        gamma_dot[j * 3 + i] = val;
+                    }
+                }
+
+                // --- ∂_t K_{ij} ---
+                let mut k_dot = [0.0f64; 9];
+                for i in 0..DIM {
+                    for j in i..DIM {
+                        // D_i D_j α = ∂_i∂_j α − Γ^k_{ij} ∂_k α
+                        let d2_alpha = gd.partial2_alpha[i][j]
+                            - (0..DIM)
+                                .map(|k| s.christoffel[k * 9 + i * 3 + j] * gd.partial_alpha[k])
+                                .sum::<f64>();
+
+                        let lie: f64 = (0..DIM)
+                            .map(|k| beta[k] * s.partial_k[k * 9 + i * 3 + j])
+                            .sum();
+                        let sym: f64 = (0..DIM)
+                            .map(|k| {
+                                s.k[i * 3 + k] * gd.partial_beta[k][j]
+                                + s.k[k * 3 + j] * gd.partial_beta[k][i]
+                            })
+                            .sum();
+
+                        let val = -d2_alpha
+                            + alpha * (s.ricci[i * 3 + j] + k_tr * s.k[i * 3 + j]
+                                       - 2.0 * s.kk[i * 3 + j])
+                            + lie + sym;
+                        k_dot[i * 3 + j] = val;
+                        k_dot[j * 3 + i] = val;
+                    }
+                }
+
+                // --- Matter source: ∂_t K_{ij} += -8π α (S_{ij} - ½ γ_{ij}(S - ρ)) ---
+                if let Some(mg) = matter {
+                    let mb = ((ix * n + iy) * n + iz) * MATTER_FIELDS;
+                    let mraw = mg.raw();
+                    let rho = mraw[mb + M_OFF_RHO];
+                    let s_trace = mraw[mb + M_OFF_STRACE];
+                    let s_ij_base = mb + M_OFF_SIJ;
+                    let srho = s_trace - rho;
+                    for i in 0..DIM {
+                        for j in i..DIM {
+                            let correction = -8.0 * std::f64::consts::PI * alpha
+                                * (mraw[s_ij_base + i * 3 + j]
+                                   - 0.5 * s.gamma[i * 3 + j] * srho);
+                            k_dot[i * 3 + j] += correction;
+                            if i != j {
+                                k_dot[j * 3 + i] += correction;
+                            }
+                        }
+                    }
+                }
+
+                // --- Gauge evolution ---
+                let (alpha_dot, beta_dot) = gauge_rhs_flat(alpha, k_tr, gauge);
+
+                // --- Assemble row ---
+                let base = ((ix * n + iy) * n + iz) * FIELDS;
+                let mut row = [0.0f64; FIELDS];
+                row[..9].copy_from_slice(&gamma_dot);
+                row[9..18].copy_from_slice(&k_dot);
+                row[OFF_ALPHA] = alpha_dot;
+                row[OFF_BETA..OFF_BETA + 3].copy_from_slice(&beta_dot);
+
+                // KO dissipation on γ and K
+                if eps_ko != 0.0 {
+                    for c in 0..9 {
+                        row[c] += ko_dissipation_field(grid, OFF_GAMMA + c, ix, iy, iz, eps_ko);
+                        row[OFF_K + c] += ko_dissipation_field(grid, OFF_K + c, ix, iy, iz, eps_ko);
+                    }
+                }
+
+                (base, row)
+            },
+        )
         .collect();
 
     let raw = rhs.raw_mut();
@@ -752,22 +1216,11 @@ fn vacuum_rhs(grid: &AdmGrid, gauge: Gauge, order: FdOrder, eps_ko: f64) -> AdmG
     rhs
 }
 
-/// Dispatch ∂Γ computation based on `order`:
-/// - `Second`: FD-of-FD from the cached Christoffels (reach ±1 in cache).
-/// - `Fourth`: analytic chain rule at the point (reach ±2 in γ, no cache needed
-///   for ∂Γ itself, but Γ is read from the cache for the Riemann tensor).
-#[allow(clippy::too_many_arguments)]
-fn christoffel_deriv_for_order(
-    grid: &AdmGrid,
-    cache: &[Christoffel],
-    n: usize,
-    h: f64,
-    ix: usize, iy: usize, iz: usize,
-    order: FdOrder,
-) -> ChristoffelDerivative {
-    match order {
-        FdOrder::Second => christoffel_deriv_cached(cache, n, h, ix, iy, iz),
-        FdOrder::Fourth => christoffel_deriv_analytic_at(grid, ix, iy, iz, order),
+/// Inline gauge RHS (avoids constructing an AdmState just for gauge_rhs).
+fn gauge_rhs_flat(alpha: f64, k_tr: f64, gauge: Gauge) -> (f64, [f64; 3]) {
+    match gauge {
+        Gauge::Geodesic => (0.0, [0.0; 3]),
+        Gauge::OnePlusLog => (-2.0 * alpha * k_tr, [0.0; 3]),
     }
 }
 
@@ -814,16 +1267,16 @@ pub fn adm_step_rk4_with_gauge(
     order: FdOrder,
     eps_ko: f64,
 ) {
-    let k1 = vacuum_rhs(grid, gauge, order, eps_ko);
+    let k1 = vacuum_rhs(grid, None, gauge, order, eps_ko);
 
     let y2 = scaled_add(grid, dt / 2.0, &k1);
-    let k2 = vacuum_rhs(&y2, gauge, order, eps_ko);
+    let k2 = vacuum_rhs(&y2, None, gauge, order, eps_ko);
 
     let y3 = scaled_add(grid, dt / 2.0, &k2);
-    let k3 = vacuum_rhs(&y3, gauge, order, eps_ko);
+    let k3 = vacuum_rhs(&y3, None, gauge, order, eps_ko);
 
     let y4 = scaled_add(grid, dt, &k3);
-    let k4 = vacuum_rhs(&y4, gauge, order, eps_ko);
+    let k4 = vacuum_rhs(&y4, None, gauge, order, eps_ko);
 
     let (r1, r2, r3, r4) = (k1.raw(), k2.raw(), k3.raw(), k4.raw());
     grid.raw_mut()
@@ -947,7 +1400,7 @@ mod tests {
             }
         }
 
-        let rhs = vacuum_rhs(&grid, Gauge::Geodesic, FdOrder::Second, 0.0);
+        let rhs = vacuum_rhs(&grid, None, Gauge::Geodesic, FdOrder::Second, 0.0);
 
         let gd = rhs.gamma(3, 3, 3);
         let kd = rhs.k_tensor(3, 3, 3);
@@ -1031,8 +1484,8 @@ mod tests {
             }
         }
 
-        let rhs2 = vacuum_rhs(&grid, Gauge::Geodesic, FdOrder::Second, 0.0);
-        let rhs4 = vacuum_rhs(&grid, Gauge::Geodesic, FdOrder::Fourth, 0.0);
+        let rhs2 = vacuum_rhs(&grid, None, Gauge::Geodesic, FdOrder::Second, 0.0);
+        let rhs4 = vacuum_rhs(&grid, None, Gauge::Geodesic, FdOrder::Fourth, 0.0);
 
         // On uniform fields, both orders give the same RHS (spatial derivs = 0).
         for c in 0..FIELDS {
@@ -1127,7 +1580,7 @@ mod tests {
             }
         }
 
-        let rhs = vacuum_rhs(&grid, Gauge::OnePlusLog, FdOrder::Second, 0.0);
+        let rhs = vacuum_rhs(&grid, None, Gauge::OnePlusLog, FdOrder::Second, 0.0);
 
         let alpha_dot = rhs.alpha_val(3, 3, 3);
         assert!((alpha_dot - (-6.0 * eps)).abs() < TOL,
@@ -1340,5 +1793,133 @@ mod tests {
 
         let h_final = hamiltonian_l2(&grid, FdOrder::Fourth);
         assert!(h_final.abs() < TOL, "fd4 final H = {} ≠ 0", h_final);
+    }
+
+    // -- Flat pipeline vs. reference Tensor path, and matter source ----------
+
+    /// Smooth, non-trivial data everywhere: non-diagonal γ varying in space,
+    /// non-zero K, varying lapse, non-zero shift.
+    fn lumpy_grid(n: usize) -> AdmGrid {
+        let h = 0.1;
+        let mut g = AdmGrid::new(n, h);
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let (x, y, z) = (ix as f64 * h, iy as f64 * h, iz as f64 * h);
+                    let p = [x.sin(), (1.3 * y).cos(), (0.7 * z + x).sin()];
+                    let mut gm = Tensor::<0, 2>::new(DIM);
+                    let mut k = ExtrinsicCurvature::new(DIM);
+                    for i in 0..DIM {
+                        for j in i..DIM {
+                            let gv = if i == j { 1.0 + 0.1 * p[i] } else { 0.05 * p[i] * p[j] };
+                            gm.set_component(&[i, j], gv);
+                            gm.set_component(&[j, i], gv);
+                            let kv = 0.03 * (p[i] + 0.5 * p[j]) + if i == j { 0.02 } else { 0.0 };
+                            k.set_component(i, j, kv);
+                            k.set_component(j, i, kv);
+                        }
+                    }
+                    g.set_gamma(ix, iy, iz, &gm);
+                    g.set_k_tensor(ix, iy, iz, &k);
+                    g.set_alpha_val(ix, iy, iz, 1.0 + 0.1 * (x * y).sin() + 0.05 * z);
+                    g.set_beta_val(ix, iy, iz, [0.02 * y.sin(), 0.03 * z.cos(), 0.01 * x]);
+                }
+            }
+        }
+        g
+    }
+
+    /// The flat zero-alloc `vacuum_rhs` must agree with the Tensor-based
+    /// `adm_rhs_vacuum` + `gauge_rhs` reference on generic data with shift.
+    #[test]
+    fn flat_rhs_matches_reference_path() {
+        use crate::adm::{adm_rhs_vacuum, gauge_rhs};
+        let n = 13;
+        let grid = lumpy_grid(n);
+        for order in [FdOrder::Second, FdOrder::Fourth] {
+            let rhs = vacuum_rhs(&grid, None, Gauge::OnePlusLog, order, 0.0);
+            let mut max_err: f64 = 0.0;
+            for ix in BAND..n - BAND {
+                for iy in BAND..n - BAND {
+                    for iz in BAND..n - BAND {
+                        let st = AdmState::new(
+                            grid.gamma(ix, iy, iz),
+                            grid.k_tensor(ix, iy, iz),
+                            grid.alpha_val(ix, iy, iz),
+                            grid.beta_val(ix, iy, iz),
+                        );
+                        let ch = christoffel_at(&grid, ix, iy, iz, order);
+                        let dch = christoffel_deriv_at(&grid, ix, iy, iz, order);
+                        let pg = partial_gamma_at(&grid, ix, iy, iz, order);
+                        let pk = partial_k_at(&grid, ix, iy, iz, order);
+                        let gd = gauge_deriv_at(&grid, ix, iy, iz, order);
+                        let (g_dot, k_dot) = adm_rhs_vacuum(&st, &ch, &dch, &pg, &pk, &gd);
+                        let (a_dot, b_dot) = gauge_rhs(&st, Gauge::OnePlusLog);
+
+                        let b = ((ix * n + iy) * n + iz) * FIELDS;
+                        let r = &rhs.raw()[b..b + FIELDS];
+                        for c in 0..9 {
+                            max_err = max_err.max((r[OFF_GAMMA + c] - g_dot.as_slice()[c]).abs());
+                            max_err = max_err.max((r[OFF_K + c] - k_dot.as_slice()[c]).abs());
+                        }
+                        max_err = max_err.max((r[OFF_ALPHA] - a_dot).abs());
+                        for c in 0..3 {
+                            max_err = max_err.max((r[OFF_BETA + c] - b_dot[c]).abs());
+                        }
+                    }
+                }
+            }
+            assert!(max_err < 1e-10, "{order:?}: flat vs reference max |Δ| = {max_err:e}");
+        }
+    }
+
+    /// Matter adds exactly −8πα(S_{ij} − ½γ_{ij}(S − ρ)) to ∂_t K_{ij},
+    /// once per component (diagonal included), and leaves other fields alone.
+    #[test]
+    fn matter_source_adds_expected_k_dot() {
+        let n = 9;
+        let grid = lumpy_grid(n);
+        let matter = AdmMatter {
+            rho: 0.7,
+            j: [0.1, -0.2, 0.3],
+            s_ij: [0.5, 0.2, -0.1, 0.2, 0.3, 0.05, -0.1, 0.05, 0.4],
+            s_trace: 1.1,
+        };
+        let mut mg = MatterGrid::new(n);
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    mg.set_matter(ix, iy, iz, &matter);
+                }
+            }
+        }
+        let r0 = vacuum_rhs(&grid, None, Gauge::OnePlusLog, FdOrder::Second, 0.0);
+        let r1 = vacuum_rhs(&grid, Some(&mg), Gauge::OnePlusLog, FdOrder::Second, 0.0);
+
+        let eight_pi = 8.0 * std::f64::consts::PI;
+        for ix in BAND..n - BAND {
+            for iy in BAND..n - BAND {
+                for iz in BAND..n - BAND {
+                    let alpha = grid.alpha_val(ix, iy, iz);
+                    let gamma = grid.gamma(ix, iy, iz);
+                    let b = ((ix * n + iy) * n + iz) * FIELDS;
+                    for f in 0..FIELDS {
+                        let delta = r1.raw()[b + f] - r0.raw()[b + f];
+                        let expected = if (OFF_K..OFF_K + 9).contains(&f) {
+                            let (i, j) = ((f - OFF_K) / 3, (f - OFF_K) % 3);
+                            -eight_pi * alpha
+                                * (matter.s_ij[i * 3 + j]
+                                    - 0.5 * gamma.component(&[i, j]) * (matter.s_trace - matter.rho))
+                        } else {
+                            0.0
+                        };
+                        assert!(
+                            (delta - expected).abs() < 1e-12,
+                            "field {f} at ({ix},{iy},{iz}): Δ = {delta}, expected {expected}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

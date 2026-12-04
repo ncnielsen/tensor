@@ -168,6 +168,30 @@ pub fn gauge_rhs(state: &AdmState, gauge: Gauge) -> (f64, [f64; 3]) {
 }
 
 // ---------------------------------------------------------------------------
+// Matter source (3+1 projections of T_{μν})
+// ---------------------------------------------------------------------------
+
+/// 3+1 projections of a stress-energy tensor T_{μν} onto the spatial slices.
+///
+/// These are the quantities that couple to the ADM evolution equations via
+/// `∂_t K_{ij} += −8π α (S_{ij} − ½ γ_{ij}(S − ρ))`.
+///
+/// Produced by the simulation crate (e.g. from an EM stress-energy tensor);
+/// consumed by the solver's matter-coupled stepper. Works for any T_{μν},
+/// not just electromagnetic.
+#[derive(Debug, Clone, Default)]
+pub struct AdmMatter {
+    /// Energy density: ρ = n^μ n^ν T_{μν}.
+    pub rho: f64,
+    /// Momentum density: j_i = −γ^μ_i n^ν T_{μν}.
+    pub j: [f64; 3],
+    /// Spatial stress: S_{ij} = γ^μ_i γ^ν_j T_{μν} (row-major i*3+j).
+    pub s_ij: [f64; 9],
+    /// Trace of spatial stress: S = γ^{ij} S_{ij}.
+    pub s_trace: f64,
+}
+
+// ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
 
@@ -415,6 +439,20 @@ pub fn hamiltonian_constraint(
     let kk_sq = k_contracted_square(&state.k, &state.gamma_inv);
 
     r3 + k_tr * k_tr - kk_sq
+}
+
+/// Hamiltonian constraint with matter: H = R^{(3)} + K² − K_{ij}K^{ij} − 16πρ.
+///
+/// Vanishes for physically consistent data. The vacuum version
+/// (`hamiltonian_constraint`) is H = 0 with ρ = 0.
+pub fn hamiltonian_constraint_with_matter(
+    state: &AdmState,
+    matter: &AdmMatter,
+    christoffel: &Christoffel,
+    christoffel_deriv: &ChristoffelDerivative,
+) -> f64 {
+    let h = hamiltonian_constraint(state, christoffel, christoffel_deriv);
+    h - 16.0 * std::f64::consts::PI * matter.rho
 }
 
 // ---------------------------------------------------------------------------
