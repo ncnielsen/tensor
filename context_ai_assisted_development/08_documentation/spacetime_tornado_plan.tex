@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{4 December 2026 (version 2.3: M2 complete)}
+\date{4 December 2026 (version 2.4: M3 complete)}
 
 \begin{document}
 \maketitle
@@ -571,8 +571,13 @@ Crate / module & Responsibility \\
 \texttt{solver::boundary} & Sommerfeld outgoing boundaries for any grid field. \\
 \texttt{solver::sphere} & Interpolation to spheres, sphere quadrature, spherical
   harmonics and mode projection. \\
-\texttt{solver::linear} & Flat-space Maxwell $(E,B)$ and linearized gravity
-  $\bar h_{\mu\nu}$; method of lines with RK4. \\
+\texttt{solver::linear} & Flat-space Maxwell $(E,B)$ with optional current $J$,
+  and linearized gravity $\bar h_{\mu\nu}$; method of lines with RK4; source
+  models with analytic radiated power; gauge-consistent initial data. \\
+\texttt{solver::poisson} & Conjugate-gradient Poisson solver with the 4th-order
+  Laplacian and multipole boundary values (also the basis for M7). \\
+\texttt{solver::flux} & EM and gravitational-wave energy and angular-momentum
+  fluxes through spheres. \\
 \texttt{solver::z4c} & Z4c (or BSSN) evolution with matter source
   $(\rho, j_i, S_{ij})$, 1+log slicing and Gamma-driver shift, upwind stencils
   for the shift advection terms. ADM remains as the reference path. \\
@@ -739,6 +744,12 @@ this more likely.
         prescribed $T_{\mu\nu}$; periodic or Sommerfeld boundaries. Tests L1, L4,
         L5 pass (Section~\ref{sec:linear}). L2 and L3 need flux integrals and
         moved to M3.
+  \item \textbf{December 2026 --- linear diagnostics; M3 complete.} Fluxes
+        through spheres (\texttt{solver::flux}), a Poisson solver
+        (\texttt{solver::poisson}), driven currents, two source models with
+        analytic radiated power, and gauge-consistent initial data for
+        EM-sourced gravity. Tests L2, L3, D1, D2 pass
+        (Section~\ref{sec:fluxes}).
 \end{itemize}
 
 \subsection{Current state}
@@ -759,14 +770,19 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 54 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 61 pass (solver total) \\
 \texttt{solver::boundary} & Sommerfeld radiative condition for any flat-storage
   grid; grid-centred coordinates & included above \\
 \texttt{solver::sphere} & Interpolation to spheres, Gauss--Legendre quadrature,
   $Y_{\ell m}$, mode projection & included above \\
 \texttt{solver::linear} & Flat-space Maxwell and linearized gravity, EM or
   prescribed source, periodic or Sommerfeld boundaries, divergence, gauge and
-  energy monitors & included above \\
+  energy monitors, driven currents, rotating dipole and quadrupole sources,
+  gauge-consistent initial data & included above \\
+\texttt{solver::poisson} & CG Poisson solver, 4th-order Laplacian, multipole
+  boundary values & included above \\
+\texttt{solver::flux} & EM and GW energy and angular-momentum fluxes through
+  spheres & included above \\
 \texttt{simulation} & --- & not started \\
 \bottomrule
 \end{tabularx}
@@ -791,15 +807,18 @@ M1 Grid \& operators & Done: FD 2/4, mixed derivatives, KO dissipation, the
   parallel stepper, Sommerfeld boundaries and interpolation to spheres, all
   tested (G1--G5). Upwind stencils moved to M5. & 100\% \\
 M2 Linear code & Done: Maxwell and linearized gravity, tests L1, L4, L5. & 100\% \\
-M3--M4 Linear diagnostics and runs & Next: fluxes through spheres (L2, L3, D1, D2),
-  gauge-consistent initial data for EM-sourced gravity, then Phase B runs. & 0\% \\
+M3 Linear diagnostics & Done: fluxes through spheres, Poisson solver,
+  gauge-consistent initial data; L2, L3, D1, D2 pass. & 100\% \\
+M4 Phase B runs & Waits for Gate A (source model and analytic predictions). & 0\% \\
 M5 Z4c/BSSN & ADM with 1+log and the flat fast path exists and serves as the
   template and reference. Missing: Z4c variables and RHS, Gamma-driver, upwind
   stencils. & 20\% \\
 M6 3+1 Maxwell & Matter coupling interface (\texttt{AdmMatter}, \texttt{MatterGrid},
   $\pd_tK_{ij}$ term) done and tested. Missing: the $E$/$B$ evolution. & 25\% \\
-M7 Initial data & Not started (the Newton solver is a possible building block). & 0\% \\
-M8 Diagnostics & Hamiltonian and momentum constraints exist. & 10\% \\
+M7 Initial data & The CG Poisson solver exists and is tested; the
+  nonlinear constraint solve is not started. & 10\% \\
+M8 Diagnostics & Hamiltonian and momentum constraints, and flux integrals for
+  the linear fields (EM, GW energy and $J_z$) exist. & 25\% \\
 M9 Runner & Not started (March prototype had one; not carried over). & 0\% \\
 M10 Science runs & --- & 0\% \\
 \bottomrule
@@ -909,16 +928,58 @@ source is an electromagnetic field already present at $t=0$, the initial data
 must instead satisfy $\pd_i\Pi_{i\nu} = 16\pi T_{0\nu}$, a small elliptic problem
 added to M3.
 
+\subsection{Findings: fluxes and the linear diagnostics}\label{sec:fluxes}
+
+\paragraph{Fluxes.} On a sphere of radius $R$ the outgoing rates are
+$P_{\mathrm{EM}}=\oint(\mathbf E\times\mathbf B)\cdot n/4\pi\,\dd A$,
+$\tau_{\mathrm{EM}}=\oint[x\times(T\cdot n)]_z\,\dd A$,
+$P_{\mathrm{GW}}=(R^2/32\pi)\oint\dot h^{TT}_{ab}\dot h^{TT}_{ab}\,\dd\Omega$ and
+$\tau_{\mathrm{GW}}=(R^2/32\pi)\oint[-\dot h^{TT}_{ab}\pd_\phi h^{TT}_{ab}
++2(h^{TT}_{ax}\dot h^{TT}_{ay}-h^{TT}_{ay}\dot h^{TT}_{ax})]\,\dd\Omega$, with the
+TT projection of $\bar h_{ab}$ and $\pd_\phi$ taken spectrally along each ring.
+
+\paragraph{Sources with known answers.} A rotating electric dipole
+$p=p_0(\cos\omega t,\sin\omega t,0)$ carried by $J=\dot p\,g(x)$ radiates
+$P=\tfrac23p_0^2\omega^4$ and $\tau=P/\omega$; the rotating mass quadrupole of
+Section~\ref{sec:linear} radiates $P=\tfrac85A^2w^6(\int g)^2$ with $w=2\Omega$ and
+$\tau=P/\Omega$. Both carry the finite-size factor $e^{-\omega^2s^2/2}$ of a
+Gaussian source of width $s$ (the Fourier transform of $g$ at $|k|=\omega$).
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Test & Result \\
+\midrule
+L2: rotating dipole, $P$ and $\tau$ vs.\ Larmor, $R=3,4,5$ & within $0.8\%$ \\
+D1: work done by the source $-\!\int J\cdot E$ vs.\ outgoing $P$ & $0.997$ \\
+D2: torque on the field $-\!\int[x\times(\rho E+J\times B)]_z$ vs.\ outgoing $\tau$ & $0.998$ \\
+L3: rotating quadrupole, $P_{\mathrm{GW}}$ and $\tau_{\mathrm{GW}}$ vs.\ quadrupole formula, $R=4,5,6$ & within $0.1\%$ \\
+Poisson solver, manufactured and free-space Gaussian solutions & 4th order (3.87; 3.9) \\
+EM-sourced gravity, consistent data: gauge violation in $r\le3$ & order 3.5; naive data $157\times$ worse \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Two lessons. (1) The GW angular-momentum flux is easy to get wrong: with the two
+indices of the spin term swapped, the result is $-\tfrac13$ of the correct value
+for a rotating quadrupole (orbital and spin parts contribute $\tfrac13$ and
+$\tfrac23$). An analytic check against $\dd J/\dd E=m/\omega$ caught it, and the
+test now guards it. (2) The Sommerfeld condition does not preserve the Lorenz
+gauge for the static $1/r^2$ dipole part of $\bar h_{0j}$; the resulting
+violation is created at the boundary and moves inward at light speed. Gauge
+monitors must therefore be read inside the region the boundary cannot yet have
+influenced, as test X2 already requires for every science result.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
-  \item Finish Phase A: choose the source model (pulse-train initial data is
-        recommended) and compute the analytic quadrupole predictions.
-  \item M3: flux integrals through spheres (energy and angular momentum for EM
-        and gravitational waves), tests L2, L3, D1, D2, and gauge-consistent
-        initial data for EM-sourced gravity.
-  \item M4: run Phase B. This is cheap, and it answers H1 and H2 and gives the
-        baseline for H3 early.
+  \item Finish Phase A (Gate A): fix the source model and the pump protocols,
+        and write down the analytic predictions for each protocol before any
+        science run.
+  \item M4: run Phase B with the linear code and the flux diagnostics. This is
+        cheap, and it answers H1 and H2 and gives the baseline for H3 early.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
   \item Only then, M5--M7: Z4c with Maxwell and constraint-solved initial data.

@@ -105,13 +105,17 @@ pub enum GravitySource<'a> {
 #[derive(Clone, Copy)]
 pub struct LinearConfig<'a> {
     pub source: GravitySource<'a>,
+    /// Prescribed electric current density J(t, x); enters as ∂_t E = ∇×B − 4πJ.
+    /// The charge density is implied by continuity, ∂_t ρ = −∇·J, so ∇·E = 4πρ
+    /// is preserved if it holds initially (e.g. J switched on from zero).
+    pub current: Option<&'a (dyn Fn(f64, [f64; 3]) -> [f64; 3] + Sync)>,
     /// Kreiss–Oliger dissipation strength (0 disables it).
     pub eps_ko: f64,
 }
 
 impl Default for LinearConfig<'_> {
     fn default() -> Self {
-        Self { source: GravitySource::None, eps_ko: 0.0 }
+        Self { source: GravitySource::None, current: None, eps_ko: 0.0 }
     }
 }
 
@@ -301,8 +305,12 @@ pub fn linear_rhs(grid: &LinearGrid, t: f64, cfg: &LinearConfig) -> Vec<f64> {
                 };
                 let cb = curl(OFF_B);
                 let ce = curl(OFF_E);
+                let j = match cfg.current {
+                    Some(f) => f(t, grid.point(ix, iy, iz)),
+                    None => [0.0; 3],
+                };
                 for i in 0..3 {
-                    row[OFF_E + i] = cb[i];
+                    row[OFF_E + i] = cb[i] - 4.0 * PI * j[i];
                     row[OFF_B + i] = -ce[i];
                 }
 
@@ -355,6 +363,241 @@ pub fn linear_step_rk4(grid: &mut LinearGrid, t: f64, dt: f64, cfg: &LinearConfi
 }
 
 // ---------------------------------------------------------------------------
+// Source models with known radiated power
+// ---------------------------------------------------------------------------
+
+/// Smooth switch-on r(t) = 1 − e^{−(t/τ)²}, with r(0) = ṙ(0) = 0.
+/// Returns (r, ṙ, r̈).
+fn ramp(t: f64, tau: f64) -> (f64, f64, f64) {
+    let e = (-(t / tau).powi(2)).exp();
+    (1.0 - e, 2.0 * t / (tau * tau) * e, (2.0 / (tau * tau) - 4.0 * t * t / tau.powi(4)) * e)
+}
+
+/// A rotating mass quadrupole in the xy-plane with conserved stress–energy.
+///
+/// Built from a superpotential S^ij = g(x) M^ij(t), g = e^{−|x−c|²/s²}:
+/// ```text
+///   T^00 = ∂_i∂_j S^ij,   T^0i = −∂_t ∂_j S^ij,   T^ij = ∂_t² S^ij,
+/// ```
+/// which satisfies ∂_μ T^μν = 0 identically. M = A r(t) [[cos wt, sin wt, 0],
+/// [sin wt, −cos wt, 0], [0, 0, 0]] with w = 2Ω: the pattern rotates
+/// counter-clockwise about z at angular velocity Ω, and the ramp r(t) switches
+/// it on smoothly so that zero gravitational initial data is consistent.
+/// The mass quadrupole is I^ij = 2 M^ij ∫g.
+#[derive(Debug, Clone, Copy)]
+pub struct RotatingQuadrupole {
+    pub amplitude: f64,
+    /// Gaussian width s.
+    pub width: f64,
+    /// Pattern angular velocity Ω (gravitational-wave frequency 2Ω).
+    pub omega: f64,
+    /// Ramp time τ.
+    pub ramp: f64,
+    pub centre: [f64; 3],
+}
+
+impl Default for RotatingQuadrupole {
+    fn default() -> Self {
+        Self { amplitude: 1.0, width: 0.6, omega: 0.8, ramp: 0.5, centre: [0.0; 3] }
+    }
+}
+
+impl RotatingQuadrupole {
+    /// T_μν (lower indices) at (t, x), in [`sym_index`] order.
+    pub fn stress_energy(&self, t: f64, x: [f64; 3]) -> [f64; 10] {
+        let s = self.width;
+        let w = 2.0 * self.omega;
+        let phi = w * t;
+        let (r0, r1, r2) = ramp(t, self.ramp);
+        let (m, md, mdd) = (self.amplitude * r0, self.amplitude * r1, self.amplitude * r2);
+        let rot = [[phi.cos(), phi.sin()], [phi.sin(), -phi.cos()]];
+        let rot_d = [[-w * phi.sin(), w * phi.cos()], [w * phi.cos(), w * phi.sin()]];
+        let mut mm = [[0.0; 3]; 3];
+        let mut mdot = [[0.0; 3]; 3];
+        let mut mddot = [[0.0; 3]; 3];
+        for i in 0..2 {
+            for j in 0..2 {
+                mm[i][j] = m * rot[i][j];
+                mdot[i][j] = md * rot[i][j] + m * rot_d[i][j];
+                mddot[i][j] = (mdd - w * w * m) * rot[i][j] + 2.0 * md * rot_d[i][j];
+            }
+        }
+        let y = [x[0] - self.centre[0], x[1] - self.centre[1], x[2] - self.centre[2]];
+        let g = (-(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]) / (s * s)).exp();
+        let mut out = [0.0; 10];
+        // T^00 = M^ij ∂_i∂_j g = (4/s⁴)(y·M·y) g   (M is trace-free)
+        let mut ymy = 0.0;
+        for i in 0..3 {
+            for j in 0..3 {
+                ymy += y[i] * mm[i][j] * y[j];
+            }
+        }
+        out[sym_index(0, 0)] = 4.0 / s.powi(4) * ymy * g;
+        // T^0i = −Ṁ^ij ∂_j g = (2/s²)(Ṁ y)_i g;  lower index: T_0i = −T^0i
+        for i in 0..3 {
+            let my: f64 = (0..3).map(|j| mdot[i][j] * y[j]).sum();
+            out[sym_index(0, i + 1)] = -(2.0 / (s * s)) * my * g;
+        }
+        // T_ij = T^ij = M̈^ij g
+        for i in 0..3 {
+            for j in i..3 {
+                out[sym_index(i + 1, j + 1)] = mddot[i][j] * g;
+            }
+        }
+        out
+    }
+
+    /// Radiated gravitational-wave power once fully switched on.
+    ///
+    /// Quadrupole formula P = (1/5) ⟨I⃛_ij I⃛_ij⟩ with I = 2M∫g, ∫g = π^{3/2}s³:
+    /// Σ(M⃛_ij)² = 2A²w⁶, so P = (8/5) A² w⁶ (∫g)². Because the source has
+    /// Gaussian width s, its far field carries the form factor e^{−w²s²/4}
+    /// (the Fourier transform of g at |k| = w), so P is multiplied by e^{−w²s²/2}.
+    pub fn radiated_power(&self) -> f64 {
+        let w = 2.0 * self.omega;
+        let s = self.width;
+        let int_g = PI.powf(1.5) * s.powi(3);
+        1.6 * self.amplitude.powi(2) * w.powi(6) * int_g * int_g * (-(w * s).powi(2) / 2.0).exp()
+    }
+
+    /// Radiated angular momentum about z per unit time: d J_z/dt = P/Ω
+    /// (mode m = 2 at frequency 2Ω).
+    pub fn radiated_torque(&self) -> f64 {
+        self.radiated_power() / self.omega
+    }
+}
+
+/// An electric dipole p(t) = p₀ r(t) (cos ωt, sin ωt, 0) rotating
+/// counter-clockwise about z, carried by the current J = ṗ(t) g(x) with a
+/// normalised Gaussian g (∫g = 1, width s).
+///
+/// Its charge density follows from continuity: ρ = −p·∇g.
+#[derive(Debug, Clone, Copy)]
+pub struct RotatingDipole {
+    pub moment: f64,
+    pub width: f64,
+    pub omega: f64,
+    pub ramp: f64,
+}
+
+impl Default for RotatingDipole {
+    fn default() -> Self {
+        Self { moment: 1.0, width: 0.6, omega: 2.0, ramp: 0.5 }
+    }
+}
+
+impl RotatingDipole {
+    fn g(&self, x: [f64; 3]) -> f64 {
+        let s = self.width;
+        (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / (s * s)).exp() / (PI.powf(1.5) * s.powi(3))
+    }
+
+    /// Dipole moment p(t) and its time derivative.
+    pub fn moment_at(&self, t: f64) -> ([f64; 3], [f64; 3]) {
+        let (r, rd, _) = ramp(t, self.ramp);
+        let (c, s) = ((self.omega * t).cos(), (self.omega * t).sin());
+        let p = [self.moment * r * c, self.moment * r * s, 0.0];
+        let pd = [
+            self.moment * (rd * c - r * self.omega * s),
+            self.moment * (rd * s + r * self.omega * c),
+            0.0,
+        ];
+        (p, pd)
+    }
+
+    /// Current density J = ṗ g.
+    pub fn current(&self, t: f64, x: [f64; 3]) -> [f64; 3] {
+        let (_, pd) = self.moment_at(t);
+        let g = self.g(x);
+        [pd[0] * g, pd[1] * g, pd[2] * g]
+    }
+
+    /// Charge density ρ = −p·∇g.
+    pub fn charge(&self, t: f64, x: [f64; 3]) -> f64 {
+        let (p, _) = self.moment_at(t);
+        let g = self.g(x);
+        let s2 = self.width * self.width;
+        // ∇g = −(2x/s²) g
+        (2.0 / s2) * g * (p[0] * x[0] + p[1] * x[1] + p[2] * x[2])
+    }
+
+    /// Radiated power once fully switched on: Larmor P = (2/3)|p̈|² = (2/3)p₀²ω⁴,
+    /// times the finite-size form factor e^{−ω²s²/2}.
+    pub fn radiated_power(&self) -> f64 {
+        let w = self.omega;
+        2.0 / 3.0 * self.moment.powi(2) * w.powi(4) * (-(w * self.width).powi(2) / 2.0).exp()
+    }
+
+    /// d L_z/dt = P/ω (mode m = 1).
+    pub fn radiated_torque(&self) -> f64 {
+        self.radiated_power() / self.omega
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Gauge-consistent gravitational initial data
+// ---------------------------------------------------------------------------
+
+/// Set h̄ and Π at time `t` so that the Lorenz condition and its time
+/// derivative both vanish for the given source:
+/// ```text
+///   h̄_00 = −16π ∇⁻² T_00,   h̄_0j = −16π ∇⁻² T_0j,   Π_00 = ∂_i h̄_0i,
+///   all other h̄_μν and Π_μν = 0.
+/// ```
+/// Check: C_ν = −Π_0ν + ∂_i h̄_iν vanishes by construction, and
+/// ∂_t C_ν = −∇²h̄_0ν − 16πT_0ν + ∂_i Π_iν = 0 for each ν. Requires
+/// Sommerfeld mode (free-space Poisson solves with multipole boundary values).
+/// Returns the largest relative CG residual.
+pub fn set_consistent_gravity_data(grid: &mut LinearGrid, t: f64, source: GravitySource) -> f64 {
+    assert_eq!(grid.boundary, LinearBoundary::Sommerfeld, "needs grid-centred coordinates");
+    let n = grid.n;
+    let h = grid.h;
+    let npts = n * n * n;
+    let tmunu: Vec<[f64; 10]> = (0..npts)
+        .into_par_iter()
+        .map(|p| {
+            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+            match source {
+                GravitySource::None => [0.0; 10],
+                GravitySource::Electromagnetic => em_stress_energy(grid.e(ix, iy, iz), grid.b(ix, iy, iz)),
+                GravitySource::Prescribed(f) => f(t, grid.point(ix, iy, iz)),
+            }
+        })
+        .collect();
+
+    for p in 0..npts {
+        for a in 0..10 {
+            grid.data[p * LIN_FIELDS + OFF_H + a] = 0.0;
+            grid.data[p * LIN_FIELDS + OFF_P + a] = 0.0;
+        }
+    }
+    let mut worst: f64 = 0.0;
+    for nu in 0..4 {
+        let comp = sym_index(0, nu);
+        let f: Vec<f64> = tmunu.iter().map(|t| t[comp]).collect();
+        if f.iter().all(|v| *v == 0.0) {
+            continue;
+        }
+        let sol = crate::poisson::solve_free_space(&f, n, h, 1e-12, 10_000);
+        worst = worst.max(sol.relative_residual);
+        for p in 0..npts {
+            grid.data[p * LIN_FIELDS + OFF_H + comp] = -16.0 * PI * sol.phi[p];
+        }
+    }
+    // Π_00 = ∂_i h̄_0i where the 4th-order stencil fits.
+    let r = 2..n - 2;
+    for ix in r.clone() {
+        for iy in r.clone() {
+            for iz in r.clone() {
+                let div: f64 = (1..4).map(|i| grid.d1(ix, iy, iz, i - 1, OFF_H + sym_index(0, i))).sum();
+                grid.set(ix, iy, iz, OFF_P + sym_index(0, 0), div);
+            }
+        }
+    }
+    worst
+}
+
+// ---------------------------------------------------------------------------
 // Diagnostics
 // ---------------------------------------------------------------------------
 
@@ -397,17 +640,41 @@ pub fn divergence_l2(grid: &LinearGrid) -> (f64, f64) {
 
 /// RMS over points and ν of the Lorenz condition C_ν = −Π_0ν + ∂_i h̄_iν.
 pub fn lorenz_constraint_l2(grid: &LinearGrid) -> f64 {
-    rms(grid, |ix, iy, iz| {
-        let mut s = 0.0;
-        for nu in 0..4 {
-            let mut c = -grid.get(ix, iy, iz, OFF_P + sym_index(0, nu));
-            for i in 1..4 {
-                c += grid.d1(ix, iy, iz, i - 1, OFF_H + sym_index(i, nu));
+    rms(grid, |ix, iy, iz| lorenz_violation_at(grid, ix, iy, iz))
+}
+
+/// Same as [`lorenz_constraint_l2`] but only over points with |x| ≤ `radius`
+/// (Sommerfeld mode). Excludes violations created at the outer boundary,
+/// which travel inward at the speed of light.
+pub fn lorenz_constraint_l2_in_ball(grid: &LinearGrid, radius: f64) -> f64 {
+    let r = derivative_points(grid);
+    let (mut sum, mut count) = (0.0, 0usize);
+    for ix in r.clone() {
+        for iy in r.clone() {
+            for iz in r.clone() {
+                let x = grid.point(ix, iy, iz);
+                if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] <= radius * radius {
+                    let v = lorenz_violation_at(grid, ix, iy, iz);
+                    sum += v * v;
+                    count += 1;
+                }
             }
-            s += c * c;
         }
-        s.sqrt()
-    })
+    }
+    if count == 0 { 0.0 } else { (sum / count as f64).sqrt() }
+}
+
+/// |C_ν| (Euclidean norm over ν) at one point.
+fn lorenz_violation_at(grid: &LinearGrid, ix: usize, iy: usize, iz: usize) -> f64 {
+    let mut s = 0.0;
+    for nu in 0..4 {
+        let mut c = -grid.get(ix, iy, iz, OFF_P + sym_index(0, nu));
+        for i in 1..4 {
+            c += grid.d1(ix, iy, iz, i - 1, OFF_H + sym_index(i, nu));
+        }
+        s += c * c;
+    }
+    s.sqrt()
 }
 
 /// Electromagnetic energy ∫ (E² + B²)/8π d³x over the evolved points.
@@ -590,7 +857,7 @@ mod tests {
         let run = |init: &(dyn Fn([f64; 3]) -> [f64; LIN_FIELDS] + Sync), src: &(dyn Fn(f64, [f64; 3]) -> [f64; 10] + Sync)| {
             let mut g = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
             g.fill(init);
-            let cfg = LinearConfig { source: GravitySource::Prescribed(src), eps_ko: 0.1 };
+            let cfg = LinearConfig { source: GravitySource::Prescribed(src), current: None, eps_ko: 0.1 };
             for s in 0..10 {
                 linear_step_rk4(&mut g, s as f64 * 0.05, 0.05, &cfg);
             }
@@ -613,69 +880,22 @@ mod tests {
         assert!(err < 1e-13 * scale.max(1.0), "superposition violated: {err:e}");
     }
 
-    /// A localized rotating mass quadrupole built from a "superpotential"
-    /// S^{ij} = g(r) M^{ij}(t), which makes T conserved identically:
-    ///   T^00 = ∂_i∂_j S^ij,  T^0i = −∂_t ∂_j S^ij,  T^ij = ∂_t² S^ij.
-    /// With g = e^{−|x−c|²/s²} and M = A r(t) [[cos φ, sin φ, 0], [sin φ, −cos φ, 0], [0,0,0]],
-    /// φ = 2Ωt, and a ramp r(t) = 1 − e^{−(t/τ)²} (r(0) = ṙ(0) = 0) so that
-    /// the initial data h̄ = Π = 0 satisfies the gauge condition.
-    /// Its mass quadrupole is I^ij = 2 M^ij ∫g. If `conserved` is false the
-    /// momentum density T_0i is dropped, which breaks conservation.
-    fn rotating_quadrupole(centre: [f64; 3], conserved: bool) -> impl Fn(f64, [f64; 3]) -> [f64; 10] + Sync {
-        let (amp, s, omega, tau) = (1.0, 0.6, 0.8, 0.5);
-        move |t: f64, x: [f64; 3]| {
-            let w = 2.0 * omega;
-            let phi = w * t;
-            let ex = (-(t / tau).powi(2)).exp();
-            let m = amp * (1.0 - ex);
-            let md = amp * 2.0 * t / (tau * tau) * ex;
-            let mdd = amp * (2.0 / (tau * tau) - 4.0 * t * t / tau.powi(4)) * ex;
-            let r = [[phi.cos(), phi.sin()], [phi.sin(), -phi.cos()]];
-            let rd = [[-w * phi.sin(), w * phi.cos()], [w * phi.cos(), w * phi.sin()]];
-            let mut mm = [[0.0; 3]; 3];
-            let mut mdot = [[0.0; 3]; 3];
-            let mut mddot = [[0.0; 3]; 3];
-            for i in 0..2 {
-                for j in 0..2 {
-                    mm[i][j] = m * r[i][j];
-                    mdot[i][j] = md * r[i][j] + m * rd[i][j];
-                    mddot[i][j] = (mdd - w * w * m) * r[i][j] + 2.0 * md * rd[i][j];
-                }
-            }
-            let y = [x[0] - centre[0], x[1] - centre[1], x[2] - centre[2]];
-            let g = (-(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]) / (s * s)).exp();
-            let mut out = [0.0; 10];
-            // T^00 = M^ij ∂_i∂_j g = (4/s⁴)(y·M·y) g   (M traceless)
-            let mut ymy = 0.0;
-            for i in 0..3 {
-                for j in 0..3 {
-                    ymy += y[i] * mm[i][j] * y[j];
-                }
-            }
-            out[sym_index(0, 0)] = 4.0 / s.powi(4) * ymy * g;
-            if conserved {
-                // T^0i = −Ṁ^ij ∂_j g = (2/s²)(Ṁ y)_i g;  T_0i = −T^0i
-                for i in 0..3 {
-                    let my: f64 = (0..3).map(|j| mdot[i][j] * y[j]).sum();
-                    out[sym_index(0, i + 1)] = -(2.0 / (s * s)) * my * g;
-                }
-            }
-            // T_ij = T^ij = M̈^ij g
-            for i in 0..3 {
-                for j in i..3 {
-                    out[sym_index(i + 1, j + 1)] = mddot[i][j] * g;
-                }
-            }
-            out
-        }
-    }
-
     fn lorenz_violation(n: usize, conserved: bool) -> f64 {
         let l = 6.0;
         let h = l / n as f64;
-        let src = rotating_quadrupole([3.0, 3.0, 3.0], conserved);
+        let q = RotatingQuadrupole { centre: [3.0, 3.0, 3.0], ..RotatingQuadrupole::default() };
+        // Dropping the momentum density T_0i breaks conservation.
+        let src = move |t: f64, x: [f64; 3]| {
+            let mut s = q.stress_energy(t, x);
+            if !conserved {
+                for i in 1..4 {
+                    s[sym_index(0, i)] = 0.0;
+                }
+            }
+            s
+        };
         let mut g = LinearGrid::new(n, h, LinearBoundary::Periodic);
-        let cfg = LinearConfig { source: GravitySource::Prescribed(&src), eps_ko: 0.0 };
+        let cfg = LinearConfig { source: GravitySource::Prescribed(&src), current: None, eps_ko: 0.0 };
         let dt = 0.25 * h;
         let steps = (1.5 / dt).round() as usize;
         for s in 0..steps {
@@ -734,7 +954,7 @@ mod tests {
             row
         });
         let e0 = em_energy(&g);
-        let cfg = LinearConfig { source: GravitySource::None, eps_ko: 0.05 };
+        let cfg = LinearConfig { source: GravitySource::None, current: None, eps_ko: 0.05 };
         let dt = 0.25 * h;
         let steps = (9.0 / dt).round() as usize;
         for s in 0..steps {
