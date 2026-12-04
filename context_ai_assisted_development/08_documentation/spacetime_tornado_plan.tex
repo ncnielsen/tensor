@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{4 December 2026 (version 2.2: M1 complete)}
+\date{4 December 2026 (version 2.3: M2 complete)}
 
 \begin{document}
 \maketitle
@@ -609,9 +609,10 @@ M1 & Grid and operators &
 2nd/4th-order stencils, Kreiss--Oliger dissipation, Sommerfeld boundaries,
 interpolation to spheres; tests G1--G5 pass. \\
 M2 & Linear Maxwell + linearized gravity &
-L1--L5 pass; Lorenz-gauge drift converges to zero. \\
+L1, L4, L5 pass; Lorenz-gauge drift converges to zero. \\
 M3 & Linear diagnostics &
-Fluxes through spheres and angular momentum; D1, D2 pass. \\
+Fluxes through spheres and angular momentum; gauge-consistent initial data for
+EM-sourced gravity; L2, L3, D1, D2 pass. \\
 M4 & Phase B science runs &
 Linear results for every protocol, with convergence evidence. \\
 M5 & Z4c/BSSN with matter, live gauge &
@@ -732,6 +733,12 @@ this more likely.
         Gauss--Legendre sphere quadrature, spherical harmonics and mode
         projection; test G5 passes (Section~\ref{sec:sphere}). Upwind stencils
         moved to M5, where the shift terms first need them.
+  \item \textbf{December 2026 --- linear code; M2 complete.}
+        \texttt{solver::linear}: flat-space Maxwell and linearized gravity in
+        Lorenz gauge (26 fields per point), sourced by the evolved EM field or a
+        prescribed $T_{\mu\nu}$; periodic or Sommerfeld boundaries. Tests L1, L4,
+        L5 pass (Section~\ref{sec:linear}). L2 and L3 need flux integrals and
+        moved to M3.
 \end{itemize}
 
 \subsection{Current state}
@@ -752,11 +759,14 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 47 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 54 pass (solver total) \\
 \texttt{solver::boundary} & Sommerfeld radiative condition for any flat-storage
   grid; grid-centred coordinates & included above \\
 \texttt{solver::sphere} & Interpolation to spheres, Gauss--Legendre quadrature,
   $Y_{\ell m}$, mode projection & included above \\
+\texttt{solver::linear} & Flat-space Maxwell and linearized gravity, EM or
+  prescribed source, periodic or Sommerfeld boundaries, divergence, gauge and
+  energy monitors & included above \\
 \texttt{simulation} & --- & not started \\
 \bottomrule
 \end{tabularx}
@@ -780,7 +790,9 @@ Phase A (theory) & This document provides the definitions, estimates and
 M1 Grid \& operators & Done: FD 2/4, mixed derivatives, KO dissipation, the
   parallel stepper, Sommerfeld boundaries and interpolation to spheres, all
   tested (G1--G5). Upwind stencils moved to M5. & 100\% \\
-M2--M4 Linear code & Not started. Small: wave equations on the existing grid. & 0\% \\
+M2 Linear code & Done: Maxwell and linearized gravity, tests L1, L4, L5. & 100\% \\
+M3--M4 Linear diagnostics and runs & Next: fluxes through spheres (L2, L3, D1, D2),
+  gauge-consistent initial data for EM-sourced gravity, then Phase B runs. & 0\% \\
 M5 Z4c/BSSN & ADM with 1+log and the flat fast path exists and serves as the
   template and reference. Missing: Z4c variables and RHS, Gamma-driver, upwind
   stencils. & 20\% \\
@@ -861,14 +873,52 @@ because the interpolation error depends on where the sphere's nodes fall
 between grid points, which changes with $h$. The test therefore measures the
 order over a factor 4 in $h$.
 
+\subsection{Findings: the linear code}\label{sec:linear}
+
+\texttt{solver::linear} evolves $E^i$, $B^i$, $\bar h_{\mu\nu}$ and
+$\Pi_{\mu\nu}=\pd_t\bar h_{\mu\nu}$ with 4th-order stencils and RK4. The Lorenz
+condition $C_\nu = -\Pi_{0\nu} + \pd_i\bar h_{i\nu}$ is not imposed but monitored.
+For test L5 a rotating mass quadrupole is built from a superpotential,
+$T^{00}=\pd_i\pd_jS^{ij}$, $T^{0i}=-\pd_t\pd_jS^{ij}$, $T^{ij}=\pd_t^2S^{ij}$ with
+$S^{ij}=g(r)M^{ij}(t)$, which is conserved identically and has mass quadrupole
+$I^{ij}=2M^{ij}\!\int g$.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Test & Result \\
+\midrule
+L1: EM and gravitational plane waves (periodic box) & orders 3.97 and 3.94 \\
+Discrete $\nabla\!\cdot\!E$, $\nabla\!\cdot\!B$ & unchanged to $10^{-12}$ (discrete div$\,\circ\,$curl $=0$) \\
+EM energy over a fixed time & drift $\propto\Delta t^5$ (ratio 32.0 when $\Delta t$ halves) \\
+L4: superposition (prescribed sources, Sommerfeld, KO) & exact to $10^{-14}$ \\
+L5: Lorenz violation, conserved source & converges at order 3.87 \\
+L5: same source without its momentum density & $6.3$, about 1000 times larger: detected \\
+EM pulse through Sommerfeld boundaries & $7\times10^{-5}$ of the energy left in the box \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\textbf{Initial data matters for the gauge condition.} $C_\nu$ obeys $\Box C_\nu=0$
+for a conserved source, so it stays zero only if $C_\nu = \pd_tC_\nu = 0$
+initially. With $\bar h=\Pi=0$ at $t=0$ this requires $T_{0\nu}(0)=0$; the L5
+source is therefore switched on with a ramp $r(t)=1-e^{-(t/\tau)^2}$. When the
+source is an electromagnetic field already present at $t=0$, the initial data
+must instead satisfy $\pd_i\Pi_{i\nu} = 16\pi T_{0\nu}$, a small elliptic problem
+added to M3.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Finish Phase A: choose the source model (pulse-train initial data is
         recommended) and compute the analytic quadrupole predictions.
-  \item M2--M4: build the linear code and run Phase B. This is cheap, and it
-        answers H1 and H2 and gives the baseline for H3 early. M1 is complete,
-        so everything it needs (grid, boundaries, sphere integrals) exists.
+  \item M3: flux integrals through spheres (energy and angular momentum for EM
+        and gravitational waves), tests L2, L3, D1, D2, and gauge-consistent
+        initial data for EM-sourced gravity.
+  \item M4: run Phase B. This is cheap, and it answers H1 and H2 and gives the
+        baseline for H3 early.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
   \item Only then, M5--M7: Z4c with Maxwell and constraint-solved initial data.
