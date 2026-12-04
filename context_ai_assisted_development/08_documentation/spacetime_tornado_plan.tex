@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{4 December 2026 (version 2)}
+\date{4 December 2026 (version 2.1: Sommerfeld boundaries)}
 
 \begin{document}
 \maketitle
@@ -689,7 +689,9 @@ and the 4th-order path about \SI{7}{\micro s}. Z4c with Maxwell is expected to c
 order 10--40 hours on the current machine; linear runs are about 10 times cheaper.
 If extraction spheres must sit far out in the wave zone, fixed mesh refinement
 (nested boxes) becomes necessary. It is deferred until measurements of Phase B
-show that it is needed.
+show that it is needed. The boundary measurements in Section~\ref{sec:sommerfeld}
+(gauge-pulse reflection falling from 7.5\% to 1\% when the box is doubled) make
+this more likely.
 
 %======================================================================
 \section{Progress}
@@ -719,6 +721,10 @@ show that it is needed.
         fewer allocations); \texttt{AdmMatter}, \texttt{MatterGrid}, the matter
         term in $\pd_tK_{ij}$ and the Hamiltonian constraint with matter; tests for
         reference agreement and the matter source.
+  \item \textbf{December 2026 --- Sommerfeld boundaries (M1).} A generic radiative
+        outer boundary (\texttt{solver::boundary}) with 4th-order derivatives,
+        wired into the ADM stepper as an opt-in \texttt{OuterBoundary} option;
+        test G4 passes (Section~\ref{sec:sommerfeld}).
 \end{itemize}
 
 \subsection{Current state}
@@ -739,7 +745,9 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term & 32 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 39 pass (solver total) \\
+\texttt{solver::boundary} & Sommerfeld radiative condition for any flat-storage
+  grid; grid-centred coordinates & included above \\
 \texttt{simulation} & --- & not started \\
 \bottomrule
 \end{tabularx}
@@ -760,9 +768,9 @@ Milestone & Status & Estimate \\
 Phase A (theory) & This document provides the definitions, estimates and
   criteria. The source-model choice and the analytic quadrupole predictions per
   protocol remain. & 70\% \\
-M1 Grid \& operators & FD 2/4, mixed derivatives, KO dissipation and the parallel
-  stepper exist and are tested. Missing: ghost-zone abstraction, upwind stencils,
-  Sommerfeld boundaries, interpolation to spheres. & 50\% \\
+M1 Grid \& operators & FD 2/4, mixed derivatives, KO dissipation, the parallel
+  stepper and Sommerfeld boundaries exist and are tested (G1--G4). Missing:
+  interpolation to spheres (G5), upwind stencils, ghost-zone abstraction. & 70\% \\
 M2--M4 Linear code & Not started. Small: wave equations on the existing grid. & 0\% \\
 M5 Z4c/BSSN & ADM with 1+log and the flat fast path exists and serves as the
   template and reference. Missing: Z4c variables and RHS, Gamma-driver. & 20\% \\
@@ -776,13 +784,50 @@ M10 Science runs & --- & 0\% \\
 \end{tabularx}
 \end{center}
 
+\subsection{Findings: Sommerfeld boundaries}\label{sec:sommerfeld}
+
+The radiative condition $\pd_t u = -v\,[(x^i/r)\pd_i u + (u-u_0)/r]$ is applied to
+the right-hand side on the 3-cell boundary band, with $\gamma_{ij}\to\delta_{ij}$
+and $K_{ij}\to0$ at $v=1$, and $\alpha\to1$ at the 1+log gauge speed $v=\sqrt2$.
+Reflection is measured by comparing with a run in a box twice as large at the
+same resolution, so that the interior truncation error cancels and only what the
+boundary sends back remains.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Test & Frozen & Sommerfeld & Note \\
+\midrule
+Scalar pulse, $\sigma=1.2$, $L=4$, $n=33$ & $\approx 5$ & $7.5\times10^{-3}$ & G4 passes ($<1\%$) \\
+Scalar pulse, $n=49$ & $\approx 4$ & $1.9\times10^{-3}$ & converges at order $\approx 3.4$ \\
+Same with 2nd-order boundary derivatives, $n=33$ & --- & $8\times10^{-2}$ & 4th order adopted \\
+ADM 1+log gauge pulse, $L=4$, $n=25$ & $0.63$ & $0.075$ & barely resolution dependent \\
+ADM gauge pulse, $L=8$, same $h$ & --- & $0.010$ & falls faster than $1/L$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Scalar values are normalised by the pulse amplitude at the boundary face; ADM
+values by the initial lapse amplitude. The ADM residual does not come from
+discretisation: a 4th-order interior and a finer grid both leave it essentially
+unchanged. It comes from the near-zone, non-$1/r$ parts of the gauge deformation
+$\gamma_{ij}-\delta_{ij} = 2\pd_i\pd_j\Lambda$, which a Sommerfeld condition cannot
+absorb. Giving the traces of $K_{ij}$ and $\gamma_{ij}$ the gauge speed $\sqrt2$
+did not help. \textbf{Consequence for the plan:} the outer boundary must be placed
+well outside the source region. This strengthens test X2 (domain independence),
+makes fixed mesh refinement more likely to be needed, and makes the near-zone
+correction used by production boundary codes worth adding.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Finish Phase A: choose the source model (pulse-train initial data is
         recommended) and compute the analytic quadrupole predictions.
-  \item M1: add Sommerfeld boundaries and interpolation to spheres. Every later
-        phase depends on them.
+  \item M1: add interpolation to spheres (G5), needed by every flux and
+        $\Psi_4$ diagnostic. Optionally add the near-zone correction to the
+        Sommerfeld condition (see Section~\ref{sec:sommerfeld}).
   \item M2--M4: build the linear code and run Phase B. This is cheap, and it
         answers H1 and H2 and gives the baseline for H3 early.
   \item Only then, M5--M7: Z4c with Maxwell and constraint-solved initial data.

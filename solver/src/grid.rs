@@ -1,6 +1,7 @@
 use crate::adm::{
     hamiltonian_constraint, AdmMatter, AdmState, ExtrinsicCurvature, Gauge, GaugeDeriv,
 };
+use crate::boundary::{sommerfeld_rhs, RadiativeField};
 use rayon::prelude::*;
 use tensor_core::{
     christoffel::Christoffel,
@@ -43,6 +44,21 @@ pub enum FdOrder {
     Fourth,
 }
 
+/// What happens at the outer boundary band (the `BAND`-cell ghost zone).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OuterBoundary {
+    /// Boundary cells keep their initial values. Outgoing waves are fully
+    /// reflected, so the box acts as a cavity. Only for unit tests and short
+    /// runs that end before anything reaches the boundary.
+    Frozen,
+    /// Sommerfeld radiative condition (see [`crate::boundary`]): every
+    /// evolved field is driven toward its flat-space value as an outgoing
+    /// spherical wave. γ_{ij} → δ_{ij} and K_{ij} → 0 at speed 1; α → 1 at
+    /// the 1+log gauge speed √2 when α is evolved. β^i is not touched (it has
+    /// no evolution equation yet).
+    Sommerfeld,
+}
+
 // ---------------------------------------------------------------------------
 // AdmGrid
 // ---------------------------------------------------------------------------
@@ -52,10 +68,12 @@ pub enum FdOrder {
 /// Stores 22 `f64` per point: γ_{ij} (9), K_{ij} (9), α (1), β^i (3).
 /// Layout: `data[(ix * n * n + iy * n + iz) * 22 + field]`.
 ///
-/// **Boundary band:** 2-cell ghost zone on every face (indices 0,1 and n-2,n-1).
-/// Interior cells: `2 ≤ ix,iy,iz ≤ n-3`. Minimum `n = 5` (one interior point).
+/// **Boundary band:** `BAND` = 3-cell ghost zone on every face. Interior
+/// cells: `3 ≤ ix,iy,iz ≤ n-4`. Minimum `n = 7` (one interior point).
+/// Coordinates have the origin at the grid centre (see [`crate::boundary::coord`]).
 ///
-/// Geodesic evolution (`adm_step_rk4`) does not modify boundary cells.
+/// Boundary cells are frozen unless the stepper is given
+/// [`OuterBoundary::Sommerfeld`].
 pub struct AdmGrid {
     n: usize,
     h: f64,
@@ -1052,7 +1070,14 @@ fn ko_dissipation_field(
 /// Uses a flat SOA Christoffel cache and per-thread `PointScratch` buffers to
 /// achieve zero heap allocations per interior point (only the result grid and
 /// the cache itself are allocated, once per call).
-fn vacuum_rhs(grid: &AdmGrid, matter: Option<&MatterGrid>, gauge: Gauge, order: FdOrder, eps_ko: f64) -> AdmGrid {
+fn vacuum_rhs(
+    grid: &AdmGrid,
+    matter: Option<&MatterGrid>,
+    gauge: Gauge,
+    order: FdOrder,
+    eps_ko: f64,
+    boundary: OuterBoundary,
+) -> AdmGrid {
     let n = grid.n();
     let h = grid.h();
     let mut rhs = AdmGrid::new(n, h);
@@ -1213,7 +1238,35 @@ fn vacuum_rhs(grid: &AdmGrid, matter: Option<&MatterGrid>, gauge: Gauge, order: 
         raw[base..base + FIELDS].copy_from_slice(&row);
     }
 
+    if boundary == OuterBoundary::Sommerfeld {
+        let fields = radiative_fields(gauge);
+        sommerfeld_rhs(grid.raw(), rhs.raw_mut(), n, h, FIELDS, BAND, &fields);
+    }
+
     rhs
+}
+
+/// Fields that get the Sommerfeld condition, with their asymptotic values and
+/// speeds. α is included only when the gauge evolves it.
+fn radiative_fields(gauge: Gauge) -> Vec<RadiativeField> {
+    let mut fields = Vec::with_capacity(19);
+    for i in 0..DIM {
+        for j in 0..DIM {
+            let c = i * DIM + j;
+            let delta = if i == j { 1.0 } else { 0.0 };
+            fields.push(RadiativeField { offset: OFF_GAMMA + c, asymptotic: delta, speed: 1.0 });
+            fields.push(RadiativeField { offset: OFF_K + c, asymptotic: 0.0, speed: 1.0 });
+        }
+    }
+    match gauge {
+        Gauge::Geodesic => {}
+        Gauge::OnePlusLog => fields.push(RadiativeField {
+            offset: OFF_ALPHA,
+            asymptotic: 1.0,
+            speed: std::f64::consts::SQRT_2,
+        }),
+    }
+    fields
 }
 
 /// Inline gauge RHS (avoids constructing an AdmState just for gauge_rhs).
@@ -1259,7 +1312,8 @@ pub fn adm_step_rk4(grid: &mut AdmGrid, dt: f64) {
 /// - `eps_ko`: 6th-order Kreiss-Oliger dissipation strength. 0 disables it;
 ///   typical values are 0.01–0.5. Applied to γ and K only.
 ///
-/// Boundary cells (the `BAND`-cell ghost zone) are frozen.
+/// Boundary cells (the `BAND`-cell ghost zone) are frozen. Use
+/// [`adm_step_rk4_with_boundary`] for radiative boundaries.
 pub fn adm_step_rk4_with_gauge(
     grid: &mut AdmGrid,
     dt: f64,
@@ -1267,16 +1321,34 @@ pub fn adm_step_rk4_with_gauge(
     order: FdOrder,
     eps_ko: f64,
 ) {
-    let k1 = vacuum_rhs(grid, None, gauge, order, eps_ko);
+    adm_step_rk4_with_boundary(grid, dt, gauge, order, eps_ko, OuterBoundary::Frozen);
+}
+
+/// Advance `grid` by one RK4 step with a chosen outer boundary condition.
+///
+/// Same as [`adm_step_rk4_with_gauge`] plus `boundary`; with
+/// [`OuterBoundary::Sommerfeld`] the boundary band is evolved with the
+/// radiative condition so outgoing waves leave the grid instead of reflecting.
+pub fn adm_step_rk4_with_boundary(
+    grid: &mut AdmGrid,
+    dt: f64,
+    gauge: Gauge,
+    order: FdOrder,
+    eps_ko: f64,
+    boundary: OuterBoundary,
+) {
+    let rhs = |g: &AdmGrid| vacuum_rhs(g, None, gauge, order, eps_ko, boundary);
+
+    let k1 = rhs(grid);
 
     let y2 = scaled_add(grid, dt / 2.0, &k1);
-    let k2 = vacuum_rhs(&y2, None, gauge, order, eps_ko);
+    let k2 = rhs(&y2);
 
     let y3 = scaled_add(grid, dt / 2.0, &k2);
-    let k3 = vacuum_rhs(&y3, None, gauge, order, eps_ko);
+    let k3 = rhs(&y3);
 
     let y4 = scaled_add(grid, dt, &k3);
-    let k4 = vacuum_rhs(&y4, None, gauge, order, eps_ko);
+    let k4 = rhs(&y4);
 
     let (r1, r2, r3, r4) = (k1.raw(), k2.raw(), k3.raw(), k4.raw());
     grid.raw_mut()
@@ -1400,7 +1472,7 @@ mod tests {
             }
         }
 
-        let rhs = vacuum_rhs(&grid, None, Gauge::Geodesic, FdOrder::Second, 0.0);
+        let rhs = vacuum_rhs(&grid, None, Gauge::Geodesic, FdOrder::Second, 0.0, OuterBoundary::Frozen);
 
         let gd = rhs.gamma(3, 3, 3);
         let kd = rhs.k_tensor(3, 3, 3);
@@ -1484,8 +1556,8 @@ mod tests {
             }
         }
 
-        let rhs2 = vacuum_rhs(&grid, None, Gauge::Geodesic, FdOrder::Second, 0.0);
-        let rhs4 = vacuum_rhs(&grid, None, Gauge::Geodesic, FdOrder::Fourth, 0.0);
+        let rhs2 = vacuum_rhs(&grid, None, Gauge::Geodesic, FdOrder::Second, 0.0, OuterBoundary::Frozen);
+        let rhs4 = vacuum_rhs(&grid, None, Gauge::Geodesic, FdOrder::Fourth, 0.0, OuterBoundary::Frozen);
 
         // On uniform fields, both orders give the same RHS (spatial derivs = 0).
         for c in 0..FIELDS {
@@ -1580,7 +1652,7 @@ mod tests {
             }
         }
 
-        let rhs = vacuum_rhs(&grid, None, Gauge::OnePlusLog, FdOrder::Second, 0.0);
+        let rhs = vacuum_rhs(&grid, None, Gauge::OnePlusLog, FdOrder::Second, 0.0, OuterBoundary::Frozen);
 
         let alpha_dot = rhs.alpha_val(3, 3, 3);
         assert!((alpha_dot - (-6.0 * eps)).abs() < TOL,
@@ -1837,7 +1909,7 @@ mod tests {
         let n = 13;
         let grid = lumpy_grid(n);
         for order in [FdOrder::Second, FdOrder::Fourth] {
-            let rhs = vacuum_rhs(&grid, None, Gauge::OnePlusLog, order, 0.0);
+            let rhs = vacuum_rhs(&grid, None, Gauge::OnePlusLog, order, 0.0, OuterBoundary::Frozen);
             let mut max_err: f64 = 0.0;
             for ix in BAND..n - BAND {
                 for iy in BAND..n - BAND {
@@ -1893,8 +1965,8 @@ mod tests {
                 }
             }
         }
-        let r0 = vacuum_rhs(&grid, None, Gauge::OnePlusLog, FdOrder::Second, 0.0);
-        let r1 = vacuum_rhs(&grid, Some(&mg), Gauge::OnePlusLog, FdOrder::Second, 0.0);
+        let r0 = vacuum_rhs(&grid, None, Gauge::OnePlusLog, FdOrder::Second, 0.0, OuterBoundary::Frozen);
+        let r1 = vacuum_rhs(&grid, Some(&mg), Gauge::OnePlusLog, FdOrder::Second, 0.0, OuterBoundary::Frozen);
 
         let eight_pi = 8.0 * std::f64::consts::PI;
         for ix in BAND..n - BAND {
@@ -1921,5 +1993,107 @@ mod tests {
                 }
             }
         }
+    }
+
+    // -- Sommerfeld outer boundary ---------------------------------------------
+
+    /// Flat space is the asymptotic state, so the radiative boundary must
+    /// leave it exactly unchanged, for every gauge and FD order.
+    #[test]
+    fn sommerfeld_flat_space_no_drift() {
+        for (gauge, order, eps) in [
+            (Gauge::Geodesic, FdOrder::Second, 0.0),
+            (Gauge::OnePlusLog, FdOrder::Fourth, 0.1),
+        ] {
+            let mut grid = AdmGrid::new(11, 0.2);
+            grid.init_flat_all();
+            let before = grid.raw().to_vec();
+            for _ in 0..20 {
+                adm_step_rk4_with_boundary(&mut grid, 0.01, gauge, order, eps, OuterBoundary::Sommerfeld);
+            }
+            let drift = grid.raw().iter().zip(&before).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            assert!(drift < TOL, "{gauge:?}/{order:?}: flat space drifted by {drift:e}");
+        }
+    }
+
+    /// Flat data plus a small Gaussian bump in the lapse: α = 1 + A e^{−r²/σ²}.
+    /// Under 1+log slicing this is a pure gauge pulse travelling at √2.
+    fn gauge_pulse_grid(n: usize, h: f64, amp: f64, sigma: f64) -> AdmGrid {
+        use crate::boundary::coord;
+        let mut grid = AdmGrid::new(n, h);
+        grid.init_flat_all();
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let (x, y, z) = (coord(ix, n, h), coord(iy, n, h), coord(iz, n, h));
+                    let r2 = x * x + y * y + z * z;
+                    grid.set_alpha_val(ix, iy, iz, 1.0 + amp * (-r2 / (sigma * sigma)).exp());
+                }
+            }
+        }
+        grid
+    }
+
+    /// Evolve the gauge pulse to t_end in a box of half-width `half` at
+    /// spacing h = 8/(n_inner − 1); return α − 1 on the ball r ≤ 4.
+    fn gauge_pulse_alpha_inner(n_inner: usize, half: f64, boundary: OuterBoundary) -> Vec<f64> {
+        use crate::boundary::coord;
+        const AMP: f64 = 1e-3;
+        const SIGMA: f64 = 1.2;
+        const T_END: f64 = 5.5;
+        let h = 8.0 / (n_inner - 1) as f64;
+        let n = (2.0 * half / h).round() as usize + 1;
+        let mut grid = gauge_pulse_grid(n, h, AMP, SIGMA);
+        let dt = 0.25 * h;
+        for _ in 0..(T_END / dt).round() as usize {
+            adm_step_rk4_with_boundary(&mut grid, dt, Gauge::OnePlusLog, FdOrder::Second, 0.0, boundary);
+            assert!(grid.raw().iter().all(|v| v.is_finite()), "NaN/inf in gauge pulse run");
+        }
+        let off = (n - n_inner) / 2;
+        let mut out = Vec::new();
+        for ix in 0..n_inner {
+            for iy in 0..n_inner {
+                for iz in 0..n_inner {
+                    let (x, y, z) = (coord(ix, n_inner, h), coord(iy, n_inner, h), coord(iz, n_inner, h));
+                    if (x * x + y * y + z * z).sqrt() <= 4.0 + 1e-9 {
+                        out.push(grid.alpha_val(ix + off, iy + off, iz + off) - 1.0);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// A 1+log gauge pulse leaves the grid through Sommerfeld boundaries.
+    ///
+    /// At t = 5.5 the outgoing pulse (speed √2, centre r ≈ 7.8) has left the
+    /// ball r ≤ 4. The reference run uses a box twice as large at the same
+    /// resolution, whose own boundary reflection cannot reach r = 4 before
+    /// t ≈ 6.3. The difference is what the boundary sent back, normalised by
+    /// the pulse amplitude A.
+    ///
+    /// Measured at n = 25 (h = 1/3): frozen 0.63, Sommerfeld 0.075. The
+    /// Sommerfeld residual is *not* discretisation error (n = 33 gives 0.063;
+    /// a 4th-order interior gives 0.096). It comes from the near-zone, non-1/r
+    /// parts of the gauge deformation γ_{ij} − δ_{ij} = 2∂_i∂_jΛ, which no
+    /// Sommerfeld condition absorbs: doubling the box to L = 8 at the same h
+    /// drops it to 0.010. Production runs therefore need the boundary far from
+    /// the sources; this test uses a deliberately tiny box (L ≈ 3σ).
+    #[test]
+    fn sommerfeld_gauge_pulse_leaves_the_grid() {
+        let n = 25;
+        let reference = gauge_pulse_alpha_inner(n, 8.0, OuterBoundary::Frozen);
+        let err = |b: OuterBoundary| {
+            gauge_pulse_alpha_inner(n, 4.0, b)
+                .iter()
+                .zip(&reference)
+                .map(|(a, r)| (a - r).abs())
+                .fold(0.0, f64::max)
+                / 1e-3
+        };
+        let frozen = err(OuterBoundary::Frozen);
+        let sommerfeld = err(OuterBoundary::Sommerfeld);
+        println!("gauge pulse reflection / A: frozen {frozen:.3e}, sommerfeld {sommerfeld:.3e}");
+        assert!(sommerfeld < frozen / 5.0, "Sommerfeld {sommerfeld:.3e} not ≪ frozen {frozen:.3e}");
     }
 }
