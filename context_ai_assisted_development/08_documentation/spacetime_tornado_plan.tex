@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.13: Einstein--Maxwell evolution, E2)}
+\date{5 December 2026 (version 2.14: weak-field link to the linear code)}
 
 \begin{document}
 \maketitle
@@ -929,7 +929,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 81 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 82 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -1264,6 +1264,15 @@ with $\nabla^2V^i=8\pi\bar S^i$, $\nabla^2U=\pd_iV^i$ (four Poisson solves). The
 Hamiltonian constraint gains the term $-\tfrac18\psi^{-7}\bar A_{ij}\bar A^{ij}$.
 Test I3: the momentum residual converges at order 3.32 and the Hamiltonian
 residual (from the Z4c $\dot\Theta$) at order 3.13.
+
+\paragraph{Link to the linear code (first part of X1).} At first order both codes
+give the same isotropic metric perturbation, $h_{ij}=-8\pi\nabla^{-2}\rho\,\delta_{ij}$:
+the linear code through $h_{ij}=\tfrac12\delta_{ij}\bar h_{00}$, the nonlinear data
+through $\psi^4-1\approx4(\psi-1)$. Their relative difference must therefore be a
+nonlinear $O(\eps)$ effect. Measured: $7.7\times10^{-3}$ at field amplitude
+$A=0.3$ and $2.0\times10^{-3}$ at $A=0.15$, ratio 3.91 for the expected 4
+($\eps\propto A^2$). The remaining part of X1 compares evolutions through
+gauge-invariant observables.
 
 \subsection{Recommended next steps}
 
