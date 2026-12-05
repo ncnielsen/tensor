@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.24: radiation isolated; P4 sign confirmed)}
+\date{5 December 2026 (version 2.25: Gate B verdict)}
 
 \begin{document}
 \maketitle
@@ -1443,12 +1443,49 @@ box $\times1.5$ & $8.8\times10^{-6}$ & $2.63\times10^{-4}$ & $6.86\times10^{-5}$
         $\omega_{\mathrm{qs}}$ weights it by $1/r^3$ towards the centre.
 \end{itemize}
 
-\noindent
-\emph{Gate B status:} H2 supported in sign at linear order; radiation measurable
-with the multi-sphere fit. Still open: P3 (coherence), P5 (no lingering storage)
-and P6 (radiated angular momentum), which need the radiation separated for the
-other protocols, and the $b$-scaling of P4. Queued for that: $K=2$, $K=3$,
-$\Delta t=3$ ($K=1,2$) and $b=2$, all with six spheres.
+\paragraph{Correction after the five further runs.} The radiation estimate above
+is \emph{retracted}. With six spheres for all protocols the fits are not robust:
+dropping the two inner spheres changes $E_{\mathrm{rad}}$ by factors of 3--15, in
+several runs the fitted $E_{\mathrm{rad}}$ exceeds $E(9)$, and polynomial
+extrapolations in $1/R$ flip sign between degrees 2, 3 and 4. The spheres
+$R=4,\dots,9$ lie inside the near zone; $E(9)$ is only an approximate upper bound
+on the radiated energy.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Run (six spheres) & $E(9)$ (upper bound) & $\omega_{\mathrm{qs}}$ peak & $\omega_{\mathrm{qs}}$ mean (pumping) & late $P(9)$/peak \\
+\midrule
+baseline ($K=1$, $b=1$) & $2.6\times10^{-5}$ & 0.63 & 0.40 & 0.03 \\
+$K=2$ & $1.2\times10^{-4}$ & 0.85 & 0.59 & 0.05 \\
+$K=3$ & $6.1\times10^{-3}$ & 0.94 & 0.69 & 0.01 \\
+$\Delta t=3$, $K=1$ & $4.2\times10^{-5}$ & 0.30 & 0.22 & 0.04 \\
+$\Delta t=3$, $K=2$ & $1.3\times10^{-4}$ & 0.30 & 0.24 & 0.30 \\
+$b=2$ & $1.4\times10^{-5}$ & 0.92 & 0.64 & 0.13 \\
+$b=0$ & --- & $-0.18$ & $-0.05$ & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Gate B verdict (5 December 2026).}
+\begin{itemize}
+  \item \textbf{P1 confirmed.}
+  \item \textbf{P4 (H2) supported in sign, refined in form.} The frame dragging of
+        the total field is co-rotating whenever $b>0$ and grows with the number of
+        cycles while pumping, following the EM angular momentum inside the region.
+        It rises with $b$ but not proportionally, and it does not vanish for $b=0$.
+        This is rotation sourced by the stored electromagnetic angular momentum, as
+        linear theory predicts, not storage in spacetime.
+  \item \textbf{P3, P5, P6 not decidable} with extraction at $R\le9$.
+  \item \textbf{Gate B not passed.} Required: radiation computed in the wave zone.
+        In linear theory it follows exactly from the source,
+        $h^{TT}_{ij}(t,r\hat n)=\frac4r\Lambda_{ij,kl}(\hat n)\int T_{kl}(t-r+\hat n\cdot x',x')\,\dd^3x'$;
+        accumulating $\int T^{\mathrm{int}}_{kl}$ in retarded-time bins for a set of
+        directions during the run (only where $T^{\mathrm{int}}\neq0$) gives the
+        radiated energy and angular momentum free of near-zone contamination and
+        without a larger box.
+\end{itemize}
 
 \subsection{Recommended next steps}
 
@@ -1458,9 +1495,8 @@ $\Delta t=3$ ($K=1,2$) and $b=2$, all with six spheres.
   \item M5: the Teukolsky-wave test (Z4) remains.
   \item X1: the small-amplitude comparison of the coupled nonlinear code with
         the linear code (gauge-invariant observables).
-  \item Gate B (Section~\ref{sec:gateb}): fit radiation vs.\ near-zone field
-        on the multi-radius run; build a frame-dragging observable that includes
-        the self-field; re-decide Gate B.
+  \item Gate B (Section~\ref{sec:gateb}): wave-zone radiation from the source
+        integral in retarded time; then P3, P5, P6 and a new Gate B decision.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 
