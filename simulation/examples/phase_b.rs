@@ -2,7 +2,7 @@
 //!
 //! Usage: `cargo run --release -p simulation --example phase_b -- <name>...`
 //! Names: baseline, baseline_fine, baseline_box, k2, k3, b0, slow_k1, slow_k2,
-//! circular, or `all`.
+//! circular, baseline_noko, baseline_h010 (flux-loss diagnostics), or `all`.
 //!
 //! Each run writes `simulation/results/phase_b/<name>.csv` (time series) and
 //! appends one line to `simulation/results/phase_b/summary.csv`.
@@ -33,6 +33,19 @@ fn config(name: &str) -> PhaseBConfig {
         "slow_k1" => PhaseBConfig::for_protocol(PumpProtocol { interval: 3.0, ..base }),
         "slow_k2" => PhaseBConfig::for_protocol(PumpProtocol { interval: 3.0, cycles: 2, ..base }),
         "circular" => PhaseBConfig::for_protocol(PumpProtocol { polarisation: Polarisation::CircularPlus, ..base }),
+        // Diagnostics for the GW flux loss between R = 5 and R = 7 (plan §"first look"):
+        // without dissipation (damping vs dispersion), and with a finer grid
+        // (≈ 7.5 points per gravitational wavelength instead of 5).
+        "baseline_noko" => {
+            let mut c = PhaseBConfig::for_protocol(base);
+            c.eps_ko = 0.0;
+            c
+        }
+        "baseline_h010" => {
+            let mut c = PhaseBConfig::for_protocol(base);
+            c.h = 0.1;
+            c
+        }
         other => panic!("unknown run {other}"),
     };
     cfg.sample_every = 2;
