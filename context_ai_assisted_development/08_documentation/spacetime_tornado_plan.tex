@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.16: first look at Phase B, flux diagnosis)}
+\date{5 December 2026 (version 2.17: flux-loss diagnostics queued)}
 
 \begin{document}
 \maketitle
@@ -1312,9 +1312,12 @@ time-window effect. Working hypothesis: $T_{\mathrm{int}}\propto E_1\!\cdot\!E_2
 contains the \emph{sum} wavenumber of two packets, so much of the gravitational
 radiation has about half the light wavelength ($\approx0.75$), only about 5 grid
 points per wavelength at $h=0.15$, where dissipation and grid dispersion damp it
-in transit. Test: the \texttt{baseline\_fine} run ($h=\lambda/12$), and a run with
-gravity-only resolution increased; the requirement $h\le\lambda/12$ of Gate A
-must then refer to the gravitational, not the electromagnetic, wavelength.
+in transit. Test: the \texttt{baseline\_fine} run ($h=\lambda/12$) and two
+diagnostic runs queued after the nine protocol runs: \texttt{baseline\_noko}
+(no dissipation, separating damping from dispersion) and
+\texttt{baseline\_h010} ($h=0.1$, about 7.5 points per gravitational
+wavelength). If the hypothesis holds, the requirement $h\le\lambda/12$ of Gate A
+must refer to the gravitational, not the electromagnetic, wavelength.
 
 Gate B is not passed. Next: confirm the diagnosis, revisit the frame-dragging
 observable, and analyse the remaining seven runs.
