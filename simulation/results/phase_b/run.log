@@ -1,0 +1,83 @@
+== baseline: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 1, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [baseline] n = 135, dt = 0.0375, steps = 487, shots = 4
+   [baseline] step 0/487, t = -2.00
+   [baseline] step 100/487, t = 1.75
+   [baseline] step 200/487, t = 5.50
+   [baseline] step 300/487, t = 9.25
+   [baseline] step 400/487, t = 13.00
+== baseline done in 1754 s
+== k2: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 2, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [k2] n = 135, dt = 0.0375, steps = 567, shots = 8
+   [k2] step 0/567, t = -2.00
+   [k2] step 100/567, t = 1.75
+   [k2] step 200/567, t = 5.50
+   [k2] step 300/567, t = 9.25
+   [k2] step 400/567, t = 13.00
+   [k2] step 500/567, t = 16.75
+== k2 done in 2115 s
+== k3: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 3, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [k3] n = 135, dt = 0.0375, steps = 647, shots = 12
+   [k3] step 0/647, t = -2.00
+   [k3] step 100/647, t = 1.75
+   [k3] step 200/647, t = 5.50
+   [k3] step 300/647, t = 9.25
+   [k3] step 400/647, t = 13.00
+   [k3] step 500/647, t = 16.75
+   [k3] step 600/647, t = 20.50
+== k3 done in 2253 s
+== b0: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 0.0, cycles: 1, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [b0] n = 135, dt = 0.0375, steps = 487, shots = 4
+   [b0] step 0/487, t = -2.00
+   [b0] step 100/487, t = 1.75
+   [b0] step 200/487, t = 5.50
+   [b0] step 300/487, t = 9.25
+   [b0] step 400/487, t = 13.00
+== b0 done in 1655 s
+== slow_k1: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 1, interval: 3.0, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [slow_k1] n = 135, dt = 0.0375, steps = 667, shots = 4
+   [slow_k1] step 0/667, t = -2.00
+   [slow_k1] step 100/667, t = 1.75
+   [slow_k1] step 200/667, t = 5.50
+   [slow_k1] step 300/667, t = 9.25
+   [slow_k1] step 400/667, t = 13.00
+   [slow_k1] step 500/667, t = 16.75
+   [slow_k1] step 600/667, t = 20.50
+== slow_k1 done in 2265 s
+== slow_k2: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 2, interval: 3.0, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [slow_k2] n = 135, dt = 0.0375, steps = 987, shots = 8
+   [slow_k2] step 0/987, t = -2.00
+   [slow_k2] step 100/987, t = 1.75
+   [slow_k2] step 200/987, t = 5.50
+   [slow_k2] step 300/987, t = 9.25
+   [slow_k2] step 400/987, t = 13.00
+   [slow_k2] step 500/987, t = 16.75
+   [slow_k2] step 600/987, t = 20.50
+   [slow_k2] step 700/987, t = 24.25
+   [slow_k2] step 800/987, t = 28.00
+   [slow_k2] step 900/987, t = 31.75
+== slow_k2 done in 3042 s
+== circular: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 1, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: CircularPlus }
+   [circular] n = 135, dt = 0.0375, steps = 487, shots = 4
+   [circular] step 0/487, t = -2.00
+   [circular] step 100/487, t = 1.75
+   [circular] step 200/487, t = 5.50
+   [circular] step 300/487, t = 9.25
+   [circular] step 400/487, t = 13.00
+== circular done in 1499 s
+== baseline_fine: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 1, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [baseline_fine] n = 161, dt = 0.0312, steps = 584, shots = 4
+   [baseline_fine] step 0/584, t = -2.00
+   [baseline_fine] step 100/584, t = 1.12
+   [baseline_fine] step 200/584, t = 4.25
+   [baseline_fine] step 300/584, t = 7.38
+   [baseline_fine] step 400/584, t = 10.50
+   [baseline_fine] step 500/584, t = 13.62
+== baseline_fine done in 3083 s
+== baseline_box: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 1, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [baseline_box] n = 201, dt = 0.0375, steps = 487, shots = 4
+   [baseline_box] step 0/487, t = -2.00
+   [baseline_box] step 100/487, t = 1.75
+   [baseline_box] step 200/487, t = 5.50
+   [baseline_box] step 300/487, t = 9.25
+   [baseline_box] step 400/487, t = 13.00
+== baseline_box done in 5068 s

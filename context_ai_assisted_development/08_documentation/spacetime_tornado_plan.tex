@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.21: dissipation effect on short waves measured)}
+\date{5 December 2026 (version 2.22: Gate B analysis)}
 
 \begin{document}
 \maketitle
@@ -1353,6 +1353,69 @@ factor-4 loss either.
 Gate B is not passed. Next: confirm the diagnosis, revisit the frame-dragging
 observable, and analyse the remaining seven runs.
 
+\subsection{Gate B: analysis of the nine Phase B runs}\label{sec:gateb}
+
+All nine protocol runs finished (23:54--06:13 on 7 cores). They were started
+before the dissipation fix, so they ran effectively without dissipation; the
+resolution and box checks below show that this does not affect the conclusions.
+Table from \texttt{simulation/tools/phase\_b\_report.py}; $E(R)$ is the
+time-integrated GW energy through the sphere of radius $R$; $q$ is the effective
+fall-off $E\propto R^{-q}$ between $R=5$ and $R=7$.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Run & EM left & $E(5)$ & $E(7)$ & $q$ & $C_K$ & $\omega_{\mathrm{peak}}$ & $\omega_{\mathrm{mean}}$ \\
+\midrule
+baseline & $1.1\times10^{-5}$ & $2.63\times10^{-4}$ & $6.86\times10^{-5}$ & 4.00 & --- & $-0.146$ & $-0.032$ \\
+$K=2$ & $9.5\times10^{-6}$ & $2.09\times10^{-3}$ & $3.59\times10^{-4}$ & 5.23 & 2.61 & $-0.150$ & $-0.055$ \\
+$K=3$ & $1.6\times10^{-5}$ & $3.01\times10^{-2}$ & $8.51\times10^{-3}$ & 3.75 & 41.3 & $-0.189$ & $-0.066$ \\
+$b=0$ & $2.9\times10^{-5}$ & $3.65\times10^{-4}$ & $9.12\times10^{-5}$ & 4.12 & --- & $-0.229$ & $-0.054$ \\
+$\Delta t=3$, $K=1$ & $2.5\times10^{-5}$ & $9.29\times10^{-4}$ & $1.45\times10^{-4}$ & 5.52 & --- & $-0.007$ & $0.000$ \\
+$\Delta t=3$, $K=2$ & $4.3\times10^{-5}$ & $2.26\times10^{-3}$ & $4.04\times10^{-4}$ & 5.12 & 1.39 & $-0.008$ & $0.000$ \\
+circular & $9.8\times10^{-6}$ & $3.23\times10^{-5}$ & $9.48\times10^{-6}$ & 3.64 & --- & $-0.106$ & $-0.031$ \\
+finer grid & $1.4\times10^{-6}$ & $2.81\times10^{-4}$ & $7.27\times10^{-5}$ & 4.02 & --- & $-0.157$ & $-0.044$ \\
+box $\times1.5$ & $8.8\times10^{-6}$ & $2.63\times10^{-4}$ & $6.86\times10^{-5}$ & 4.00 & --- & $-0.146$ & $-0.032$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{P1 confirmed} in every run: at most $4\times10^{-5}$ of the peak EM
+        energy remains in the ball after the pulses have passed.
+  \item \textbf{Numerics under control.} The 1.5$\times$ larger box reproduces the
+        baseline to three digits (test X2 passes); the finer grid changes $E(7)$ by
+        6\% and $q$ from 4.00 to 4.02.
+  \item \textbf{The measured GW flux is a near-zone field, not radiation.} With
+        $q\approx3.6$--$5.5$ in every run (baseline: exactly 4.00, the signature of
+        a field falling off like $1/r^3$), the energy through the spheres is
+        dominated by the non-radiative interaction field close to the sources.
+        Radiation would give $q=0$. The measured energies are therefore only upper
+        bounds on the radiated energy, and $C_K$ and $J\Omega/E$ cannot be
+        interpreted (e.g.\ $C_3=41$). \textbf{P3, P5, P6 remain open.} The earlier
+        hypotheses (grid damping, resolution) are excluded by the finer-grid run and
+        the plane-wave test.
+  \item \textbf{P4 is not testable with the current observable.} The frame
+        dragging of the interaction field is counter-rotating in all runs and is
+        largest for $b=0$ ($-0.229$), so it does not scale with $b$; it vanishes
+        when the pulses do not overlap ($\Delta t=3$). It measures the
+        interaction field, not the rotation sourced by the total angular momentum
+        $L_z\approx bU$ that P4 is about.
+\end{enumerate}
+
+\paragraph{Decision: Gate B not passed.} Required before Phase C:
+\begin{enumerate}
+  \item \emph{Isolate the radiation.} A run with six extraction spheres
+        ($R=4,\dots,9$; \texttt{baseline\_radii}, queued) and the fit
+        $E(R)=E_{\mathrm{rad}}+cR^{-q}$ (\texttt{simulation/tools/phase\_b\_fit.py});
+        if the radiation is still masked, a larger box (extraction out to
+        $R\approx20$).
+  \item \emph{A frame-dragging observable for P4} that includes the field sourced
+        by the packets' own angular momentum (a quasi-static estimate from the
+        total momentum density, or evolving the self-field gravity alongside).
+\end{enumerate}
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -1361,9 +1424,9 @@ observable, and analyse the remaining seven runs.
   \item M5: the Teukolsky-wave test (Z4) remains.
   \item X1: the small-amplitude comparison of the coupled nonlinear code with
         the linear code (gauge-invariant observables).
-  \item M4b: diagnose the near-zone-dominated GW flux extraction and the
-        frame-dragging observable (Section~\ref{sec:phaseb1}); then analyse all
-        nine runs; Gate B.
+  \item Gate B (Section~\ref{sec:gateb}): fit radiation vs.\ near-zone field
+        on the multi-radius run; build a frame-dragging observable that includes
+        the self-field; re-decide Gate B.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 

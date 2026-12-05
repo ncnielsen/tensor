@@ -2,7 +2,8 @@
 //!
 //! Usage: `cargo run --release -p simulation --example phase_b -- <name>...`
 //! Names: baseline, baseline_fine, baseline_box, k2, k3, b0, slow_k1, slow_k2,
-//! circular, baseline_noko, baseline_h010 (flux-loss diagnostics), or `all`.
+//! circular, baseline_noko, baseline_h010 (flux-loss diagnostics),
+//! baseline_radii (six extraction spheres, Gate B), or `all`.
 //!
 //! Each run writes `simulation/results/phase_b/<name>.csv` (time series) and
 //! appends one line to `simulation/results/phase_b/summary.csv`.
@@ -39,6 +40,13 @@ fn config(name: &str) -> PhaseBConfig {
         "baseline_noko" => {
             let mut c = PhaseBConfig::for_protocol(base);
             c.eps_ko = 0.0;
+            c
+        }
+        // Gate B: separate radiation from the near-zone field by fitting
+        // E(R) = E_rad + c R^(−q) over six extraction radii.
+        "baseline_radii" => {
+            let mut c = PhaseBConfig::for_protocol(base);
+            c.extraction = vec![4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
             c
         }
         "baseline_h010" => {
