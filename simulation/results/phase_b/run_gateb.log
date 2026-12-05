@@ -1,0 +1,50 @@
+== k2_radii: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 2, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [k2_radii] n = 135, dt = 0.0375, steps = 567, shots = 8
+   [k2_radii] step 0/567, t = -2.00
+   [k2_radii] step 100/567, t = 1.75
+   [k2_radii] step 200/567, t = 5.50
+   [k2_radii] step 300/567, t = 9.25
+   [k2_radii] step 400/567, t = 13.00
+   [k2_radii] step 500/567, t = 16.75
+== k2_radii done in 1803 s
+== k3_radii: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 3, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [k3_radii] n = 135, dt = 0.0375, steps = 647, shots = 12
+   [k3_radii] step 0/647, t = -2.00
+   [k3_radii] step 100/647, t = 1.75
+   [k3_radii] step 200/647, t = 5.50
+   [k3_radii] step 300/647, t = 9.25
+   [k3_radii] step 400/647, t = 13.00
+   [k3_radii] step 500/647, t = 16.75
+   [k3_radii] step 600/647, t = 20.50
+== k3_radii done in 1996 s
+== slow_k1_radii: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 1, interval: 3.0, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [slow_k1_radii] n = 135, dt = 0.0375, steps = 667, shots = 4
+   [slow_k1_radii] step 0/667, t = -2.00
+   [slow_k1_radii] step 100/667, t = 1.75
+   [slow_k1_radii] step 200/667, t = 5.50
+   [slow_k1_radii] step 300/667, t = 9.25
+   [slow_k1_radii] step 400/667, t = 13.00
+   [slow_k1_radii] step 500/667, t = 16.75
+   [slow_k1_radii] step 600/667, t = 20.50
+== slow_k1_radii done in 2063 s
+== slow_k2_radii: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 2, interval: 3.0, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [slow_k2_radii] n = 135, dt = 0.0375, steps = 987, shots = 8
+   [slow_k2_radii] step 0/987, t = -2.00
+   [slow_k2_radii] step 100/987, t = 1.75
+   [slow_k2_radii] step 200/987, t = 5.50
+   [slow_k2_radii] step 300/987, t = 9.25
+   [slow_k2_radii] step 400/987, t = 13.00
+   [slow_k2_radii] step 500/987, t = 16.75
+   [slow_k2_radii] step 600/987, t = 20.50
+   [slow_k2_radii] step 700/987, t = 24.25
+   [slow_k2_radii] step 800/987, t = 28.00
+   [slow_k2_radii] step 900/987, t = 31.75
+== slow_k2_radii done in 3049 s
+== b2_radii: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 2.0, cycles: 1, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [b2_radii] n = 135, dt = 0.0375, steps = 487, shots = 4
+   [b2_radii] step 0/487, t = -2.00
+   [b2_radii] step 100/487, t = 1.75
+   [b2_radii] step 200/487, t = 5.50
+   [b2_radii] step 300/487, t = 9.25
+   [b2_radii] step 400/487, t = 13.00
+== b2_radii done in 1520 s
