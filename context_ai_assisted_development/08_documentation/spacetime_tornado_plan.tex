@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.14: weak-field link to the linear code)}
+\date{5 December 2026 (version 2.15: first look at Phase B)}
 
 \begin{document}
 \maketitle
@@ -1274,6 +1274,41 @@ $A=0.3$ and $2.0\times10^{-3}$ at $A=0.15$, ratio 3.91 for the expected 4
 ($\eps\propto A^2$). The remaining part of X1 compares evolutions through
 gauge-invariant observables.
 
+\subsection{Findings: a first look at Phase B (preliminary)}\label{sec:phaseb1}
+
+Two of the nine runs have finished (baseline and $K=2$; about 30 and 35 minutes on
+7 cores). Recorded as they stand, before the remaining runs and before any
+diagnosis:
+
+\begin{itemize}
+  \item \textbf{P1 (no EM storage): confirmed.} After the pulses have passed,
+        $3\times10^{-5}$ of the peak EM energy is left in the ball $r\le4$
+        ($10^{-5}$ relative).
+  \item \textbf{Gravitational-wave fluxes: not yet trustworthy.} The energy
+        integrated through the sphere at $R=5$ is $2.6\times10^{-4}$, at $R=7$
+        only $6.9\times10^{-5}$ (polar caps: $6.3\times10^{-5}$ vs.\
+        $6.5\times10^{-6}$). Radiation would carry the same energy through both
+        spheres, so the extraction is dominated by non-radiative near-zone fields.
+        The $K=2$ to baseline ratio ($C_2\approx4$) and the sign of
+        $J_{\mathrm{GW}}$ (positive in the baseline, negative for $K=2$ at $R=5$)
+        cannot be interpreted until this is resolved. P3, P5 and P6 are therefore
+        open.
+  \item \textbf{P4 (frame dragging): the measured quantity differs from the
+        prediction.} The frame dragging at the centre is negative
+        (counter-rotating; peak $-0.15$). But Phase B drives gravity by the
+        \emph{interaction} stress--energy only (Section~\ref{sec:gatea}), which by
+        design leaves out each packet's own field, and that is where the bulk of
+        the angular momentum $L_z\approx bU$ sits. P4 as written refers to the
+        total field. The design decision must be revisited for P4: either add the
+        self-field contribution or restate P4 for the interaction field.
+\end{itemize}
+
+\noindent
+Gate B is not passed. Next: diagnose the flux extraction (extraction radii
+further out in units of the gravitational wavelength, time windows, and the
+$1/R$ extrapolation used in test L3), revisit the frame-dragging observable, and
+analyse the remaining seven runs.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -1282,7 +1317,9 @@ gauge-invariant observables.
   \item M5: the Teukolsky-wave test (Z4) remains.
   \item X1: the small-amplitude comparison of the coupled nonlinear code with
         the linear code (gauge-invariant observables).
-  \item M4b: analyse the Phase B runs when they finish; Gate B.
+  \item M4b: diagnose the near-zone-dominated GW flux extraction and the
+        frame-dragging observable (Section~\ref{sec:phaseb1}); then analyse all
+        nine runs; Gate B.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 
