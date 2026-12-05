@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.22: Gate B analysis)}
+\date{5 December 2026 (version 2.23: frame-dragging observable for P4)}
 
 \begin{document}
 \maketitle
@@ -1412,8 +1412,16 @@ box $\times1.5$ & $8.8\times10^{-6}$ & $2.63\times10^{-4}$ & $6.86\times10^{-5}$
         if the radiation is still masked, a larger box (extraction out to
         $R\approx20$).
   \item \emph{A frame-dragging observable for P4} that includes the field sourced
-        by the packets' own angular momentum (a quasi-static estimate from the
-        total momentum density, or evolving the self-field gravity alongside).
+        by the packets' own angular momentum. \emph{Done:} the quasi-static
+        Lense--Thirring field of the total EM momentum density $g=E\times B/4\pi$,
+        \[
+          \omega_{\mathrm{qs}}=-\tfrac12(\nabla\times h)_z\big|_0
+          =2\int\frac{x\,g_y-y\,g_x}{r^3}\,\dd^3x=2\int\frac{\ell_z}{r^3}\,\dd^3x ,
+        \]
+        from $h_{0i}=-16\pi\nabla^{-2}T_{0i}$ with retardation ignored ($2J/r^3$
+        for a compact ring). Recorded in every sample; a test confirms the sign
+        ($+1.361$ for a packet with positive $L_z$, $-1.361$ for its mirror).
+        Queued: the multi-radius baseline and a $b=0$ rerun as the control.
 \end{enumerate}
 
 \subsection{Recommended next steps}
