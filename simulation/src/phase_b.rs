@@ -302,6 +302,39 @@ impl GroupGrid {
         -0.5 * (dx_hy - dy_hx)
     }
 
+    /// Quasi-static frame dragging at the centre sourced by the *total* EM
+    /// momentum density g = E × B/4π (all groups):
+    /// ```text
+    ///   ω_qs = 2 ∫ (x g_y − y g_x) / r³ d³x = 2 ∫ ℓ_z / r³ d³x,
+    /// ```
+    /// from h_0i = −16π ∇⁻² T_0i (T_0i = −g_i) and ω = −½(∂_x h_0y − ∂_y h_0x)
+    /// at the origin; for a compact ring of angular momentum J it is 2J/r³.
+    /// Retardation is ignored. This is the observable of prediction P4.
+    pub fn frame_dragging_quasistatic(&self) -> f64 {
+        let n = self.n;
+        let h3 = self.h.powi(3);
+        (0..n)
+            .into_par_iter()
+            .map(|ix| {
+                let mut s = 0.0;
+                for iy in 0..n {
+                    for iz in 0..n {
+                        let x = self.point(ix, iy, iz);
+                        let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+                        if r2 == 0.0 {
+                            continue;
+                        }
+                        let (e, b) = self.total_em(self.idx(ix, iy, iz));
+                        let gx = (e[1] * b[2] - e[2] * b[1]) / (4.0 * PI);
+                        let gy = (e[2] * b[0] - e[0] * b[2]) / (4.0 * PI);
+                        s += (x[0] * gy - x[1] * gx) / (r2 * r2.sqrt());
+                    }
+                }
+                2.0 * s * h3
+            })
+            .sum()
+    }
+
     /// RMS of the Lorenz condition C_ν = −Π_0ν + ∂_i h̄_iν inside |x| ≤ radius.
     pub fn lorenz_violation_in_ball(&self, radius: f64) -> f64 {
         let (oh, op) = (self.off_h(), self.off_p());
@@ -390,8 +423,10 @@ pub struct Sample {
     pub t: f64,
     /// EM energy in the ball |x| ≤ `ball`.
     pub em_ball: f64,
-    /// Frame dragging at the centre.
+    /// Frame dragging at the centre (interaction field).
     pub omega_centre: f64,
+    /// Quasi-static frame dragging at the centre from the total EM momentum (P4).
+    pub omega_qs: f64,
     /// Full-sphere fluxes at each extraction radius (GW only).
     pub sphere: Vec<Fluxes>,
     /// Polar-cap fluxes at each extraction radius (GW only).
@@ -459,6 +494,7 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
                 t,
                 em_ball: grid.em_energy_in_ball(cfg.ball),
                 omega_centre: grid.frame_dragging_centre(),
+                omega_qs: grid.frame_dragging_quasistatic(),
                 sphere: flux(&spheres),
                 caps: flux(&caps),
                 lorenz_ball: grid.lorenz_violation_in_ball(cfg.ball),
@@ -518,6 +554,22 @@ mod tests {
         let w = g.frame_dragging_centre();
         // 4th-order stencil at h = 0.1 on a unit-width Gaussian: ~2e-4 relative.
         assert!((w / f0 - 1.0).abs() < 1e-3, "ω = {w}, expected {f0}");
+    }
+
+    /// P4 probe: a packet passing the axis counter-clockwise (positive L_z)
+    /// drags frames positively; the mirror-image packet negatively.
+    #[test]
+    fn quasistatic_frame_dragging_sign() {
+        let probe = |b: f64| {
+            let mut g = GroupGrid::new(61, 0.15, 1);
+            // centre at (0, −b, 0) moving along +x: L_z = (x × p)_z = +b p
+            g.inject(0, &WavePacket::new([0.0, -b, 0.0], [1.0, 0.0, 0.0], 1.5, 0.8, 1.0, Polarisation::Linear));
+            g.frame_dragging_quasistatic()
+        };
+        let (wp, wm) = (probe(1.0), probe(-1.0));
+        println!("ω_qs: b = +1 → {wp:.4e}, b = −1 → {wm:.4e}");
+        assert!(wp > 0.0 && wm < 0.0);
+        assert!((wp + wm).abs() < 1e-3 * wp.abs(), "not antisymmetric in b");
     }
 
     /// Two packets from different emitters cross: gravity is produced, its

@@ -65,14 +65,14 @@ const ALL: [&str; 9] = ["baseline", "k2", "k3", "b0", "slow_k1", "slow_k2", "cir
 fn write_series(name: &str, cfg: &PhaseBConfig, r: &PhaseBResult) -> std::io::Result<()> {
     let mut f = fs::File::create(format!("simulation/results/phase_b/{name}.csv"))?;
     let nr = cfg.extraction.len();
-    write!(f, "t,em_ball,omega_centre,lorenz_ball,max_hbar")?;
+    write!(f, "t,em_ball,omega_centre,omega_qs,lorenz_ball,max_hbar")?;
     for k in 0..nr {
         let r = cfg.extraction[k];
         write!(f, ",P_sphere_R{r},tau_sphere_R{r},P_caps_R{r},tau_caps_R{r}")?;
     }
     writeln!(f)?;
     for s in &r.samples {
-        write!(f, "{:.6},{:.9e},{:.9e},{:.6e},{:.6e}", s.t, s.em_ball, s.omega_centre, s.lorenz_ball, s.max_hbar)?;
+        write!(f, "{:.6},{:.9e},{:.9e},{:.9e},{:.6e},{:.6e}", s.t, s.em_ball, s.omega_centre, s.omega_qs, s.lorenz_ball, s.max_hbar)?;
         for k in 0..nr {
             write!(f, ",{:.9e},{:.9e},{:.9e},{:.9e}", s.sphere[k].gw_power, s.sphere[k].gw_torque_z, s.caps[k].gw_power, s.caps[k].gw_torque_z)?;
         }
