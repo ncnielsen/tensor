@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.26: wave-zone radiation from the source)}
+\date{5 December 2026 (version 2.27: project history from 2021)}
 
 \begin{document}
 \maketitle
@@ -845,8 +845,27 @@ this more likely.
 
 \subsection{History}
 
+Dates from the git histories of the website, the article and the code
+repositories.
+
 \begin{itemize}
-  \item \textbf{March 2026 --- first prototype.} Built on the AAD library: a
+  \item \textbf{February 2021 --- Numerical Solution.} The Numerical Solution
+        website goes online (first commit 21 February 2021), the home of the
+        programme.
+  \item \textbf{July--October 2023 --- the idea.} The article \emph{Artificial
+        spacetime manipulation --- or how to create a spacetime tornado} is written
+        (first draft 14 July 2023; versions 1 and 2 on 1 October; rewritten
+        21 October 2023).
+  \item \textbf{June--July 2025 --- automatic differentiation.} The automatic
+        adjoint differentiation (AAD) library is built (about 80 commits): numbers
+        with recorded operations, reverse-mode derivatives, later a tape-free
+        mode.
+  \item \textbf{December 2025 --- the programme takes shape.} The website is
+        reorganised around the projects: AAD on tensors, PDE solvers, tensor
+        calculus, a compute platform on commodity hardware, and the spacetime
+        tornado (14--21 December 2025).
+  \item \textbf{March 2026 --- first prototype.} The article is published on the
+        website (8 March 2026). The first prototype is built on the AAD library: a
         stress--energy tensor, the residual $G_{\mu\nu}-8\pi T_{\mu\nu}$ at a point,
         a Newton--Raphson solver, a 1D then 3D spatial solver, an ADM grid
         stepper, a rotating EM source and a tornado runner with CSV output.
