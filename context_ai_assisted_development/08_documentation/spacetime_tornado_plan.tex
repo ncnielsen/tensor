@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.20: dissipation bug fixed)}
+\date{5 December 2026 (version 2.21: dissipation effect on short waves measured)}
 
 \begin{document}
 \maketitle
@@ -1343,7 +1343,12 @@ space, E2 unchanged; the EM pulse leaves $2.9\times10^{-5}$ instead of
 $7.5\times10^{-5}$ in the box; Z1 robust stability now \emph{decays}
 ($4.75\times10^{-9}\to2.28\times10^{-9}$ from $t=1$ to $10$). The nine overnight
 Phase B runs were started before the fix and are effectively runs without
-dissipation; the queued diagnostic runs use the fixed code.
+dissipation; the queued diagnostic runs use the fixed code. With the fixed operator,
+\texttt{gw\_damping} shows that $\sigma=0.05$ removes 4.3\% of the energy of a
+$\lambda_{\mathrm{GW}}=0.75$ wave over a distance 2 at $h=0.15$, and 0.1\% at
+$h=0.075$; waves with $\lambda_{\mathrm{GW}}=1.5$ are unaffected. Correct
+dissipation is thus a small, controllable effect and cannot explain the
+factor-4 loss either.
 
 Gate B is not passed. Next: confirm the diagnosis, revisit the frame-dragging
 observable, and analyse the remaining seven runs.
