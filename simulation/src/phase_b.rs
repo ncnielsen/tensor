@@ -464,6 +464,10 @@ pub struct PhaseBResult {
     pub rad_energy: f64,
     pub rad_angular_momentum: f64,
     pub rad_power: Vec<(f64, f64)>,
+    /// The same from sources inside |x| < ring radius + 3 only (excludes any
+    /// spurious interaction near the box boundary).
+    pub rad_energy_inner: f64,
+    pub rad_angular_momentum_inner: f64,
     /// Total EM energy injected (closed-form packet energies).
     pub injected_energy: f64,
     pub n: usize,
@@ -496,6 +500,8 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
     let u0 = t0 - r_box - 2.0 * dt;
     let nbins = ((t_end - u0 + r_box) / dt).ceil() as usize + 4;
     let mut rad = solver::radiation::RadiationIntegral::new(8, u0, dt, nbins);
+    let mut rad_inner = solver::radiation::RadiationIntegral::new(8, u0, dt, nbins);
+    let r_inner = p.ring_radius + 3.0;
     let mut next_shot = 0;
     let mut injected_energy = 0.0;
     let mut samples = Vec::new();
@@ -533,6 +539,9 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
         // neglected part is ~1e-12 relative.
         for (x, tij) in grid.interaction_sources(1e-6) {
             rad.deposit(t, x, &tij, cfg.h.powi(3), 1.0);
+            if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] < r_inner * r_inner {
+                rad_inner.deposit(t, x, &tij, cfg.h.powi(3), 1.0);
+            }
         }
         if step < steps {
             grid.step_rk4(dt, cfg.eps_ko);
@@ -545,7 +554,18 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
     // retarded-time range is used (the strict "complete range" would be empty:
     // tiny interaction tails reach the box corners).
     let (rad_energy, rad_angular_momentum) = rad.energy_and_angular_momentum_all();
-    PhaseBResult { samples, rad_energy, rad_angular_momentum, rad_power: rad.power_series_all(), injected_energy, n, steps }
+    let (rad_energy_inner, rad_angular_momentum_inner) = rad_inner.energy_and_angular_momentum_all();
+    PhaseBResult {
+        samples,
+        rad_energy,
+        rad_angular_momentum,
+        rad_power: rad.power_series_all(),
+        rad_energy_inner,
+        rad_angular_momentum_inner,
+        injected_energy,
+        n,
+        steps,
+    }
 }
 
 #[cfg(test)]
