@@ -93,9 +93,20 @@ impl RadiationIntegral {
     /// Radiated energy E = ∫du ∮ |ΛṠ|²/2π dΩ and angular momentum J_z over
     /// the complete range of retarded time ([`Self::complete_range`]).
     pub fn energy_and_angular_momentum(&self) -> (f64, f64) {
+        let (ua, ub) = self.complete_range();
+        self.energy_and_angular_momentum_over(ua, ub)
+    }
+
+    /// Same over the whole accumulated range. Correct when the source is
+    /// active only well inside the run (e.g. pulses that overlap briefly):
+    /// then the partly filled bins at both ends receive nothing significant.
+    pub fn energy_and_angular_momentum_all(&self) -> (f64, f64) {
+        self.energy_and_angular_momentum_over(f64::NEG_INFINITY, f64::INFINITY)
+    }
+
+    fn energy_and_angular_momentum_over(&self, ua: f64, ub: f64) -> (f64, f64) {
         let nd = self.dirs.nodes.len();
         let nphi = self.dirs.n_phi;
-        let (ua, ub) = self.complete_range();
         let mut e = 0.0;
         let mut j = 0.0;
         for i in 1..self.nbins - 1 {
@@ -153,6 +164,16 @@ impl RadiationIntegral {
     /// Radiated power per bin, P(u) = ∮ |ΛṠ|²/2π dΩ, over the complete range.
     pub fn power_series(&self) -> Vec<(f64, f64)> {
         let (ua, ub) = self.complete_range();
+        self.power_series_over(ua, ub)
+    }
+
+    /// Power series over the whole accumulated range (see
+    /// [`Self::energy_and_angular_momentum_all`]).
+    pub fn power_series_all(&self) -> Vec<(f64, f64)> {
+        self.power_series_over(f64::NEG_INFINITY, f64::INFINITY)
+    }
+
+    fn power_series_over(&self, ua: f64, ub: f64) -> Vec<(f64, f64)> {
         (1..self.nbins - 1)
             .filter(|&i| self.bin_u(i) >= ua && self.bin_u(i) <= ub)
             .map(|i| {

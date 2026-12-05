@@ -529,7 +529,9 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
                 max_hbar: grid.max_hbar(),
             });
         }
-        for (x, tij) in grid.interaction_sources(1e-8) {
+        // Threshold 1e-6 of the step's maximum: the energy goes as T², so the
+        // neglected part is ~1e-12 relative.
+        for (x, tij) in grid.interaction_sources(1e-6) {
             rad.deposit(t, x, &tij, cfg.h.powi(3), 1.0);
         }
         if step < steps {
@@ -539,8 +541,11 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
             log(&format!("step {step}/{steps}, t = {t:.2}"));
         }
     }
-    let (rad_energy, rad_angular_momentum) = rad.energy_and_angular_momentum();
-    PhaseBResult { samples, rad_energy, rad_angular_momentum, rad_power: rad.power_series(), injected_energy, n, steps }
+    // The pulses overlap only briefly, well inside the run, so the whole
+    // retarded-time range is used (the strict "complete range" would be empty:
+    // tiny interaction tails reach the box corners).
+    let (rad_energy, rad_angular_momentum) = rad.energy_and_angular_momentum_all();
+    PhaseBResult { samples, rad_energy, rad_angular_momentum, rad_power: rad.power_series_all(), injected_energy, n, steps }
 }
 
 #[cfg(test)]
@@ -650,6 +655,8 @@ mod tests {
         // Coarse grid (7.5 points per wavelength): the slow dispersive tail
         // leaves ~0.5% behind; the P1 measurement uses h ≤ λ/10.
         assert!(last.em_ball < 1e-2 * peak, "EM energy stayed in the ball");
+        println!("smoke: wave-zone radiation E_rad = {:.3e}, J_rad = {:.3e}", r.rad_energy, r.rad_angular_momentum);
+        assert!(r.rad_energy > 0.0, "no wave-zone radiation recorded");
     }
 }
 
