@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.19: flux hypothesis refuted; dissipation bug found)}
+\date{5 December 2026 (version 2.20: dissipation bug fixed)}
 
 \begin{document}
 \maketitle
@@ -929,7 +929,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 82 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 83 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -1336,8 +1336,14 @@ dissipation is implemented as $\epsilon h^5\times$(raw 7-point stencil sum) inst
 of $\epsilon\times$(stencil sum)$/(64h)$: the $1/h^6$ of $(D_+D_-)^3$ is missing, so
 the intended dissipation is weaker by a factor of order $10^{-5}$ in all four grids
 (ADM, linear, Phase B, Z4c). All tests passed, i.e.\ they effectively ran without
-dissipation (including Z1). Fix and re-verification are the first task of the next
-session.
+dissipation (including Z1). \emph{Fixed the same night:} the operator is now
+$\sigma/(64h)\times$(stencil sum) everywhere, checked exactly by a new test (on the
+grid-scale checkerboard it returns $-3\sigma u/h$). Re-run: superposition, flat
+space, E2 unchanged; the EM pulse leaves $2.9\times10^{-5}$ instead of
+$7.5\times10^{-5}$ in the box; Z1 robust stability now \emph{decays}
+($4.75\times10^{-9}\to2.28\times10^{-9}$ from $t=1$ to $10$). The nine overnight
+Phase B runs were started before the fix and are effectively runs without
+dissipation; the queued diagnostic runs use the fixed code.
 
 Gate B is not passed. Next: confirm the diagnosis, revisit the frame-dragging
 observable, and analyse the remaining seven runs.
