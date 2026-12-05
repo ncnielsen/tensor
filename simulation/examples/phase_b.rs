@@ -3,7 +3,7 @@
 //! Usage: `cargo run --release -p simulation --example phase_b -- <name>...`
 //! Names: baseline, baseline_fine, baseline_box, k2, k3, b0, slow_k1, slow_k2,
 //! circular, baseline_noko, baseline_h010 (flux-loss diagnostics),
-//! baseline_radii (six extraction spheres, Gate B), or `all`.
+//! b2, any name with the suffix `_radii` (six extraction spheres, Gate B), or `all`.
 //!
 //! Each run writes `simulation/results/phase_b/<name>.csv` (time series) and
 //! appends one line to `simulation/results/phase_b/summary.csv`.
@@ -15,6 +15,13 @@ use std::io::Write;
 use std::time::Instant;
 
 fn config(name: &str) -> PhaseBConfig {
+    // Any run with the suffix `_radii` gets six extraction spheres R = 4..9
+    // (Gate B: separate radiation from the near-zone field by a fit).
+    if let Some(stem) = name.strip_suffix("_radii") {
+        let mut c = config(if stem == "baseline" { "baseline" } else { stem });
+        c.extraction = vec![4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
+        return c;
+    }
     let base = PumpProtocol::default();
     let mut cfg = match name {
         "baseline" => PhaseBConfig::for_protocol(base),
@@ -31,6 +38,7 @@ fn config(name: &str) -> PhaseBConfig {
         "k2" => PhaseBConfig::for_protocol(PumpProtocol { cycles: 2, ..base }),
         "k3" => PhaseBConfig::for_protocol(PumpProtocol { cycles: 3, ..base }),
         "b0" => PhaseBConfig::for_protocol(PumpProtocol { impact_parameter: 0.0, ..base }),
+        "b2" => PhaseBConfig::for_protocol(PumpProtocol { impact_parameter: 2.0, ..base }),
         "slow_k1" => PhaseBConfig::for_protocol(PumpProtocol { interval: 3.0, ..base }),
         "slow_k2" => PhaseBConfig::for_protocol(PumpProtocol { interval: 3.0, cycles: 2, ..base }),
         "circular" => PhaseBConfig::for_protocol(PumpProtocol { polarisation: Polarisation::CircularPlus, ..base }),
@@ -40,13 +48,6 @@ fn config(name: &str) -> PhaseBConfig {
         "baseline_noko" => {
             let mut c = PhaseBConfig::for_protocol(base);
             c.eps_ko = 0.0;
-            c
-        }
-        // Gate B: separate radiation from the near-zone field by fitting
-        // E(R) = E_rad + c R^(−q) over six extraction radii.
-        "baseline_radii" => {
-            let mut c = PhaseBConfig::for_protocol(base);
-            c.extraction = vec![4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
             c
         }
         "baseline_h010" => {

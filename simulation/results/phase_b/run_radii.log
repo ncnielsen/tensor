@@ -1,0 +1,16 @@
+== baseline_radii: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 1.0, cycles: 1, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [baseline_radii] n = 135, dt = 0.0375, steps = 487, shots = 4
+   [baseline_radii] step 0/487, t = -2.00
+   [baseline_radii] step 100/487, t = 1.75
+   [baseline_radii] step 200/487, t = 5.50
+   [baseline_radii] step 300/487, t = 9.25
+   [baseline_radii] step 400/487, t = 13.00
+== baseline_radii done in 2096 s
+== b0: PumpProtocol { emitters: 4, ring_radius: 3.0, impact_parameter: 0.0, cycles: 1, interval: 0.75, wavelength: 1.5, width: 0.8, amplitude: 1.0, polarisation: Linear }
+   [b0] n = 135, dt = 0.0375, steps = 487, shots = 4
+   [b0] step 0/487, t = -2.00
+   [b0] step 100/487, t = 1.75
+   [b0] step 200/487, t = 5.50
+   [b0] step 300/487, t = 9.25
+   [b0] step 400/487, t = 13.00
+== b0 done in 1490 s
