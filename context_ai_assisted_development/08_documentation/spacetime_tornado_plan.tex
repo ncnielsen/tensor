@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.15: first look at Phase B)}
+\date{5 December 2026 (version 2.16: first look at Phase B, flux diagnosis)}
 
 \begin{document}
 \maketitle
@@ -1304,10 +1304,20 @@ diagnosis:
 \end{itemize}
 
 \noindent
-Gate B is not passed. Next: diagnose the flux extraction (extraction radii
-further out in units of the gravitational wavelength, time windows, and the
-$1/R$ extrapolation used in test L3), revisit the frame-dragging observable, and
-analyse the remaining seven runs.
+\emph{First diagnosis of the flux loss.} The time series show a burst passing
+$R=5$ at $t\approx8.5$ and $R=7$ about 1.5--2 time units later (outgoing at light
+speed); both time-integrated energies then plateau ($2.6\times10^{-4}$ and
+$6.9\times10^{-5}$). So energy is genuinely lost between the spheres; it is not a
+time-window effect. Working hypothesis: $T_{\mathrm{int}}\propto E_1\!\cdot\!E_2$
+contains the \emph{sum} wavenumber of two packets, so much of the gravitational
+radiation has about half the light wavelength ($\approx0.75$), only about 5 grid
+points per wavelength at $h=0.15$, where dissipation and grid dispersion damp it
+in transit. Test: the \texttt{baseline\_fine} run ($h=\lambda/12$), and a run with
+gravity-only resolution increased; the requirement $h\le\lambda/12$ of Gate A
+must then refer to the gravitational, not the electromagnetic, wavelength.
+
+Gate B is not passed. Next: confirm the diagnosis, revisit the frame-dragging
+observable, and analyse the remaining seven runs.
 
 \subsection{Recommended next steps}
 
