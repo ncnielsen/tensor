@@ -52,7 +52,7 @@ pub struct Fluxes {
 }
 
 /// Spectral derivative along one equally spaced periodic ring of samples.
-fn ring_derivative(f: &[f64]) -> Vec<f64> {
+pub fn ring_derivative(f: &[f64]) -> Vec<f64> {
     let n = f.len();
     let mut out = vec![0.0; n];
     let kmax = (n - 1) / 2; // Nyquist mode dropped for even n
@@ -74,7 +74,7 @@ fn ring_derivative(f: &[f64]) -> Vec<f64> {
 }
 
 /// TT projection of a symmetric 3×3 tensor for direction n.
-fn tt_project(x: &[[f64; 3]; 3], n: [f64; 3]) -> [[f64; 3]; 3] {
+pub fn tt_project(x: &[[f64; 3]; 3], n: [f64; 3]) -> [[f64; 3]; 3] {
     let mut p = [[0.0; 3]; 3];
     for a in 0..3 {
         for b in 0..3 {

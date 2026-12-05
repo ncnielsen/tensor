@@ -82,6 +82,16 @@ fn write_series(name: &str, cfg: &PhaseBConfig, r: &PhaseBResult) -> std::io::Re
     Ok(())
 }
 
+fn write_radiation(name: &str, r: &PhaseBResult) -> std::io::Result<()> {
+    let mut f = fs::File::create(format!("simulation/results/phase_b/{name}_rad.csv"))?;
+    writeln!(f, "# wave-zone radiation from the source integral: E_rad = {:.9e}, J_rad = {:.9e}", r.rad_energy, r.rad_angular_momentum)?;
+    writeln!(f, "u,P")?;
+    for (u, p) in &r.rad_power {
+        writeln!(f, "{u:.6},{p:.9e}")?;
+    }
+    Ok(())
+}
+
 fn main() -> std::io::Result<()> {
     fs::create_dir_all("simulation/results/phase_b")?;
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -105,6 +115,8 @@ fn main() -> std::io::Result<()> {
         let r = run(&cfg, |line| eprintln!("   [{name}] {line}"));
         let wall = t0.elapsed().as_secs_f64();
         write_series(name, &cfg, &r)?;
+        write_radiation(name, &r)?;
+        eprintln!("   [{name}] wave-zone radiation: E_rad = {:.4e}, J_rad = {:.4e}", r.rad_energy, r.rad_angular_momentum);
         let e = |k: usize, caps: bool, torque: bool| {
             r.integrate(|s| {
                 let f = if caps { s.caps[k] } else { s.sphere[k] };

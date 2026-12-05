@@ -360,6 +360,24 @@ impl GroupGrid {
         if count == 0 { 0.0 } else { (sum / count as f64).sqrt() }
     }
 
+    /// Points where the interaction stress is non-negligible, with their
+    /// spatial T_ij (xx, xy, xz, yy, yz, zz): |T_int| > `rel` × max |T_int|.
+    pub fn interaction_sources(&self, rel: f64) -> Vec<([f64; 3], [f64; 6])> {
+        let n = self.n;
+        let all: Vec<([f64; 3], [f64; 6], f64)> = (0..n * n * n)
+            .into_par_iter()
+            .filter_map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                let t = self.interaction_stress(p * self.stride);
+                let tij = [t[sym_index(1, 1)], t[sym_index(1, 2)], t[sym_index(1, 3)], t[sym_index(2, 2)], t[sym_index(2, 3)], t[sym_index(3, 3)]];
+                let m = tij.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+                if m == 0.0 { None } else { Some((self.point(ix, iy, iz), tij, m)) }
+            })
+            .collect();
+        let max = all.iter().fold(0.0f64, |a, v| a.max(v.2));
+        all.into_iter().filter(|v| v.2 > rel * max).map(|v| (v.0, v.1)).collect()
+    }
+
     /// Largest |h̄_μν| anywhere (a size check).
     pub fn max_hbar(&self) -> f64 {
         let oh = self.off_h();
@@ -440,6 +458,12 @@ pub struct Sample {
 #[derive(Debug, Clone)]
 pub struct PhaseBResult {
     pub samples: Vec<Sample>,
+    /// Wave-zone radiation from the source integral of T_int (exact in linear
+    /// theory, free of near-zone contamination): energy, z-angular momentum,
+    /// and the power series P(u) over the complete retarded-time range.
+    pub rad_energy: f64,
+    pub rad_angular_momentum: f64,
+    pub rad_power: Vec<(f64, f64)>,
     /// Total EM energy injected (closed-form packet energies).
     pub injected_energy: f64,
     pub n: usize,
@@ -468,6 +492,10 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
     let steps = ((t_end - t0) / dt).ceil() as usize;
     let spheres: Vec<SphereQuadrature> = cfg.extraction.iter().map(|&r| SphereQuadrature::new(r, 16)).collect();
     let caps: Vec<SphereQuadrature> = spheres.iter().map(|q| q.polar_caps(cfg.cap_cos)).collect();
+    let r_box = cfg.half * 3f64.sqrt();
+    let u0 = t0 - r_box - 2.0 * dt;
+    let nbins = ((t_end - u0 + r_box) / dt).ceil() as usize + 4;
+    let mut rad = solver::radiation::RadiationIntegral::new(8, u0, dt, nbins);
     let mut next_shot = 0;
     let mut injected_energy = 0.0;
     let mut samples = Vec::new();
@@ -501,6 +529,9 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
                 max_hbar: grid.max_hbar(),
             });
         }
+        for (x, tij) in grid.interaction_sources(1e-8) {
+            rad.deposit(t, x, &tij, cfg.h.powi(3), 1.0);
+        }
         if step < steps {
             grid.step_rk4(dt, cfg.eps_ko);
         }
@@ -508,7 +539,8 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
             log(&format!("step {step}/{steps}, t = {t:.2}"));
         }
     }
-    PhaseBResult { samples, injected_energy, n, steps }
+    let (rad_energy, rad_angular_momentum) = rad.energy_and_angular_momentum();
+    PhaseBResult { samples, rad_energy, rad_angular_momentum, rad_power: rad.power_series(), injected_energy, n, steps }
 }
 
 #[cfg(test)]
