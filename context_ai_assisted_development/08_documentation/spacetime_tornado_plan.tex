@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.25: Gate B verdict)}
+\date{5 December 2026 (version 2.26: wave-zone radiation from the source)}
 
 \begin{document}
 \maketitle
@@ -1486,6 +1486,16 @@ $b=0$ & --- & $-0.18$ & $-0.05$ & --- \\
         radiated energy and angular momentum free of near-zone contamination and
         without a larger box.
 \end{itemize}
+
+\paragraph{The source-integral radiation, implemented and validated.}
+\texttt{solver::radiation} accumulates $S_{kl}(\hat n,u)=\int T_{kl}(u+\hat
+n\cdot x',x')\,\dd^3x'$ in retarded-time bins for 128 directions and evaluates
+$\dd E/\dd u\,\dd\Omega=|\Lambda\dot S|^2/2\pi$ and the corresponding $J_z$. Only
+retarded times at which every source point has contributed are used. Test with
+the rotating mass quadrupole: $P/P_{\mathrm{exact}}=0.9992$ and
+$J\Omega/E=1.0003$. Phase B now deposits $T^{\mathrm{int}}$ at every step;
+the protocol runs (baseline, $K=2,3$, $\Delta t=3$ with $K=1,2$, $b=0,2$) are
+running with it.
 
 \subsection{Recommended next steps}
 
