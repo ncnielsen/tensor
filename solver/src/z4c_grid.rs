@@ -298,7 +298,8 @@ impl Z4cGrid {
                     let r = z4c_rhs(&u, &d, &adv, &matter, params);
                     row[..F].copy_from_slice(&r);
                     if eps_ko != 0.0 {
-                        let scale = eps_ko * self.h.powi(5);
+                        // σ h⁵ (D₊D₋)³ / 64 = σ/(64 h) × stencil sum.
+                        let scale = eps_ko / (64.0 * self.h);
                         for (f, rv) in row.iter_mut().enumerate() {
                             let mut s = 0.0;
                             for a in 0..3 {

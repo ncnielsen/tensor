@@ -1020,7 +1020,7 @@ fn christoffel_cache_flat(grid: &AdmGrid, order: FdOrder) -> Vec<f64> {
 // ---------------------------------------------------------------------------
 
 /// 6th-order Kreiss-Oliger dissipation operator applied to a single scalar
-/// field at (ix, iy, iz). Returns ε h⁵ (D₊D₋)³ u summed over the 3 axes,
+/// field at (ix, iy, iz). Returns (ε/64) h⁵ (D₊D₋)³ u summed over the 3 axes,
 /// where (D₊D₋)³ has the 7-point stencil [1, −6, 15, −20, 15, −6, 1].
 ///
 /// Damps high-frequency modes (k ~ π/h) while leaving smooth modes
@@ -1058,7 +1058,8 @@ fn ko_dissipation_field(
         at(ix, iy, iz - 1), at(ix, iy, iz - 2), at(ix, iy, iz - 3),
     );
 
-    eps_ko * h.powi(5) * (d6_x + d6_y + d6_z)
+    // σ h⁵ (D₊D₋)³ / 64 with (D₊D₋)³ = stencil/h⁶  ⇒  σ/(64 h) × stencil.
+    eps_ko / (64.0 * h) * (d6_x + d6_y + d6_z)
 }
 
 // ---------------------------------------------------------------------------
@@ -1784,6 +1785,43 @@ mod tests {
     // Start with flat space + a high-frequency perturbation in K_{00}. Without
     // dissipation, the perturbation persists (or grows via nonlinear coupling).
     // With KO dissipation (eps_ko > 0), the perturbation should decay faster.
+
+    /// Exact normalisation of the Kreiss–Oliger operator: on the 3D
+    /// checkerboard u = A(−1)^{i+j+k} (the grid-scale mode) it returns
+    /// −3εu/h (damping rate ε/h per axis), and on a smooth field it is
+    /// negligible (O(ε h⁵ k⁶)).
+    #[test]
+    fn ko_operator_normalisation() {
+        let (n, h, eps, amp) = (13, 0.2, 0.3, 0.01);
+        let mut grid = AdmGrid::new(n, h);
+        grid.init_flat_all();
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let sign = if (ix + iy + iz) % 2 == 0 { 1.0 } else { -1.0 };
+                    let mut k = ExtrinsicCurvature::new(DIM);
+                    k.set_component(0, 0, amp * sign);
+                    grid.set_k_tensor(ix, iy, iz, &k);
+                }
+            }
+        }
+        let c = n / 2;
+        let u = grid.k_tensor(c, c, c).component(0, 0);
+        let q = ko_dissipation_field(&grid, OFF_K, c, c, c, eps);
+        assert!((q - (-3.0 * eps / h * u)).abs() < 1e-14, "checkerboard: {q} vs {}", -3.0 * eps / h * u);
+        // Smooth field: u = sin(0.5 x) along x
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let mut k = ExtrinsicCurvature::new(DIM);
+                    k.set_component(0, 0, (0.5 * ix as f64 * h).sin());
+                    grid.set_k_tensor(ix, iy, iz, &k);
+                }
+            }
+        }
+        let q_smooth = ko_dissipation_field(&grid, OFF_K, c, c, c, eps);
+        assert!(q_smooth.abs() < 1e-6, "smooth field damped: {q_smooth}");
+    }
 
     #[test]
     fn ko_dissipation_damps_high_frequency() {

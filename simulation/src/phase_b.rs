@@ -187,7 +187,8 @@ impl GroupGrid {
         let strides = [n * n * st, n * st, st];
         let inv12h = 1.0 / (12.0 * self.h);
         let inv12h2 = 1.0 / (12.0 * self.h * self.h);
-        let ko_scale = eps_ko * self.h.powi(5);
+        // σ h⁵ (D₊D₋)³ / 64 = σ/(64 h) × stencil sum.
+        let ko_scale = eps_ko / (64.0 * self.h);
         let u = &self.data;
         let mut rhs = vec![0.0; u.len()];
         rhs.par_chunks_mut(n * n * st).enumerate().for_each(|(ix, slab)| {

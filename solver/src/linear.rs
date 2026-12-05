@@ -226,7 +226,8 @@ impl LinearGrid {
         s / (12.0 * self.h * self.h)
     }
 
-    /// 6th-order Kreiss–Oliger dissipation ε h⁵ Σ_axes (D₊D₋)³ u.
+    /// 6th-order Kreiss–Oliger dissipation (ε/64) h⁵ Σ_axes (D₊D₋)³ u; the
+    /// grid-scale mode is damped at rate ε/h per axis.
     #[inline]
     fn ko(&self, ix: usize, iy: usize, iz: usize, field: usize, eps: f64) -> f64 {
         let mut s = 0.0;
@@ -234,7 +235,8 @@ impl LinearGrid {
             let f = |k| self.at_offset(ix, iy, iz, axis, k, field);
             s += f(3) - 6.0 * f(2) + 15.0 * f(1) - 20.0 * f(0) + 15.0 * f(-1) - 6.0 * f(-2) + f(-3);
         }
-        eps * self.h.powi(5) * s
+        // σ h⁵ (D₊D₋)³ / 64 with (D₊D₋)³ = stencil/h⁶  ⇒  σ/(64 h) × stencil.
+        eps / (64.0 * self.h) * s
     }
 
     fn e(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {
