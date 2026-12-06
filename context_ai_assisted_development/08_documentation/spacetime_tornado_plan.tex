@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.44: Gate C resolution check: what the Phase C observables can and cannot show)}
+\date{6 December 2026 (version 2.45: fixed-frequency integration of $\Psi_4$)}
 
 \begin{document}
 \maketitle
@@ -969,7 +969,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 93 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 94 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -992,7 +992,8 @@ Component & Content & Tests \\
 \texttt{solver::radiation} & Wave-zone radiation from the source integral in
   retarded time (linear theory), parallel deposit & included above \\
 \texttt{solver::psi4} & Electric and magnetic Weyl tensor, $\Psi_4$ (nonlinear
-  code) & included above \\
+  code), spin-weighted modes, radiated $E$ and $J_z$ (time domain and
+  fixed-frequency integration) & included above \\
 \texttt{simulation} & \texttt{pump}: wave packets and rotating-ring protocols;
   \texttt{spectral}: DFT and one-way magnetic field; \texttt{phase\_b}: the
   linear pump experiment; \texttt{phase\_c}: the nonlinear runner & 12 pass \\
@@ -2000,14 +2001,32 @@ because the scan compares runs with identical discretisation. Gate C itself,
 comparing to linear theory at the 1\% level, needs the reruns: cap-only
 observables, $\Psi_4$ modes stored for fixed-frequency integration, and a longer run.
 
+\paragraph{Fixed-frequency integration.} \texttt{psi4::ffi\_integrals} integrates a
+complex time series once and twice in frequency space: with
+$\Psi=\sum_k c_k e^{i\omega_k t}$, $\int\Psi=\sum c_k/(i\omega'_k)\,e^{i\omega_kt}$ and
+$\iint\Psi=-\sum c_k/\omega_k'^2\,e^{i\omega_kt}$, where $\omega'_k=\omega_k$ above the cut-off
+$\omega_0$ and $\pm\omega_0$ below it (Reisswig \& Pollney 2011). Frequencies below $\omega_0$ are
+not amplified, so slow non-radiative offsets cannot grow into drifts.
+\texttt{psi4::ffi\_flux} turns stored $\Psi_4$ on a sphere (or on the caps) into power,
+torque, $E$ and $J_z$, with the same flux formulas as the time-domain
+\texttt{Psi4Flux} (now shared via \texttt{flux\_from\_integrals}; the time-domain
+test is bitwise unchanged). Direct DFT, $O(N^2)$ per node, about 5\,s for 288 nodes
+and 1200 samples on one core. Test \texttt{fixed\_frequency\_integration}: a steady
+circular binary switched on and off by smooth ramps (which leave integration
+constants), $\omega_0$ half the signal frequency. Plateau power
+$P/P_\mathrm{exact}=1.00000$, $\dot J\omega/P=1.00003$. Adding a slowly rotating $m=1$
+bump of 1\% of the peak ($\Omega=0.2<\omega_0$) changes the FFI totals by $4\times10^{-4}$.
+Time-domain integration of the same series is off by 1.6\% in $E$ and 9.4\% in $J_z$,
+the size of the Phase C discrepancy.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Phase C baseline runs at three strengths and the linear comparison
         (Gate C).
-  \item Store $\Psi_4$ mode time series in the Phase C runs and compute $E$ and
-        $J_z$ by fixed-frequency integration; run longer ($t_\mathrm{end}\approx24$) and
-        rerun the Gate C set.
+  \item Store $\Psi_4$ on the extraction spheres in the Phase C runs and
+        evaluate $E$ and $J_z$ with \texttt{ffi\_flux}; run longer
+        ($t_\mathrm{end}\approx24$) and rerun the Gate C set.
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing

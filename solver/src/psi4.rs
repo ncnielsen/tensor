@@ -190,25 +190,7 @@ impl Psi4Flux {
                 }
             }
         }
-        let r2 = self.sphere.radius * self.sphere.radius;
-        let nphi = self.sphere.n_phi;
-        let mut p = 0.0;
-        let mut tq = 0.0;
-        for ring in 0..self.sphere.n_theta {
-            let base = ring * nphi;
-            let re: Vec<f64> = (0..nphi).map(|k| self.int2[base + k][0]).collect();
-            let im: Vec<f64> = (0..nphi).map(|k| self.int2[base + k][1]).collect();
-            let (dre, dim) = (crate::flux::ring_derivative(&re), crate::flux::ring_derivative(&im));
-            for k in 0..nphi {
-                let q = &self.sphere.nodes[base + k];
-                let a = self.int1[base + k];
-                p += q.weight * (a[0] * a[0] + a[1] * a[1]);
-                // Re(conj(a) · d) = a_re d_re + a_im d_im
-                tq += q.weight * (a[0] * dre[k] + a[1] * dim[k]);
-            }
-        }
-        let power = r2 / (16.0 * std::f64::consts::PI) * p;
-        let torque = -r2 / (16.0 * std::f64::consts::PI) * tq;
+        let (power, torque) = flux_from_integrals(&self.sphere, &self.int1, &self.int2);
         if self.prev.is_some() {
             self.energy += 0.5 * dt * (self.last.0 + power);
             self.angular_momentum += 0.5 * dt * (self.last.1 + torque);
@@ -217,6 +199,114 @@ impl Psi4Flux {
         self.prev = Some(psi4.to_vec());
         (power, torque)
     }
+}
+
+/// Power and torque (dE/dt, dJ_z/dt) from ∫Ψ₄ and ∬Ψ₄ at the nodes of a
+/// sphere (see [`Psi4Flux`]).
+pub fn flux_from_integrals(sphere: &crate::sphere::SphereQuadrature, int1: &[[f64; 2]], int2: &[[f64; 2]]) -> (f64, f64) {
+    let r2 = sphere.radius * sphere.radius;
+    let nphi = sphere.n_phi;
+    let mut p = 0.0;
+    let mut tq = 0.0;
+    for ring in 0..sphere.n_theta {
+        let base = ring * nphi;
+        let re: Vec<f64> = (0..nphi).map(|k| int2[base + k][0]).collect();
+        let im: Vec<f64> = (0..nphi).map(|k| int2[base + k][1]).collect();
+        let (dre, dim) = (crate::flux::ring_derivative(&re), crate::flux::ring_derivative(&im));
+        for k in 0..nphi {
+            let q = &sphere.nodes[base + k];
+            let a = int1[base + k];
+            p += q.weight * (a[0] * a[0] + a[1] * a[1]);
+            // Re(conj(a) · d) = a_re d_re + a_im d_im
+            tq += q.weight * (a[0] * dre[k] + a[1] * dim[k]);
+        }
+    }
+    let power = r2 / (16.0 * std::f64::consts::PI) * p;
+    let torque = -r2 / (16.0 * std::f64::consts::PI) * tq;
+    (power, torque)
+}
+
+/// Fixed-frequency integration (Reisswig & Pollney, CQG 28, 195015, 2011) of
+/// a complex time series sampled every `dt`: with Ψ(t) = Σ c_k e^{iω_k t},
+/// ```text
+///   ∫Ψ = Σ c_k/(iω'_k) e^{iω_k t},   ∬Ψ = −Σ c_k/ω'_k² e^{iω_k t},
+///   ω'_k = ω_k if |ω_k| ≥ ω₀, else ±ω₀ (+ω₀ for ω_k = 0).
+/// ```
+/// Frequencies below ω₀ are not amplified, so slow non-radiative offsets do
+/// not grow into drifts. Direct DFT (O(N²)); the series is treated as
+/// periodic, so it should start and end near zero.
+pub fn ffi_integrals(series: &[[f64; 2]], dt: f64, omega0: f64) -> (Vec<[f64; 2]>, Vec<[f64; 2]>) {
+    let n = series.len();
+    let tw: Vec<(f64, f64)> = (0..n).map(|m| {
+        let a = 2.0 * std::f64::consts::PI * m as f64 / n as f64;
+        (a.cos(), a.sin())
+    }).collect();
+    // forward: c_k = (1/N) Σ_j x_j e^{−2πi jk/N}
+    let coef: Vec<[f64; 2]> = (0..n).map(|k| {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (j, x) in series.iter().enumerate() {
+            let (c, s) = tw[(j * k) % n];
+            re += x[0] * c + x[1] * s;
+            im += x[1] * c - x[0] * s;
+        }
+        [re / n as f64, im / n as f64]
+    }).collect();
+    let mut c1 = vec![[0.0; 2]; n];
+    let mut c2 = vec![[0.0; 2]; n];
+    for k in 0..n {
+        let kk = if k <= n / 2 { k as f64 } else { k as f64 - n as f64 };
+        let w = 2.0 * std::f64::consts::PI * kk / (n as f64 * dt);
+        let wp = if w.abs() >= omega0 { w } else if w < 0.0 { -omega0 } else { omega0 };
+        let c = coef[k];
+        // c/(iω') = −i c/ω'
+        c1[k] = [c[1] / wp, -c[0] / wp];
+        c2[k] = [-c[0] / (wp * wp), -c[1] / (wp * wp)];
+    }
+    let inverse = |cs: &[[f64; 2]]| -> Vec<[f64; 2]> {
+        (0..n).map(|j| {
+            let (mut re, mut im) = (0.0, 0.0);
+            for (k, c) in cs.iter().enumerate() {
+                let (co, si) = tw[(j * k) % n];
+                re += c[0] * co - c[1] * si;
+                im += c[0] * si + c[1] * co;
+            }
+            [re, im]
+        }).collect()
+    };
+    (inverse(&c1), inverse(&c2))
+}
+
+/// Radiated energy and J_z, with the power and torque at every sample, from
+/// a stored Ψ₄ time series on a sphere (`series[t][node]`, every `dt`), the
+/// time integrals by fixed-frequency integration with cut-off ω₀.
+#[derive(Debug, Clone)]
+pub struct FfiFlux {
+    pub energy: f64,
+    pub angular_momentum: f64,
+    pub power: Vec<f64>,
+    pub torque: Vec<f64>,
+}
+
+pub fn ffi_flux(sphere: &crate::sphere::SphereQuadrature, series: &[Vec<[f64; 2]>], dt: f64, omega0: f64) -> FfiFlux {
+    use rayon::prelude::*;
+    let nodes = sphere.nodes.len();
+    let per_node: Vec<(Vec<[f64; 2]>, Vec<[f64; 2]>)> = (0..nodes)
+        .into_par_iter()
+        .map(|i| {
+            let s: Vec<[f64; 2]> = series.iter().map(|row| row[i]).collect();
+            ffi_integrals(&s, dt, omega0)
+        })
+        .collect();
+    let (mut power, mut torque) = (Vec::with_capacity(series.len()), Vec::with_capacity(series.len()));
+    for t in 0..series.len() {
+        let int1: Vec<[f64; 2]> = per_node.iter().map(|(a, _)| a[t]).collect();
+        let int2: Vec<[f64; 2]> = per_node.iter().map(|(_, b)| b[t]).collect();
+        let (p, tq) = flux_from_integrals(sphere, &int1, &int2);
+        power.push(p);
+        torque.push(tq);
+    }
+    let trap = |v: &[f64]| v.windows(2).map(|w| 0.5 * dt * (w[0] + w[1])).sum::<f64>();
+    FfiFlux { energy: trap(&power), angular_momentum: trap(&torque), power, torque }
 }
 
 #[cfg(test)]
@@ -346,5 +436,76 @@ mod tests {
         assert!((p / p_exact - 1.0).abs() < 1e-3, "power");
         assert!((tq * w / p - 1.0).abs() < 1e-3, "dJ/dt = P/ω");
         assert!(frac22 > 1.0 - 1e-10, "not a pure ℓ = 2, |m| = 2 signal");
+    }
+
+    /// Fixed-frequency integration against the time-domain [`Psi4Flux`] on a
+    /// steady circular binary Ψ₄ switched on and off by smooth ramps (which
+    /// leave integration constants that spoil time-domain integration), plus a
+    /// slow non-radiative bump (as a junk offset at an extraction sphere).
+    /// FFI must give the analytic plateau power and dJ/dt = P/ω, and its
+    /// totals must barely change when the bump is added.
+    #[test]
+    fn fixed_frequency_integration() {
+        let (mu, a, w, radius) = (1.0, 1.0, 0.5, 50.0);
+        let sphere = SphereQuadrature::new(radius, 12);
+        let (dt, t_end, ramp) = (0.1, 120.0, 20.0);
+        let n = (t_end / dt) as usize;
+        let smooth = |x: f64| if x <= 0.0 { 0.0 } else if x >= 1.0 { 1.0 } else { x * x * x * (10.0 - 15.0 * x + 6.0 * x * x) };
+        let window = |t: f64| smooth(t / ramp) * smooth((t_end - t) / ramp);
+        // steady I⁽⁴⁾ of the binary: (2ω)⁴ · ½μa² (cos, sin, −cos) 2ωt
+        let i4 = |t: f64| -> [f64; 6] {
+            let (x, f, s) = (2.0 * w * t, (2.0 * w).powi(4), 0.5 * mu * a * a);
+            [s * f * x.cos(), s * f * x.sin(), 0.0, -s * f * x.cos(), 0.0, 0.0]
+        };
+        let peak = 2.0 * (2.0 / radius) * 0.5 * mu * a * a * (2.0 * w).powi(4);
+        let make = |bump: f64| -> Vec<Vec<[f64; 2]>> {
+            (0..n).map(|j| {
+                let t = j as f64 * dt;
+                let d4 = i4(t);
+                let b = bump * peak * (-((t - 50.0) / 12.0).powi(2)).exp();
+                sphere.nodes.iter().map(|q| {
+                    let e = d4.map(|v| -0.5 * (2.0 / radius) * v);
+                    let pe = electric_part(&e, q.x);
+                    // a slowly rotating m = 1 bump, b e^{iΩt} (x + iy)/r with Ω = 0.2
+                    // below the cut-off, so that it carries angular momentum too
+                    let (c, sn) = ((0.2 * t).cos(), (0.2 * t).sin());
+                    let (xr, yr) = (q.x[0] / radius, q.x[1] / radius);
+                    let bb = [b * (c * xr - sn * yr), b * (sn * xr + c * yr)];
+                    [window(t) * 2.0 * pe[0] + bb[0], window(t) * 2.0 * pe[1] + bb[1]]
+                }).collect()
+            }).collect()
+        };
+        let time_domain = |series: &[Vec<[f64; 2]>]| {
+            let mut f = Psi4Flux::new(sphere.clone());
+            let mut out = Vec::new();
+            for (j, row) in series.iter().enumerate() {
+                out.push(f.add(row, if j == 0 { 0.0 } else { dt }));
+            }
+            (f.energy, f.angular_momentum, out)
+        };
+        let p_exact = 32.0 / 5.0 * mu * mu * a.powi(4) * w.powi(6);
+        let plateau = |v: &[f64]| {
+            let r: Vec<f64> = (0..n).filter(|&j| (40.0..80.0).contains(&(j as f64 * dt))).map(|j| v[j]).collect();
+            r.iter().sum::<f64>() / r.len() as f64
+        };
+        let omega0 = 0.5 * 2.0 * w;
+        let clean = make(0.0);
+        let bumped = make(0.01);
+        let f0 = ffi_flux(&sphere, &clean, dt, omega0);
+        let f1 = ffi_flux(&sphere, &bumped, dt, omega0);
+        let (e_td0, j_td0, _) = time_domain(&clean);
+        let (e_td1, j_td1, _) = time_domain(&bumped);
+        let (pp, tq) = (plateau(&f0.power), plateau(&f0.torque));
+        println!(
+            "FFI: plateau P/P_exact = {:.5}, (dJ/dt)ω/P = {:.5}; E, J {:.4e}, {:.4e}; with a 1% slow bump: FFI ΔE/E = {:.1e}, ΔJ/J = {:.1e}; time domain ΔE/E = {:.1e}, ΔJ/J = {:.1e}",
+            pp / p_exact, tq * w / pp, f0.energy, f0.angular_momentum,
+            f1.energy / f0.energy - 1.0, f1.angular_momentum / f0.angular_momentum - 1.0,
+            e_td1 / e_td0 - 1.0, j_td1 / j_td0 - 1.0
+        );
+        assert!((pp / p_exact - 1.0).abs() < 2e-3, "plateau power");
+        assert!((tq * w / pp - 1.0).abs() < 2e-3, "dJ/dt = P/ω");
+        assert!((f1.energy / f0.energy - 1.0).abs() < 1e-2 && (f1.angular_momentum / f0.angular_momentum - 1.0).abs() < 1e-2, "FFI sensitive to the slow bump");
+        assert!((e_td1 / e_td0 - 1.0).abs() > 10.0 * (f1.energy / f0.energy - 1.0).abs(), "time domain should suffer from the bump");
+        assert!((j_td1 / j_td0 - 1.0).abs() > 10.0 * (f1.angular_momentum / f0.angular_momentum - 1.0).abs().max(1e-4), "time-domain J should suffer from the bump");
     }
 }
