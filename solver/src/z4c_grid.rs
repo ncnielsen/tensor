@@ -9,7 +9,7 @@
 use crate::boundary::{coord, sommerfeld_rhs, RadiativeField};
 use crate::z4c::{
     advect_upwind4, from_adm, inverse, sym6, z4c_rhs, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
-    Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
+    Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
 };
 use rayon::prelude::*;
 
@@ -323,6 +323,85 @@ impl Z4cGrid {
             sommerfeld_rhs(&self.data, &mut rhs, n, self.h, st, BAND, &fields);
         }
         rhs
+    }
+
+    /// Electric and magnetic Weyl parts E_ij, B_ij ([`crate::psi4::weyl_eb`],
+    /// vacuum form) at every interior point: 12 values per point (E then B,
+    /// each xx, xy, xz, yy, yz, zz), zero within two cells of the interior's
+    /// edge, where ∂K would need points outside it.
+    pub fn weyl_fields(&self) -> Vec<f64> {
+        let n = self.n;
+        let h = self.h;
+        // physical K_ij everywhere
+        let kphys: Vec<[f64; 6]> = (0..n * n * n)
+            .into_par_iter()
+            .map(|p| {
+                let b = p * self.stride;
+                let u = &self.data[b..b + F];
+                let chi = u[Z_CHI];
+                let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
+                std::array::from_fn(|c| u[Z_AT + c] / chi + u[Z_GT + c] / chi * ktr / 3.0)
+            })
+            .collect();
+        let inner = self.interior();
+        let (lo, hi) = (inner.start + 2, inner.end - 2);
+        let mut out = vec![0.0; n * n * n * 12];
+        out.par_chunks_mut(n * n * 12).enumerate().for_each(|(ix, slab)| {
+            if ix < lo || ix >= hi {
+                return;
+            }
+            for iy in lo..hi {
+                for iz in lo..hi {
+                    let b = self.base(ix, iy, iz);
+                    let u = &self.data[b..b + F];
+                    let chi = u[Z_CHI];
+                    let gt: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c]);
+                    let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
+                    let mut dchi = [0.0; 3];
+                    let mut ddchi = [0.0; 9];
+                    let mut dgt = [[0.0; 6]; 3];
+                    let mut ddgt = [[0.0; 6]; 9];
+                    let mut dgam = [[0.0; 3]; 3];
+                    let mut dk = [[0.0; 6]; 3];
+                    for k in 0..3 {
+                        dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
+                        for c in 0..6 {
+                            dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
+                        }
+                        for i in 0..3 {
+                            dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
+                        }
+                        for l in 0..3 {
+                            ddchi[k * 3 + l] = self.d2(ix, iy, iz, k, l, Z_CHI);
+                            for c in 0..6 {
+                                ddgt[k * 3 + l][c] = self.d2(ix, iy, iz, k, l, Z_GT + c);
+                            }
+                        }
+                        let kat = |s: isize| {
+                            let (x, y, z) = self.shifted(ix, iy, iz, k, s);
+                            kphys[(x * n + y) * n + z]
+                        };
+                        let (m2, m1, p1, p2) = (kat(-2), kat(-1), kat(1), kat(2));
+                        for c in 0..6 {
+                            dk[k][c] = (-p2[c] + 8.0 * p1[c] - 8.0 * m1[c] + m2[c]) / (12.0 * h);
+                        }
+                    }
+                    let ricci = crate::z4c::ricci_conformal(chi, &dchi, &ddchi, &gt, &dgt, &ddgt, &gam, &dgam);
+                    let gamma: [f64; 6] = std::array::from_fn(|c| gt[c] / chi);
+                    let mut dgamma = [[0.0; 6]; 3];
+                    for k in 0..3 {
+                        for c in 0..6 {
+                            dgamma[k][c] = dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi);
+                        }
+                    }
+                    let (e, bw) = crate::psi4::weyl_eb(&gamma, &dgamma, &ricci, &kphys[(ix * n + iy) * n + iz], &dk);
+                    let o = (iy * n + iz) * 12;
+                    slab[o..o + 6].copy_from_slice(&e);
+                    slab[o + 6..o + 12].copy_from_slice(&bw);
+                }
+            }
+        });
+        out
     }
 
     /// The right-hand side of every field (no dissipation), e.g. to read
@@ -709,6 +788,115 @@ mod tests {
         println!("Z4 Teukolsky wave (A = 1e-8, t = 0.5): relative metric error {e1:.2e} → {e2:.2e}, order {order:.2}");
         assert!(order > 3.5, "order {order:.2}");
         assert!(e2 < 1e-2, "relative error {e2:e}");
+    }
+
+    /// Analytic E_ij, B_ij of the linear Teukolsky wave in TT gauge:
+    /// E_ij = −½ ∂_t²h_ij (R_ij = −½∇²h_ij = −½ḧ_ij in vacuum),
+    /// B_ij = ε_ikl ∂_k K_lj = −½ ε_ikl ∂_k ḣ_lj (∂_k by 4th-order differences
+    /// of the analytic ḣ with a small step), symmetrised.
+    fn teukolsky_eb(amp: f64, t: f64, x: [f64; 3]) -> ([f64; 6], [f64; 6]) {
+        use crate::z4c::sym6;
+        let e = teukolsky_h(amp, t, x, 2).map(|v| -0.5 * v);
+        let eps = 1e-3;
+        let mut dhd = [[0.0; 6]; 3];
+        for k in 0..3 {
+            let at = |s: f64| {
+                let mut y = x;
+                y[k] += s * eps;
+                teukolsky_h(amp, t, y, 1)
+            };
+            let (m2, m1, p1, p2) = (at(-2.0), at(-1.0), at(1.0), at(2.0));
+            for c in 0..6 {
+                dhd[k][c] = (-p2[c] + 8.0 * p1[c] - 8.0 * m1[c] + m2[c]) / (12.0 * eps);
+            }
+        }
+        let levi = |a: usize, b: usize, c: usize| -> f64 {
+            match (a, b, c) {
+                (0, 1, 2) | (1, 2, 0) | (2, 0, 1) => 1.0,
+                (0, 2, 1) | (2, 1, 0) | (1, 0, 2) => -1.0,
+                _ => 0.0,
+            }
+        };
+        let mut bm = [[0.0; 3]; 3];
+        for i in 0..3 {
+            for j in 0..3 {
+                for k in 0..3 {
+                    for l in 0..3 {
+                        bm[i][j] += levi(i, k, l) * (-0.5) * dhd[k][sym6(l, j)];
+                    }
+                }
+            }
+        }
+        let b = std::array::from_fn(|c| {
+            let (i, j) = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)][c];
+            0.5 * (bm[i][j] + bm[j][i])
+        });
+        (e, b)
+    }
+
+    /// Test D3 (and the Ψ₄ part of Z4): Ψ₄ extracted from the evolved
+    /// Teukolsky wave on a sphere of radius 2 at t = 1.5 converges to the
+    /// analytic Ψ₄ at 4th order. There the wave is purely outgoing (the
+    /// ingoing part F(t + r) is ~e^{−12}), so the magnetic part must double the
+    /// electric one, |Ψ₄| = 2|E m̄m̄|: this fixes the sign convention of B.
+    #[test]
+    fn psi4_of_teukolsky_wave() {
+        use crate::psi4::{electric_part, psi4_from_eb};
+        use crate::sphere::SphereQuadrature;
+        let (amp, half, t_end, radius) = (1e-8, 4.0, 1.5, 2.0);
+        let sphere = SphereQuadrature::new(radius, 8);
+        let data = move |t: f64| {
+            move |x: [f64; 3]| {
+                let hij = teukolsky_h(amp, t, x, 0);
+                let hd = teukolsky_h(amp, t, x, 1);
+                let g = [1.0 + hij[0], hij[1], hij[2], 1.0 + hij[3], hij[4], 1.0 + hij[5]];
+                (g, hd.map(|v| -0.5 * v), 1.0, [0.0; 3])
+            }
+        };
+        // analytic Ψ₄ on the sphere at time t, and the outgoing-wave check
+        let analytic = |t: f64| {
+            let mut exact = Vec::new();
+            let (mut ratio_num, mut ratio_den) = (0.0, 0.0);
+            for q in &sphere.nodes {
+                let (e, b) = teukolsky_eb(amp, t, q.x);
+                let p = psi4_from_eb(&e, &b, q.x);
+                let pe = electric_part(&e, q.x);
+                ratio_num += q.weight * (p[0] * p[0] + p[1] * p[1]);
+                ratio_den += q.weight * 4.0 * (pe[0] * pe[0] + pe[1] * pe[1]);
+                exact.push(p);
+            }
+            (exact, (ratio_num / ratio_den).sqrt())
+        };
+        let (_, outgoing) = analytic(t_end);
+        // Even n keeps grid points off the origin and the z axis (0/0 in the data).
+        let err = |n: usize| {
+            let h = 2.0 * half / (n - 1) as f64;
+            let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            z.fill_from_adm(data(0.0));
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false };
+            let dt = 0.25 * h;
+            let steps = (t_end / dt).round() as usize;
+            for _ in 0..steps {
+                z.step_rk4(dt, &params, 0.0);
+            }
+            let (exact, _) = analytic(steps as f64 * dt);
+            let scale = exact.iter().map(|p| p[0].hypot(p[1])).fold(0.0, f64::max);
+            let w = z.weyl_fields();
+            let mut e: f64 = 0.0;
+            for (q, ex) in sphere.nodes.iter().zip(&exact) {
+                let v: Vec<f64> = (0..12).map(|c| crate::sphere::interpolate(&w, n, h, 12, c, q.x).unwrap()).collect();
+                let p = psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), q.x);
+                let d = (p[0] - ex[0]).hypot(p[1] - ex[1]);
+                assert!(d.is_finite(), "non-finite Ψ₄ at {:?}: {p:?} vs {ex:?}, E,B = {v:?}", q.x);
+                e = e.max(d);
+            }
+            e / scale
+        };
+        let (e1, e2) = (err(32), err(64));
+        let order = (e1 / e2).ln() / (63.0f64 / 31.0).ln();
+        println!("D3 Ψ₄ of the Teukolsky wave (R = 2, t = 1.5): outgoing check |Ψ₄|/2|E m̄m̄| = {outgoing:.5}; relative error {e1:.2e} → {e2:.2e}, order {order:.2}");
+        assert!((outgoing - 1.0).abs() < 1e-2, "outgoing wave must have |Ψ₄| = 2|E m̄m̄|: {outgoing}");
+        assert!(order > 3.5, "order {order:.2}");
     }
 
     /// Coupling wiring: a uniform static E field (B = 0) on flat data is a

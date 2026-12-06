@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.31: X1, the nonlinear code reduces to the linear one)}
+\date{6 December 2026 (version 2.32: $\Psi_4$ extraction (D3))}
 
 \begin{document}
 \maketitle
@@ -799,7 +799,7 @@ L5 & Lorenz gauge & $\|\pd^\mu\bar h_{\mu\nu}\|$ converges to zero for conserved
 Z1 & Flat space with $10^{-10}$ random noise (robust stability) & No exponential growth over 1000 crossing times \\
 Z2 & Linear wave test problem & Design-order convergence of $\gamma_{ij}$ against the exact solution \\
 Z3 & Gauge wave test problem & Stable and convergent over 100 crossing times \\
-Z4 & Small-amplitude Teukolsky wave & metric matches the analytic solution at 4th order ($\Psi_4$ with D3) \\
+Z4 & Small-amplitude Teukolsky wave & metric and $\Psi_4$ match the analytic solution at 4th order \\
 Z5 & Reference check & Fast RHS equals the Tensor-based RHS to $10^{-12}$ (as in the existing \texttt{flat\_rhs\_matches\_reference\_path}) \\
 \multicolumn{3}{@{}l}{\emph{Electromagnetism in 3+1}}\\
 E1 & EM wave on a flat slice & Equals the linear code (L1) to round-off \\
@@ -812,7 +812,7 @@ I3 & Spinning test data & Quasi-local $J$ equals the input angular momentum \\
 \multicolumn{3}{@{}l}{\emph{Diagnostics}}\\
 D1 & Energy fluxes (linear) & Injected energy = stored + radiated, to truncation error \\
 D2 & Angular-momentum fluxes (linear) & Same balance for $J_z$ \\
-D3 & $\Psi_4$ extraction & Teukolsky wave modes correct; results independent of extraction radius after $1/r$ scaling \\
+D3 & $\Psi_4$ extraction & Teukolsky wave modes correct (passes: order 3.66); results independent of extraction radius after $1/r$ scaling (open) \\
 D4 & ADM mass & Schwarzschild data recovers $M$ \\
 D5 & Quasi-local $J$ & Spinning data recovers $J$ \\
 D6 & Nonlinear energy budget & Balance closes to truncation error \\
@@ -944,6 +944,9 @@ repositories.
         one in the weak-field limit, compared through the gauge-invariant
         linearized 3-Ricci tensor; the radiation accumulator was parallelised
         (Section~\ref{sec:x1}).
+  \item \textbf{December 2026 --- $\Psi_4$ (D3).} The nonlinear code measures
+        gravitational radiation through the Weyl scalar $\Psi_4$, tested against
+        the Teukolsky wave (Section~\ref{sec:z4cgrid}).
 \end{itemize}
 
 \subsection{Current state}
@@ -964,7 +967,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 87 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 88 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -984,6 +987,10 @@ Component & Content & Tests \\
   boundary values & included above \\
 \texttt{solver::flux} & EM and GW energy and angular-momentum fluxes through
   spheres & included above \\
+\texttt{solver::radiation} & Wave-zone radiation from the source integral in
+  retarded time (linear theory), parallel deposit & included above \\
+\texttt{solver::psi4} & Electric and magnetic Weyl tensor, $\Psi_4$ (nonlinear
+  code) & included above \\
 \texttt{simulation} & \texttt{pump}: wave packets and rotating-ring protocols;
   \texttt{spectral}: DFT and one-way magnetic field; \texttt{phase\_b}: the
   linear pump experiment & 11 pass \\
@@ -1027,7 +1034,10 @@ M7 Initial data & Done: time-symmetric data (I1, I2) and data with momentum
   by the conformal transverse-traceless method (I3: both constraints converge,
   orders 3.32 and 3.13). & 100\% \\
 M8 Diagnostics & Hamiltonian and momentum constraints, and flux integrals for
-  the linear fields (EM, GW energy and $J_z$) exist. & 25\% \\
+  the linear fields (EM, GW energy and $J_z$) exist. $\Psi_4$ extraction from the
+  nonlinear code (D3) passes against the Teukolsky wave; radius independence,
+  mode decomposition with spin-weighted harmonics and the energy and $J$
+  integrals of $\Psi_4$ remain. & 45\% \\
 M9 Runner & Not started (March prototype had one; not carried over). & 0\% \\
 M10 Science runs & X1 passes (Section~\ref{sec:x1}). & 10\% \\
 \bottomrule
@@ -1243,7 +1253,24 @@ the sign must stay $(-1)^n$ of the undifferentiated term; with the wrong sign th
 data violate the constraints near the origin and the error grows under
 refinement. Unlike Z2 this wave is fully three-dimensional and has
 $h_{ij}\propto r^{-1}$ fall-off, so it exercises every metric component and
-mixed derivative. Comparing $\Psi_4$ needs the extraction of D3.
+mixed derivative. Its $\Psi_4$ is compared in the D3 test below.
+
+\paragraph{$\Psi_4$ extraction (D3).} \texttt{solver::psi4} and
+\texttt{Z4cGrid::weyl\_fields} compute the electric and magnetic parts of the Weyl
+tensor from the 3+1 data (vacuum form),
+$E_{ij}=R_{ij}+KK_{ij}-K_{ik}K^k{}_j$ and
+$B_{ij}=\epsilon_{(i}{}^{kl}D_{|k}K_{l|j)}$, using the conformal Ricci tensor of the
+evolution equations and 4th-order differences of $K_{ij}$. Then
+$\Psi_4=(E_{ij}-iB_{ij})\bar m^i\bar m^j$ with $\bar m=(\hat\theta-i\hat\phi)/\sqrt2$,
+interpolated to a sphere. Test: the evolved Teukolsky wave on a sphere of radius 2
+at $t=1.5$, against the analytic $E_{ij}=-\tfrac12\ddot h_{ij}$,
+$B_{ij}=-\tfrac12\epsilon_{ikl}\pd_k\dot h_{lj}$. The relative error falls from
+$4.7\times10^{-2}$ ($n=32$) to $3.5\times10^{-3}$ ($n=64$), order 3.66. There the
+wave is purely outgoing, so the magnetic part must equal the electric part and
+$|\Psi_4|=2|E_{ij}\bar m^i\bar m^j|$. Measured: 1.0037, against about 0 for the
+wrong sign of $B$. The 0.4\% excess is the near-zone part at $R=2$. That fixes
+the sign convention. Still open in D3: independence of the extraction radius
+after $1/r$ scaling, which needs a larger box and belongs to the Phase C setup.
 
 \noindent
 \emph{Reading the robust-stability test.} Within the first crossing time the
@@ -1677,8 +1704,8 @@ hence the source, grows faster than $K$.
 \begin{enumerate}
   \item Phase C: the coupled Einstein--Maxwell evolution of the Phase B protocol at
         small $\eps$, compared with the linear results (Gate C).
-  \item D3: $\Psi_4$ extraction (completes Z4 and gives the nonlinear code a
-        radiation measurement for Phase C).
+  \item M8: spin-weighted modes of $\Psi_4$ and the radiated energy and angular
+        momentum from its time integrals; radius independence (rest of D3).
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 

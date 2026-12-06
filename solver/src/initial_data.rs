@@ -438,7 +438,7 @@ mod tests {
     /// − ∇²h_ij) at interior point (ix, iy, iz), 4th-order differences.
     /// `hc[c]` holds h_ij on the n³ grid in (xx, xy, xz, yy, yz, zz) order.
     fn linearized_ricci(hc: &[Vec<f64>; 6], n: usize, h: f64, p: [usize; 3]) -> [f64; 6] {
-        let idx = |q: [isize; 3]| ((q[0] as usize * n + q[1] as usize) * n + q[2] as usize);
+        let idx = |q: [isize; 3]| (q[0] as usize * n + q[1] as usize) * n + q[2] as usize;
         let comp = |i: usize, j: usize| match (i.min(j), i.max(j)) {
             (0, 0) => 0, (0, 1) => 1, (0, 2) => 2, (1, 1) => 3, (1, 2) => 4, _ => 5,
         };
