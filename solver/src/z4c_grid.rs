@@ -6,7 +6,7 @@
 //! periodic (for the standard test problems) or a 3-cell Sommerfeld band
 //! (χ, γ̃ → flat values, α → 1 at speed √2, everything else → 0).
 
-use crate::boundary::{coord, sommerfeld_rhs, RadiativeField};
+use crate::boundary::{coord, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use crate::z4c::{
     advect_upwind4, from_adm, inverse, sym6, z4c_rhs, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
     Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
@@ -38,19 +38,28 @@ pub struct Z4cGrid {
     /// Fields per point: 22, or 28 with Maxwell.
     stride: usize,
     data: Vec<f64>,
+    /// NewRad correction power for the Sommerfeld band (None: plain condition).
+    radpower: Option<f64>,
 }
 
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, h, boundary, stride: F, data: vec![0.0; n * n * n * F] }
+        Self { n, h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None }
     }
 
     /// Einstein–Maxwell grid: the Z4c fields plus E^i, B^i at [`Z_E`], [`Z_B`].
     pub fn new_with_maxwell(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
         let stride = F + 6;
-        Self { n, h, boundary, stride, data: vec![0.0; n * n * n * stride] }
+        Self { n, h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None }
+    }
+
+    /// Use the NewRad-corrected Sommerfeld condition
+    /// ([`crate::boundary::sommerfeld_rhs_newrad`]) with the given fall-off
+    /// power; None restores the plain condition.
+    pub fn set_radpower(&mut self, power: Option<f64>) {
+        self.radpower = power;
     }
 
     pub fn has_maxwell(&self) -> bool {
@@ -352,7 +361,10 @@ impl Z4cGrid {
                     RadiativeField { offset: f, asymptotic: flat, speed }
                 })
                 .collect();
-            sommerfeld_rhs(&self.data, &mut rhs, n, self.h, st, BAND, &fields);
+            match self.radpower {
+                Some(p) => sommerfeld_rhs_newrad(&self.data, &mut rhs, n, self.h, st, BAND, &fields, p),
+                None => sommerfeld_rhs(&self.data, &mut rhs, n, self.h, st, BAND, &fields),
+            }
         }
         rhs
     }

@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.39: faster Z4c right-hand side; Phase C runs under way)}
+\date{6 December 2026 (version 2.40: first Phase C runs; near-zone (NewRad) boundary correction)}
 
 \begin{document}
 \maketitle
@@ -969,7 +969,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 92 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 93 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -978,7 +978,7 @@ Component & Content & Tests \\
 \texttt{solver::initial\_data} & Conformally flat Einstein--Maxwell data:
   time-symmetric, and with momentum (CTT method) & included above \\
 \texttt{solver::boundary} & Sommerfeld radiative condition for any flat-storage
-  grid; grid-centred coordinates & included above \\
+  grid, optional NewRad near-zone correction; grid-centred coordinates & included above \\
 \texttt{solver::sphere} & Interpolation to spheres, Gauss--Legendre quadrature,
   $Y_{\ell m}$, mode projection & included above \\
 \texttt{solver::linear} & Flat-space Maxwell and linearized gravity, EM or
@@ -1837,14 +1837,70 @@ faster code, about 9--10 hours in all. Further gains would need restructuring
 (e.g.\ applying dissipation and computing derivatives in sweeps along grid
 lines). That is left until the scans of Phase D make it necessary.
 
+\paragraph{First runs: the outer boundary.} The first two coarse runs ($h=0.2$,
+$A=0.0424$ and $0.03$; 65 and 79 minutes) radiate energy that scales as $A^4$
+(ratio 3.99 at both extraction radii; 4.00 expected). But their ADM mass at
+$R=9.5$ fell by 13\% before $t=4$, long before any packet reaches that sphere, and
+$J_z$ changed by as much. The drop is the same fraction of $M$ at both
+amplitudes, so it is a first-order effect. At first order the mass and
+$J_z$ integrals on a closed sphere do not depend on the gauge (the changes are
+$\oint$ of a curl and of a divergence-free tensor). Only a constraint violation
+can change them. Cheap diagnostic runs ($h=0.3$, one core each) located it:
+\begin{itemize}
+  \item The angular quadrature is not the cause: 12, 24 and 48 points in
+        $\theta$ agree to $10^{-8}$.
+  \item The onset moves out with the box: $t\approx0.9$, 1.8 and 3.9 for half-widths
+        11, 12 and 14. This is an error entering from the outer boundary at about
+        light speed from $t=0$.
+  \item The time derivatives at $t=0$ along a line through the band show the
+        mechanism. In the interior $\pd_t\tilde\gamma_{ij}=-2\alpha\tilde A_{ij}\approx10^{-4}$:
+        the near-zone extrinsic curvature of the moving packets, falling off like
+        $r^{-4.5}$, not as an outgoing wave $u(t-r)/r$. In the band the Sommerfeld
+        condition sets $\pd_t\tilde\gamma_{ij}=0$. The jump travels inward, about a
+        10\% error in $2M/r$ per unit time at $R=9.5$.
+\end{itemize}
+This is the near-zone weakness found earlier for gauge pulses
+(Section~\ref{sec:sommerfeld}), now at first order in the physics. The fix is the
+standard ``NewRad'' correction (Einstein Toolkit, \texttt{radpower}),
+\texttt{boundary::sommerfeld\_rhs\_newrad}, enabled per grid with
+\texttt{Z4cGrid::set\_radpower}. At the nearest interior point it measures the
+part of $\pd_t u$ that the Sommerfeld form misses, and adds that part on the
+band, scaled by $(r_\mathrm{int}/r)^p$. Test \texttt{newrad\_removes\_static\_falloff\_error}:
+on a static $1/r^3$ field the plain condition is wrong by 1.6 (relative to
+$2/r^4$), NewRad with $p=4$ by $4.6\times10^{-3}$, and by $1.9\times10^{-4}$ at twice the
+resolution. Drift of $M(R=9.5)$ at $t=2.4$, half-width 11:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Boundary & plain & $p=2$ & $p=3$ & $p=4$ & $p=5$ \\
+\midrule
+$\Delta M/M$ & $-9\%$ & $+2.1\%$ & $+1.2\%$ & $+0.4\%$ & $-0.3\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+$p=4$ is now the Phase C default (\texttt{PhaseCConfig::radpower}). The other
+grids keep the plain condition, which leaves them bitwise unchanged. The linear code,
+in Lorenz gauge, suffers much less (a 1.6\% dip at half-width 11, none at
+14). A second, box-independent effect appeared in both codes. At $h=0.3$ (5 points
+per wavelength) the grid dissipates 8\% of the packets' EM energy by $t=2.4$. A
+source that loses energy violates the constraints, and that violation moves
+outward. The production spacings (7.5 and 10 points per wavelength) reduce it.
+How much remains will be measured. The queue was stopped after the two runs,
+and Phase C restarts with the corrected boundary.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Phase C baseline runs at three strengths and the linear comparison
         (Gate C).
-  \item Analyse the Phase C queue (about 9--10 hours) against Gate C.
-  \item Optionally add the near-zone correction to the Sommerfeld condition
-        (see Section~\ref{sec:sommerfeld}).
+  \item Rerun Phase C with the NewRad boundary; check that the ADM mass holds
+        until packets reach the sphere, and measure the EM energy lost to
+        dissipation at $h=0.2$ and $0.15$.
+  \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing
         (Option B steps 5--8) except as unit-test fixtures.

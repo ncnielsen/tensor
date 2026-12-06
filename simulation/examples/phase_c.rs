@@ -5,6 +5,9 @@
 //! Names: `base_a<A>` (baseline protocol at field amplitude A, e.g. base_a0.03),
 //! with the optional suffix `_coarse` (h = 0.2 instead of λ/10 = 0.15), and
 //! the optional prefix `lin_` for the same train in the linear code (Gate C).
+//! Further options: `_h<h>` (spacing), `_half<w>` (box half-width),
+//! `_te<t>` (end time), `_plainbc` (Sommerfeld without the NewRad
+//! correction), e.g. `lin_base_a0.042426_h0.3_half11_te4.5`.
 //!
 //! Each run writes `simulation/results/phase_c/<name>.csv` (time series) and
 //! appends one line to `simulation/results/phase_c/summary.csv`.
@@ -16,14 +19,29 @@ use std::time::Instant;
 
 fn config(name: &str) -> PhaseCConfig {
     let name = name.strip_prefix("lin_").unwrap_or(name);
-    let (stem, coarse) = match name.strip_suffix("_coarse") {
-        Some(s) => (s, true),
-        None => (name, false),
-    };
-    let amp: f64 = stem.strip_prefix("base_a").and_then(|a| a.parse().ok()).unwrap_or_else(|| panic!("unknown run {name}"));
+    // base_a<A>[_coarse][_h<h>][_half<w>][_te<t_end>]
+    let mut parts = name.split('_');
+    let amp: f64 = match (parts.next(), parts.next()) {
+        (Some("base"), Some(a)) => a.strip_prefix('a').and_then(|a| a.parse().ok()),
+        _ => None,
+    }
+    .unwrap_or_else(|| panic!("unknown run {name}"));
     let mut cfg = PhaseCConfig::baseline(amp);
-    if coarse {
-        cfg.h = 0.2;
+    for p in parts {
+        let num = |pre: &str| p.strip_prefix(pre).and_then(|v| v.parse::<f64>().ok());
+        if p == "coarse" {
+            cfg.h = 0.2;
+        } else if p == "plainbc" {
+            cfg.radpower = None;
+        } else if let Some(v) = num("half") {
+            cfg.half = v;
+        } else if let Some(v) = num("te") {
+            cfg.t_end = v;
+        } else if let Some(v) = num("h") {
+            cfg.h = v;
+        } else {
+            panic!("unknown run option {p} in {name}");
+        }
     }
     cfg
 }

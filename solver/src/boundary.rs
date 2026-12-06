@@ -143,6 +143,86 @@ pub fn sommerfeld_rhs(
         });
 }
 
+/// [`sommerfeld_rhs`] with the "NewRad" correction for non-radiative parts
+/// (as in the Einstein Toolkit's NewRad thorn, `radpower`): fields that are
+/// not outgoing waves u(t−r)/r, such as the near-zone extrinsic curvature of a
+/// moving source falling off faster than 1/r, make the plain condition
+/// inconsistent with the interior evolution, and the mismatch travels
+/// inward. At each band point the remainder
+/// ```text
+///   k = (true ∂_t f) − (Sommerfeld ∂_t f)
+/// ```
+/// is measured at the nearest interior point (the band point's indices
+/// clamped to the interior) and added, scaled by (r_int/r)^power.
+///
+/// Requires `rhs` to hold the interior right-hand side already.
+#[allow(clippy::too_many_arguments)]
+pub fn sommerfeld_rhs_newrad(
+    state: &[f64],
+    rhs: &mut [f64],
+    n: usize,
+    h: f64,
+    stride: usize,
+    band: usize,
+    fields: &[RadiativeField],
+    power: f64,
+) {
+    assert!(2 * band < n, "boundary band {band} leaves no interior on n={n}");
+    assert!(n >= 5, "4th-order boundary stencils need n ≥ 5, got {n}");
+    assert_eq!(state.len(), n * n * n * stride);
+    assert_eq!(rhs.len(), state.len());
+    let at = |ix: usize, iy: usize, iz: usize, off: usize| state[((ix * n + iy) * n + iz) * stride + off];
+    let somm = |ix: usize, iy: usize, iz: usize, f: &RadiativeField| {
+        let (x, y, z) = (coord(ix, n, h), coord(iy, n, h), coord(iz, n, h));
+        let r = (x * x + y * y + z * z).sqrt();
+        let o = f.offset;
+        let dx = d1_axis(|j| at(j, iy, iz, o), ix, n, h);
+        let dy = d1_axis(|j| at(ix, j, iz, o), iy, n, h);
+        let dz = d1_axis(|j| at(ix, iy, j, o), iz, n, h);
+        (-f.speed * ((x * dx + y * dy + z * dz) / r + (at(ix, iy, iz, o) - f.asymptotic) / r), r)
+    };
+    let clamp = |i: usize| i.clamp(band, n - band - 1);
+    // Pass 1 (reads the interior rhs): corrections per slab, in visiting order.
+    let rhs_ro: &[f64] = rhs;
+    let corr: Vec<Vec<f64>> = (0..n)
+        .into_par_iter()
+        .map(|ix| {
+            let mut out = Vec::new();
+            for iy in 0..n {
+                for iz in 0..n {
+                    if !in_band(ix, iy, iz, n, band) {
+                        continue;
+                    }
+                    let (jx, jy, jz) = (clamp(ix), clamp(iy), clamp(iz));
+                    let r = (coord(ix, n, h).powi(2) + coord(iy, n, h).powi(2) + coord(iz, n, h).powi(2)).sqrt();
+                    for f in fields {
+                        let (s_int, r_int) = somm(jx, jy, jz, f);
+                        let k = rhs_ro[((jx * n + jy) * n + jz) * stride + f.offset] - s_int;
+                        out.push(k * (r_int / r).powf(power));
+                    }
+                }
+            }
+            out
+        })
+        .collect();
+    // Pass 2: Sommerfeld plus correction.
+    rhs.par_chunks_mut(n * n * stride).zip(corr.par_iter()).enumerate().for_each(|(ix, (slab, c))| {
+        let mut k = 0;
+        for iy in 0..n {
+            for iz in 0..n {
+                if !in_band(ix, iy, iz, n, band) {
+                    continue;
+                }
+                let base = (iy * n + iz) * stride;
+                for f in fields {
+                    slab[base + f.offset] = somm(ix, iy, iz, f).0 + c[k];
+                    k += 1;
+                }
+            }
+        }
+    });
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -375,5 +455,39 @@ mod tests {
         assert!(frozen > 0.1, "frozen BC should reflect strongly, got {frozen:.3e}");
         assert!(coarse < 0.01, "Sommerfeld residual {coarse:.3e} ≥ 1% at n=33");
         assert!(fine < coarse / 2.0, "residual not decreasing: {coarse:.3e} → {fine:.3e}");
+    }
+
+    /// NewRad on a static non-radiative field u = 1/r³ (true ∂_t u = 0): the
+    /// plain condition gives 2/r⁴ in the band; with power 4 the correction
+    /// removes it up to finite-difference error, converging with h.
+    #[test]
+    fn newrad_removes_static_falloff_error() {
+        let band_error = |n: usize, power: Option<f64>| {
+            let h = 12.0 / (n - 1) as f64;
+            let mut state = vec![0.0; n * n * n];
+            for ix in 0..n {
+                for iy in 0..n {
+                    for iz in 0..n {
+                        let (x, y, z) = (coord(ix, n, h), coord(iy, n, h), coord(iz, n, h));
+                        let r = (x * x + y * y + z * z).sqrt().max(h);
+                        state[(ix * n + iy) * n + iz] = 1.0 / (r * r * r);
+                    }
+                }
+            }
+            let mut rhs = vec![0.0; n * n * n];
+            let fields = [RadiativeField { offset: 0, asymptotic: 0.0, speed: 1.0 }];
+            match power {
+                Some(p) => sommerfeld_rhs_newrad(&state, &mut rhs, n, h, 1, 3, &fields, p),
+                None => sommerfeld_rhs(&state, &mut rhs, n, h, 1, 3, &fields),
+            }
+            // relative to the plain condition's 2/r⁴ at the face centre
+            let face = 2.0 / 6f64.powi(4);
+            rhs.iter().fold(0.0f64, |m, v| m.max(v.abs())) / face
+        };
+        let plain = band_error(37, None);
+        let (c, f) = (band_error(37, Some(4.0)), band_error(73, Some(4.0)));
+        println!("static 1/r³: plain {plain:.2e}; NewRad(4) {c:.2e} → {f:.2e}");
+        assert!(plain > 0.5, "plain Sommerfeld should be wrong for 1/r³");
+        assert!(c < 0.1 * plain && f < c / 4.0, "NewRad not removing the static error");
     }
 }

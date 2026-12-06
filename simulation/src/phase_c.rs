@@ -38,6 +38,8 @@ pub struct PhaseCConfig {
     pub inner_radii: Vec<f64>,
     pub eps_ko: f64,
     pub params: Z4cParams,
+    /// NewRad power for the Z4c Sommerfeld band (None: plain condition).
+    pub radpower: Option<f64>,
     /// Record a sample every this many steps.
     pub sample_every: usize,
 }
@@ -59,6 +61,7 @@ impl PhaseCConfig {
             inner_radii: vec![1.0, 2.0],
             eps_ko: 0.05,
             params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true },
+            radpower: Some(4.0),
             sample_every: 4,
         }
     }
@@ -123,6 +126,7 @@ pub fn initial_grid(cfg: &PhaseCConfig) -> (Z4cGrid, f64, usize) {
     };
     let d = solve_with_momentum(n, h, em, 1e-12, 100);
     let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
+    g.set_radpower(cfg.radpower);
     g.fill_from_adm(|x| {
         let p = idx(x);
         let ps = d.psi[p];

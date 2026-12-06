@@ -1,0 +1,30 @@
+== base_a0.042426_coarse: n = 111, h = 0.2000, ε ≈ M/R (see log)
+   [base_a0.042426_coarse] n = 111, h = 0.2000, CTT iterations 5, M_ADM(data) = 5.961946e-3
+   [base_a0.042426_coarse] step 0/320, t = 0.00, M = 5.967230e-3, J = 5.5436e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.042426_coarse] step 50/320, t = 2.50, M = 5.483447e-3, J = 4.8954e-3, |Θ| = 1.88e-4, α_min = 0.993720
+   [base_a0.042426_coarse] step 100/320, t = 5.00, M = 5.045784e-3, J = 4.8903e-3, |Θ| = 2.18e-4, α_min = 0.991896
+   [base_a0.042426_coarse] step 150/320, t = 7.50, M = 5.079009e-3, J = 6.5904e-3, |Θ| = 1.63e-4, α_min = 0.995610
+   [base_a0.042426_coarse] step 200/320, t = 10.00, M = 5.266474e-3, J = 5.4870e-3, |Θ| = 1.14e-4, α_min = 0.997251
+   [base_a0.042426_coarse] step 250/320, t = 12.50, M = 2.890458e-3, J = 4.8399e-3, |Θ| = 7.93e-5, α_min = 0.997995
+   [base_a0.042426_coarse] step 300/320, t = 15.00, M = 2.876217e-3, J = 4.4090e-3, |Θ| = 3.57e-5, α_min = 0.998438
+   [base_a0.042426_coarse] R = 8: E_rad = 5.0880e-6, J_rad = 2.2904e-6; caps: E = 2.0546e-6, J = 8.8492e-7
+   [base_a0.042426_coarse] R = 9: E_rad = 4.6662e-6, J_rad = 2.0090e-6; caps: E = 1.9997e-6, J = 7.9862e-7
+== base_a0.042426_coarse done in 3891 s
+== base_a0.03_coarse: n = 111, h = 0.2000, ε ≈ M/R (see log)
+   [base_a0.03_coarse] n = 111, h = 0.2000, CTT iterations 5, M_ADM(data) = 2.982770e-3
+   [base_a0.03_coarse] step 0/320, t = 0.00, M = 2.984092e-3, J = 2.7728e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.03_coarse] step 50/320, t = 2.50, M = 2.741679e-3, J = 2.4482e-3, |Θ| = 9.63e-5, α_min = 0.996852
+   [base_a0.03_coarse] step 100/320, t = 5.00, M = 2.522256e-3, J = 2.4467e-3, |Θ| = 1.12e-4, α_min = 0.995935
+   [base_a0.03_coarse] step 150/320, t = 7.50, M = 2.539612e-3, J = 3.3089e-3, |Θ| = 8.35e-5, α_min = 0.997811
+   [base_a0.03_coarse] step 200/320, t = 10.00, M = 2.632923e-3, J = 2.7358e-3, |Θ| = 5.79e-5, α_min = 0.998626
+   [base_a0.03_coarse] step 250/320, t = 12.50, M = 1.458386e-3, J = 2.4877e-3, |Θ| = 4.01e-5, α_min = 0.998995
+   [base_a0.03_coarse] step 300/320, t = 15.00, M = 1.466413e-3, J = 2.1199e-3, |Θ| = 1.80e-5, α_min = 0.999217
+   [base_a0.03_coarse] R = 8: E_rad = 1.2750e-6, J_rad = 5.7393e-7; caps: E = 5.1509e-7, J = 2.2187e-7
+   [base_a0.03_coarse] R = 9: E_rad = 1.1688e-6, J_rad = 5.0312e-7; caps: E = 5.0103e-7, J = 1.9978e-7
+== base_a0.03_coarse done in 4726 s
+== base_a0.06_coarse: n = 111, h = 0.2000, ε ≈ M/R (see log)
+   [base_a0.06_coarse] n = 111, h = 0.2000, CTT iterations 6, M_ADM(data) = 1.191022e-2
+   [base_a0.06_coarse] step 0/320, t = 0.00, M = 1.193132e-2, J = 1.1080e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.06_coarse] step 50/320, t = 2.50, M = 1.096786e-2, J = 9.7868e-3, |Θ| = 3.59e-4, α_min = 0.987506
+   [base_a0.06_coarse] step 100/320, t = 5.00, M = 1.009734e-2, J = 9.7697e-3, |Θ| = 4.12e-4, α_min = 0.983802
+   [base_a0.06_coarse] step 150/320, t = 7.50, M = 1.015736e-2, J = 1.3078e-2, |Θ| = 3.11e-4, α_min = 0.991198
