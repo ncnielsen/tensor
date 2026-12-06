@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.43: Gate C on the coarse grid: nonlinear corrections linear in $\varepsilon$)}
+\date{6 December 2026 (version 2.44: Gate C resolution check: what the Phase C observables can and cannot show)}
 
 \begin{document}
 \maketitle
@@ -1955,13 +1955,59 @@ ADM mass and $J_z$ hold to 1.5\% and 2.7\% up to $t=4$ in all three nonlinear ru
 That is the same fraction at every strength, so it is a first-order effect
 (EM dissipation and the remaining boundary error), not a nonlinear one.
 
+\paragraph{Resolution check ($h=0.15$).} The fine pair at $A=0.0424$ took 3.4 h
+(nonlinear) and 1.5 h (linear). Nonlinear/linear $-1$ at $\varepsilon_2$, coarse $\to$ fine:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & $E$ full & $E$ caps & $J_z$ full & $J_z$ caps \\
+\midrule
+$R=8$ & $-0.8\%\to+1.5\%$ & $+2.0\%\to+1.2\%$ & $+7.9\%\to+14.8\%$ & $+4.3\%\to+16.1\%$ \\
+$R=9$ & $-0.8\%\to+1.6\%$ & $+1.8\%\to+1.5\%$ & $+6.6\%\to+12.6\%$ & $+4.0\%\to+13.9\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Only the cap energy behaves like truncation error. The cumulative fluxes over
+time locate the problems:
+\begin{itemize}
+  \item \textbf{Packets on the sphere.} Both codes agree on the full-sphere
+        energy to $\sim$1--4\% until $t\approx12$; the differences arise when the
+        packets cross $R=8$, 9 (from $t\approx9$). There $\Psi_4$ from the vacuum
+        formula contains the light's own stress-energy, which the two codes
+        represent differently. Full-sphere numbers after the packets arrive are
+        not radiation. The caps ($|\cos\theta|\ge0.5$) avoid the packets.
+  \item \textbf{Double time integration.} The radiated $J_z$ needs $\int\Psi_4$ and
+        $\iint\Psi_4$. On the caps the nonlinear/linear ratio of the cumulative $J_z$
+        swings by $\pm10\%$ during the run and runs away at the end
+        ($-5\%$ at $t=10$, $+16\%$ at $t=16$ on the fine grid). That is the signature of small
+        non-radiative offsets in $\Psi_4$, which a double time integral turns into
+        growing drifts. The binary test showed the same sensitivity to
+        offsets. The standard cure is fixed-frequency integration (Reisswig
+        \& Pollney 2011), which needs the $\Psi_4$ time series: the runs must store it.
+  \item \textbf{Run length.} At $t=16$ the cap energy at $R=8$ still grows by
+        about 6\% per unit time: the runs end before the radiation has passed.
+  \item \textbf{Dissipation.} The absolute radiated energy rises by 15--18\% from
+        $h=0.2$ to 0.15 in both codes. The coarse grid loses enough of the light's
+        energy (Section above) to lower its quadrupole radiation, so absolute
+        values need $h\le0.15$.
+\end{itemize}
+The coarse-grid result that the nonlinear correction is linear in $\varepsilon$ stands,
+because the scan compares runs with identical discretisation. Gate C itself,
+comparing to linear theory at the 1\% level, needs the reruns: cap-only
+observables, $\Psi_4$ modes stored for fixed-frequency integration, and a longer run.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Phase C baseline runs at three strengths and the linear comparison
         (Gate C).
-  \item Finish the Phase C rerun (NewRad); measure the EM energy loss at
-        $h=0.15$.
+  \item Store $\Psi_4$ mode time series in the Phase C runs and compute $E$ and
+        $J_z$ by fixed-frequency integration; run longer ($t_\mathrm{end}\approx24$) and
+        rerun the Gate C set.
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing
