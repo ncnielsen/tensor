@@ -833,11 +833,15 @@ The current 2nd-order ADM RHS costs about \SI{1.8}{\micro s} per point per RK4 s
 and the 4th-order path about \SI{7}{\micro s}. Z4c with Maxwell is expected to cost
 2--4 times the 4th-order ADM path. A $128^3$ run of $10^4$ steps is therefore of
 order 10--40 hours on the current machine; linear runs are about 10 times cheaper.
-If extraction spheres must sit far out in the wave zone, fixed mesh refinement
-(nested boxes) becomes necessary. It is deferred until measurements of Phase B
-show that it is needed. The boundary measurements in Section~\ref{sec:sommerfeld}
-(gauge-pulse reflection falling from 7.5\% to 1\% when the box is doubled) make
-this more likely.
+Phase B showed that extraction spheres inside the box ($R\le9$) do not reach the
+wave zone. In linear theory this is solved without a larger box: the radiation
+follows exactly from the source integral (Section~\ref{sec:gateb}). In the
+nonlinear code that formula does not hold, so fixed mesh refinement (nested
+boxes) or Cauchy-characteristic extraction becomes likely for Phase D. The
+decision is made after the small-amplitude comparison of Phase C, which can
+still use the linear source integral. The boundary measurements in
+Section~\ref{sec:sommerfeld} (gauge-pulse reflection falling from 7.5\% to 1\%
+when the box is doubled) point the same way.
 
 %======================================================================
 \section{Progress}
