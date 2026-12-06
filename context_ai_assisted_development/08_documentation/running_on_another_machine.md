@@ -1,7 +1,9 @@
 # Running the simulations on another machine
 
 Written for the gaming PC (AMD Ryzen 9 7950X3D, 16 cores / 32 threads, 128 GB DDR5,
-RTX 4090). The code runs on the CPU only; the GPU is not used. Expect Phase B runs to
+RTX 4090), which runs **Ubuntu 25.10** natively (so §1's WSL2 notes do not apply to
+it). The code runs on the CPU only for now; the GPU port is planned in
+[gpu_machine_and_port.md](gpu_machine_and_port.md). Expect Phase B runs to
 take roughly a third to a half of the time they take on the development machine.
 
 ## 1. Operating system
@@ -142,8 +144,7 @@ python3 -I simulation/tools/phase_b_gateb.py      # Gate B evaluation
 - **Timing reference:** on the development machine a baseline Phase B run takes
   about 45 minutes on 7 threads.
 
-## 8. The GPU (not used yet)
+## 8. The GPU
 
-The RTX 4090 is not used. A CUDA port of the linear Phase B code could plausibly run
-5–10× faster than this CPU because of the GPU's memory bandwidth (about 1 TB/s),
-even in 64-bit arithmetic, but it is a separate project (see the research plan).
+Not used yet. The CUDA port of the Z4c evolution, the access set-up and the
+estimates are in [gpu_machine_and_port.md](gpu_machine_and_port.md).

@@ -1,0 +1,101 @@
+# The GPU machine and the CUDA port
+
+Written 6 December 2026. This covers the compute machines, why the RTX 4090 is worth a
+port, how to give the development session access, and the port plan. For building and
+running the current CPU code on that machine, see
+[running_on_another_machine.md](running_on_another_machine.md).
+
+## 1. Machines
+
+| Machine | OS | CPU | RAM | GPU | Role |
+|---|---|---|---|---|---|
+| Development laptop | Debian 13 (testing) | Intel i7-1185G7, 4 cores / 8 threads | 31 GB | none used | development; runs with `RAYON_NUM_THREADS=7` (that is 4 physical cores) |
+| Gaming PC | **Ubuntu 25.10** (native) | AMD Ryzen 9 7950X3D, 16 cores / 32 threads | 128 GB DDR5 | **RTX 4090**, 24 GB | production runs: CPU now, GPU after the port |
+| ASUS Zenbook A16 (considered, not chosen) | Windows 11 | Snapdragon X2 Elite Extreme, 18 cores (ARM64) | 24/48 GB | Adreno (no use) | would need WSL2 on ARM64 and an Enzyme-free build |
+
+What the timings on the laptop are (Phase C, NewRad boundary, t_end = 24, 7 threads):
+coarse grid (h = 0.2, n = 111) about 1.7 h per nonlinear run; fine grid (h = 0.15,
+n = 149) about 28 s per RK4 step, 3.4 h for t_end = 16. Phase D needs dozens of such
+runs at three resolutions and two box sizes.
+
+## 2. Why the RTX 4090
+
+- **Bandwidth, not FP64 peak.** The 4090 computes FP64 at only 1/64 of its FP32 rate,
+  about 1.3 TFLOPS — similar on paper to an 18-core CPU. Its advantage is memory
+  bandwidth (about 1 TB/s, against about 0.07 TB/s on the laptop) and enough threads
+  to approach its peak. Our CPU code is scalar and reaches a small fraction of peak.
+- **The evolution must stay FP64.** Gauge and constraint terms of order 10⁻⁶ must be
+  resolved; FP32 is not an option for the evolved fields.
+- **Estimate (extrapolation, not measured).** The Z4c algebra is about 10⁴ FP64
+  operations per point. A fine-grid RK4 step (3.3 M points) should take a fraction of a
+  second, against 28 s now: plausibly 10–50× the laptop. A 5-hour run would take
+  minutes; Phase D becomes days instead of weeks.
+- **VRAM.** A fine-grid run (n = 149, 28 fields, RK4 stages) needs about 4–5 GB, so
+  several fit in 24 GB. Phase D's largest boxes (n ≈ 300, about 30 GB) do not: those
+  need a smaller domain or mesh refinement.
+- **The Ryzen CPU helps already.** 16 cores, 128 GB: about 4× the laptop for CPU runs
+  with no code changes (see the other document). Use it for CPU runs while the port is
+  under way.
+
+## 3. Access from the development session
+
+Preferred: SSH from the development laptop, so that one session keeps the full context
+and can compare CPU and GPU results directly. (A local Claude Code session on the GPU
+machine also works, but starts without context.)
+
+On the GPU machine (needs sudo, done by the user):
+
+```bash
+sudo apt install openssh-server
+nvidia-smi                                   # must show the RTX 4090 and the driver
+sudo apt install nvidia-cuda-toolkit build-essential pkg-config git rsync curl
+```
+
+Ubuntu's own `nvidia-cuda-toolkit` package is used because NVIDIA's repository may lag
+behind Ubuntu 25.10.
+
+On the development laptop:
+
+```bash
+ssh-copy-id <user>@<host>                    # uses ~/.ssh/id_ed25519
+```
+
+and a `Host gpu` entry in `~/.ssh/config` (host name or IP and user name to be filled
+in). The existing `Host iconia` entry is a different machine unless stated otherwise.
+
+Without sudo, the session then installs, in the user account:
+
+- Rust via `rustup`. Either copy the Enzyme nightly toolchain as described in
+  [running_on_another_machine.md](running_on_another_machine.md) §2, or build without
+  Enzyme: only `solver::residual`, `solver::newton` and derivatives in `tensor-core`
+  use it, and they are not used by Phase C/D, so they can be put behind a cargo feature.
+- The code: pushed over SSH from the laptop to a repository on the GPU machine (no
+  GitHub credentials needed there), or cloned from GitHub with an SSH key.
+
+First check: the CPU build gives the same Phase C results as on the laptop (to
+round-off; different CPUs and maths libraries are not bit-for-bit identical).
+
+## 4. Port plan
+
+One module at a time; each is checked against the CPU code to round-off, then
+committed, and the research plan (PDF) and website are updated.
+
+1. **GPU infrastructure.** Rust with `cudarc` (CUDA driver API, kernels compiled by
+   NVRTC at run time) plus CUDA C kernels. Tested on RK4 and Kreiss–Oliger dissipation
+   for a scalar wave against the CPU stepper.
+2. **Z4c right-hand side as a kernel**, matching `z4c::z4c_rhs` and the grid's
+   stencils point by point.
+3. **Maxwell coupling and the boundary band** (Sommerfeld and NewRad).
+4. **Phase C driver on the GPU.** Diagnostics (Ψ₄ on spheres, ADM integrals, EM
+   energy, fixed-frequency integration) stay on the CPU, on fields copied back every
+   `sample_every` steps. Acceptance: the coarse Gate C run reproduces the CPU results.
+
+Then Phase D on the GPU: the scans are independent runs, so the Ryzen CPU and the
+laptop can take part of the queue at the same time.
+
+## 5. Things to remember
+
+- `RUSTFLAGS` in the environment replaces the flags in `.cargo/config.toml`; keep
+  `-Zautodiff=Enable` when Enzyme is used.
+- Do not copy `target/` between machines.
+- Results from different machines agree to round-off, not bit for bit.
