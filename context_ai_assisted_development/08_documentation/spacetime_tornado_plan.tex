@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.37: Phase C runner)}
+\date{6 December 2026 (version 2.38: Phase C runs and linear comparison under way)}
 
 \begin{document}
 \maketitle
@@ -1802,17 +1802,37 @@ the ADM integral reads $8.29\times10^{-3}$ and is conserved to $4\times10^{-5}$;
 $J_z=7.69\times10^{-3}$, positive as it must be for $b>0$ and close to the estimate
 $bU$. A first version put the ADM sphere within one cell of the boundary band, and
 the mass drifted by 3\%; the sphere must keep clear of the band. Queued on 7
-cores: the baseline at $A=0.0424$ ($\eps\approx2\times10^{-3}$) at $h=0.2$ and
-$h=0.15$, then $A=0.03$ and $0.06$ at $h=0.15$ (strengths 1:2:4).
+cores.
+
+\paragraph{The linear comparison.} \texttt{phase\_c::run\_linear} evolves the same
+$t=0$ train in the linear code (total-field source, consistent Lorenz-gauge data)
+and at every step turns $h_{\mu\nu}=\bar h_{\mu\nu}-\frac12\eta_{\mu\nu}\bar h$ into
+3+1 data, $\gamma_{ij}=\delta_{ij}+h_{ij}$ and
+$K_{ij}=-\frac12(\dot h_{ij}-\pd_ih_{0j}-\pd_jh_{0i})$. $\Psi_4$ is gauge invariant at
+first order, so the same extraction and the same ADM integrals apply to both
+codes. Smoke test: on the same train the linear and nonlinear ADM mass agree to
+$3.9\times10^{-4}$ and $J_z$ to $1.5\times10^{-3}$, consistent with $O(\eps)$ plus
+truncation.
+
+\paragraph{Cost, measured.} One RK4 step of the Einstein--Maxwell grid at
+$n=111$ takes 23.6\,s on 7 threads. That is about 30\,$\mu$s per point and
+right-hand side, at the top of the 2--4 times ADM range expected in the compute
+budget. $\Psi_4$ costs 2\,s per step and the ADM integrals are negligible. The
+estimate of 1--2 hours per run above was too low: a run at $h=0.2$ takes about
+2.3 hours, one at $h=0.15$ about 4.5 hours. The queue was reordered to deliver
+the $\eps$-scaling first: $A=0.0424$, $0.03$, $0.06$ at $h=0.2$ (strengths
+1:$\tfrac12$:2, i.e.\ $\eps\approx1,2,4\times10^{-3}$), the linear run at $h=0.2$, then
+$A=0.0424$ and its linear partner at $h=0.15$ for the resolution check. Speeding
+up the right-hand side (fewer repeated stencil lookups, fused RK4 stages) is
+now worth doing before Phase D.
 
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Phase C baseline runs at three strengths and the linear comparison
         (Gate C).
-  \item The linear comparison for Gate C: the same $t=0$ train in the linear
-        code with the total-field source, and $\Psi_4$ extracted from its
-        metric perturbation the same way.
+  \item Analyse the Phase C queue (about 13 hours) against Gate C.
+  \item Speed up the Z4c--Maxwell right-hand side.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 
