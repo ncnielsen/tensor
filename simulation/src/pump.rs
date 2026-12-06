@@ -238,18 +238,16 @@ impl PumpProtocol {
             .collect()
     }
 
-    /// Write the train's E and B into a Sommerfeld-mode linear grid
-    /// (gravitational fields untouched). B is built spectrally so every packet
-    /// is one-way. Packets must be well inside the box.
-    pub fn fill_linear_grid(&self, grid: &mut LinearGrid) {
-        assert_eq!(grid.boundary(), LinearBoundary::Sommerfeld);
-        let n = grid.n();
+    /// The train's E and B at t = 0 on an n³ grid-centred grid of spacing h
+    /// (index (ix·n + iy)·n + iz). B is built spectrally so every packet is
+    /// one-way. Packets must be well inside the box.
+    pub fn fields(&self, n: usize, h: f64) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
         let shots = self.shots();
         let npts = n * n * n;
         let mut e_c = [vec![C::default(); npts], vec![C::default(); npts], vec![C::default(); npts]];
         for p in 0..npts {
             let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
-            let x = grid.point(ix, iy, iz);
+            let x = [solver::boundary::coord(ix, n, h), solver::boundary::coord(iy, n, h), solver::boundary::coord(iz, n, h)];
             for s in &shots {
                 let e = s.packet.complex_e(x);
                 for c in 0..3 {
@@ -257,12 +255,23 @@ impl PumpProtocol {
                 }
             }
         }
-        let b_c = one_way_magnetic_field(&e_c, n, grid.h());
-        for p in 0..npts {
+        let b_c = one_way_magnetic_field(&e_c, n, h);
+        let e = (0..npts).map(|p| [e_c[0][p].re, e_c[1][p].re, e_c[2][p].re]).collect();
+        let b = (0..npts).map(|p| [b_c[0][p].re, b_c[1][p].re, b_c[2][p].re]).collect();
+        (e, b)
+    }
+
+    /// Write the train's E and B into a Sommerfeld-mode linear grid
+    /// (gravitational fields untouched); see [`Self::fields`].
+    pub fn fill_linear_grid(&self, grid: &mut LinearGrid) {
+        assert_eq!(grid.boundary(), LinearBoundary::Sommerfeld);
+        let n = grid.n();
+        let (e, b) = self.fields(n, grid.h());
+        for p in 0..n * n * n {
             let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
             for c in 0..3 {
-                grid.set(ix, iy, iz, OFF_E + c, e_c[c][p].re);
-                grid.set(ix, iy, iz, OFF_B + c, b_c[c][p].re);
+                grid.set(ix, iy, iz, OFF_E + c, e[p][c]);
+                grid.set(ix, iy, iz, OFF_B + c, b[p][c]);
             }
         }
     }

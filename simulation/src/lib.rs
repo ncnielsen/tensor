@@ -2,5 +2,6 @@
 //! Physics-specific; builds on `solver`.
 
 pub mod phase_b;
+pub mod phase_c;
 pub mod pump;
 pub mod spectral;
