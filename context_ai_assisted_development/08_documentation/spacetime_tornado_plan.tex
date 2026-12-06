@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.40: first Phase C runs; near-zone (NewRad) boundary correction)}
+\date{6 December 2026 (version 2.41: Phase C EM energy budget; NewRad rerun under way)}
 
 \begin{document}
 \maketitle
@@ -1892,14 +1892,33 @@ outward. The production spacings (7.5 and 10 points per wavelength) reduce it.
 How much remains will be measured. The queue was stopped after the two runs,
 and Phase C restarts with the corrected boundary.
 
+\paragraph{Rerun and EM energy budget.} With NewRad the production run
+($h=0.2$, $A=0.0424$) keeps its ADM mass to $+0.6\%$, $+0.3\%$ and $-0.9\%$ at
+$t=2.5$, 5 and 7.5, where the plain boundary had lost 8\% and 15\% by $t=2.5$ and 5;
+after $t\approx8$ the packets leave through the sphere, as they should. Its radiated
+energy at $R=8$ barely changes ($5.06$ vs $5.09\times10^{-6}$), but the radiated
+$J_z$ rises by 16\% ($2.67$ vs $2.29\times10^{-6}$): the boundary error had mostly
+hit the angular momentum. Every sample now also records the EM energy
+$(1/8\pi)\int(E^2+B^2)$ inside the ADM sphere (column \texttt{em\_energy}). In the
+linear code (to $t=5$, half-width 11) it starts equal to the ADM mass
+($5.9689\times10^{-3}$, agreement $10^{-7}$) and then decays: 2.9\% per unit time at
+$h=0.3$, 0.7\% at $h=0.2$, an order of about 3.5, so about 0.25\% is expected at
+$h=0.15$. Over the $\sim$10 time units the packets spend inside the sphere, the
+coarse grid thus loses about 7\% of the light's energy, the fine grid about 2.5\%.
+The linear and nonlinear codes share this loss (same Maxwell stencils and
+dissipation), so it largely cancels in the Gate C ratio, but it limits the
+absolute energy budget (D6) at $h=0.2$. The linear code still uses the plain
+Sommerfeld band: its ADM mass dips by 1.5\% at $t\approx2$ at $h=0.2$.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Phase C baseline runs at three strengths and the linear comparison
         (Gate C).
-  \item Rerun Phase C with the NewRad boundary; check that the ADM mass holds
-        until packets reach the sphere, and measure the EM energy lost to
-        dissipation at $h=0.2$ and $0.15$.
+  \item Give the linear code the NewRad boundary as well, so that the Gate C
+        partner runs are as clean as the nonlinear ones.
+  \item Finish the Phase C rerun (NewRad); measure the EM energy loss at
+        $h=0.15$.
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing

@@ -59,7 +59,7 @@ fn main() -> std::io::Result<()> {
             run(&cfg, |l| println!("   [{name}] {l}"))
         };
         let mut f = fs::File::create(format!("{dir}/{name}.csv"))?;
-        let mut head = String::from("t,adm_mass,adm_jz,theta_rms,alpha_min");
+        let mut head = String::from("t,adm_mass,adm_jz,theta_rms,alpha_min,em_energy");
         for r_in in &cfg.inner_radii {
             head += &format!(",jz_r{r_in}");
         }
@@ -68,7 +68,7 @@ fn main() -> std::io::Result<()> {
         }
         writeln!(f, "{head}")?;
         for s in &r.samples {
-            let mut line = format!("{},{:.10e},{:.10e},{:.6e},{:.10}", s.t, s.adm_mass, s.adm_jz, s.theta_rms, s.alpha_min);
+            let mut line = format!("{},{:.10e},{:.10e},{:.6e},{:.10},{:.10e}", s.t, s.adm_mass, s.adm_jz, s.theta_rms, s.alpha_min, s.em_energy);
             for j in &s.inner_jz {
                 line += &format!(",{j:.10e}");
             }

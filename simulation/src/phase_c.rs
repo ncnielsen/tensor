@@ -16,7 +16,7 @@ use solver::initial_data::solve_with_momentum;
 use solver::psi4::{psi4_from_eb, Psi4Flux};
 use solver::sphere::{interpolate, SphereQuadrature};
 use solver::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
-use solver::z4c_grid::{Z4cBoundary, Z4cGrid};
+use solver::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
 
 /// Settings of one Phase C run.
 #[derive(Debug, Clone)]
@@ -88,6 +88,9 @@ pub struct Sample {
     /// RMS of Θ inside the ADM sphere.
     pub theta_rms: f64,
     pub alpha_min: f64,
+    /// EM energy (1/8π)∫(E² + B²) inside the ADM sphere, flat measure: what
+    /// the grid dissipates shows up here (energy budget D6).
+    pub em_energy: f64,
     /// Per extraction radius: (power, torque) on the full sphere and on the caps.
     pub power: Vec<f64>,
     pub torque: Vec<f64>,
@@ -170,7 +173,9 @@ impl Recorder {
     }
 
     /// Record step `step` at time t from the 3+1 grid `g` (Θ and α as stored).
-    fn record(&mut self, cfg: &PhaseCConfig, g: &Z4cGrid, step: usize, steps: usize, t: f64, dt: f64) {
+    /// `em(ix, iy, iz)` gives (E, B) at a grid point.
+    #[allow(clippy::too_many_arguments)]
+    fn record(&mut self, cfg: &PhaseCConfig, g: &Z4cGrid, em: impl Fn(usize, usize, usize) -> ([f64; 3], [f64; 3]), step: usize, steps: usize, t: f64, dt: f64) {
         let (n, h) = (g.n(), g.h());
         let w = g.weyl_fields();
         let mut s = Sample { t, ..Sample::default() };
@@ -189,7 +194,7 @@ impl Recorder {
             s.adm_mass = g.adm_mass(cfg.adm_radius, cfg.n_theta);
             s.adm_jz = g.adm_angular_momentum_z(cfg.adm_radius, cfg.n_theta);
             s.inner_jz = cfg.inner_radii.iter().map(|&r| g.adm_angular_momentum_z(r, cfg.n_theta)).collect();
-            let (mut sum, mut cnt, mut amin) = (0.0, 0usize, f64::INFINITY);
+            let (mut sum, mut cnt, mut amin, mut u) = (0.0, 0usize, f64::INFINITY, 0.0);
             for ix in 0..n {
                 for iy in 0..n {
                     for iz in 0..n {
@@ -197,6 +202,8 @@ impl Recorder {
                         if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > cfg.adm_radius * cfg.adm_radius {
                             continue;
                         }
+                        let (e, b) = em(ix, iy, iz);
+                        u += (e.iter().map(|v| v * v).sum::<f64>() + b.iter().map(|v| v * v).sum::<f64>()) * h * h * h / (8.0 * std::f64::consts::PI);
                         let th = g.get(ix, iy, iz, Z_THETA);
                         sum += th * th;
                         cnt += 1;
@@ -206,6 +213,7 @@ impl Recorder {
             }
             s.theta_rms = (sum / cnt as f64).sqrt();
             s.alpha_min = amin;
+            s.em_energy = u;
             self.samples.push(s);
         }
     }
@@ -244,7 +252,12 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
     let mut rec = Recorder::new(cfg);
     for step in 0..=steps {
         let t = step as f64 * dt;
-        rec.record(cfg, &g, step, steps, t, dt);
+        let em = |ix, iy, iz| {
+            let e = [0, 1, 2].map(|c| g.get(ix, iy, iz, Z_E + c));
+            let b = [0, 1, 2].map(|c| g.get(ix, iy, iz, Z_B + c));
+            (e, b)
+        };
+        rec.record(cfg, &g, em, step, steps, t, dt);
         if step < steps {
             g.step_rk4(dt, &cfg.params, cfg.eps_ko);
         }
@@ -265,7 +278,7 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
 pub fn run_linear(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
     use solver::linear::{
         linear_step_rk4, set_consistent_gravity_data, sym_index, GravitySource, LinearBoundary, LinearConfig, LinearGrid,
-        LIN_FIELDS, OFF_H, OFF_P,
+        LIN_FIELDS, OFF_B, OFF_E, OFF_H, OFF_P,
     };
     let n = cfg.n();
     let h = cfg.spacing();
@@ -334,7 +347,12 @@ pub fn run_linear(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult
     for step in 0..=steps {
         let t = step as f64 * dt;
         let g = to_adm(&lin);
-        rec.record(cfg, &g, step, steps, t, dt);
+        let em = |ix, iy, iz| {
+            let e = [0, 1, 2].map(|c| lin.get(ix, iy, iz, OFF_E + c));
+            let b = [0, 1, 2].map(|c| lin.get(ix, iy, iz, OFF_B + c));
+            (e, b)
+        };
+        rec.record(cfg, &g, em, step, steps, t, dt);
         if step < steps {
             linear_step_rk4(&mut lin, t, dt, &lcfg);
         }
