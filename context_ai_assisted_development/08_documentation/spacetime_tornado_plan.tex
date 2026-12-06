@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.35: ADM mass and angular momentum (D4, D5))}
+\date{6 December 2026 (version 2.36: Phase C design)}
 
 \begin{document}
 \maketitle
@@ -1740,14 +1740,64 @@ hence the source, grows faster than $K$.
         validated nonlinear code, small-$\eps$ agreement with Phase B).
 \end{itemize}
 
+\subsection{Phase C design}\label{sec:phasec}
+
+Phase C runs the Phase B protocols with the full Einstein--Maxwell code at small
+$\eps$ and compares them with the linear code (Gate C). Five decisions, fixed
+before any run:
+
+\begin{enumerate}
+  \item \textbf{All packets are present at $t=0$.} Injecting a packet during the run
+        adds energy and momentum that the constraints at that moment do not
+        account for. Instead every packet starts at $t=0$, set back along its
+        path by its firing time, $x_c=x_{\mathrm{emitter}}-d\,t_n$
+        (\texttt{PumpProtocol::shots} already does this). For free propagation this
+        is the same train; in curved spacetime the arrival times shift at
+        $O(\eps)$, which is part of the physics. A single CTT solve (M7b)
+        then gives constraint-satisfying data for the whole protocol.
+  \item \textbf{The linear comparison uses the total field.} Phase B computed
+        gravity from the interaction stress only. The nonlinear code
+        necessarily contains each packet's own field too. For Gate C the linear
+        code is rerun on the same $t=0$ data with the total-field source and
+        consistent gravity data, so both codes solve the same problem at
+        first order.
+  \item \textbf{Observables.} (a) $\Psi_4$ on spheres at several radii, with
+        energy and $J_z$ from \texttt{Psi4Flux}, evaluated separately on the polar
+        caps. The packets themselves leave through the equator, at light speed,
+        together with the radiation. Their passage carries a large non-radiative
+        field, and only the caps are free of it. Phase B used the same split.
+        (b) ADM mass and $J_z$ on a large sphere: both must stay constant until
+        packets reach it (D6, energy budget). (c) $J_z(r)$ on small spheres
+        inside the ring as the nonlinear analogue of the frame-dragging and
+        storage probes. Its time history after the pump has passed is
+        $\mathcal S(t)$. (d) Constraint norms throughout.
+  \item \textbf{Strength and resolution.} Three strengths $\eps$ in ratio 1:2:4
+        at fixed resolution give the scaling $Q(\eps)=Q_1\eps+Q_2\eps^2$ (as in
+        X1). Two resolutions at the middle strength separate truncation. Start with
+        the baseline protocol: $h=0.15$ (10 points per EM wavelength, as in Phase
+        B), box half-width 11, since packets start up to $|x|\approx7.7$. That is
+        about $147^3$ points with 28 fields each, roughly 4\,GB with the RK4 copies. Estimated at
+        about 1--2 hours per run on 7 cores.
+  \item \textbf{Gauge.} 1+log slicing and the Gamma-driver shift, with constraint
+        damping $\kappa_1=0.02$. All compared quantities are gauge invariant at
+        first order ($\Psi_4$ far out, ADM integrals). The quasi-local $J_z(r)$
+        is not, and it is reported with that caveat.
+\end{enumerate}
+
+\noindent\textbf{Gate C (restated).} At the smallest $\eps$ the radiated energy
+and $J_z$ through the caps agree with the linear code within the truncation
+error bar; the differences scale as $\eps$; constraint norms converge with
+resolution; ADM $M$ and $J_z$ are conserved to truncation error until the packets
+leave. Only then are $\eps$ scans (Phase D) trusted.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
-  \item Phase C: the coupled Einstein--Maxwell evolution of the Phase B protocol at
-        small $\eps$, compared with the linear results (Gate C).
-  \item Phase C setup: the Phase B protocol (packet injection on the curved
-        slice) in the nonlinear code, with $\Psi_4$ extraction at several radii
-        (rest of D3).
+  \item Phase C baseline runs at three strengths and the linear comparison
+        (Gate C).
+  \item Phase C runner (Section~\ref{sec:phasec}): pump data at $t=0$, CTT solve,
+        Z4c--Maxwell evolution with $\Psi_4$ on spheres and caps, ADM integrals
+        and constraint norms; first a reduced-size smoke run.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 
