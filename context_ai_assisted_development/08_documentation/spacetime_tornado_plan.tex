@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.33: radiated energy and angular momentum from $\Psi_4$)}
+\date{6 December 2026 (version 2.34: ADM mass (D4))}
 
 \begin{document}
 \maketitle
@@ -813,7 +813,7 @@ I3 & Spinning test data & Quasi-local $J$ equals the input angular momentum \\
 D1 & Energy fluxes (linear) & Injected energy = stored + radiated, to truncation error \\
 D2 & Angular-momentum fluxes (linear) & Same balance for $J_z$ \\
 D3 & $\Psi_4$ extraction & Teukolsky wave modes correct (passes: order 3.66); results independent of extraction radius after $1/r$ scaling (open) \\
-D4 & ADM mass & Schwarzschild data recovers $M$ \\
+D4 & ADM mass & Schwarzschild data recovers $M$ (passes: order 4.34) \\
 D5 & Quasi-local $J$ & Spinning data recovers $J$ \\
 D6 & Nonlinear energy budget & Balance closes to truncation error \\
 \multicolumn{3}{@{}l}{\emph{Runner}}\\
@@ -947,7 +947,8 @@ repositories.
   \item \textbf{December 2026 --- $\Psi_4$ (D3).} The nonlinear code measures
         gravitational radiation through the Weyl scalar $\Psi_4$, tested against
         the Teukolsky wave, and from it the radiated energy and angular momentum
-        (Section~\ref{sec:z4cgrid}).
+        (Section~\ref{sec:z4cgrid}). The ADM mass follows from a surface
+        integral (D4).
 \end{itemize}
 
 \subsection{Current state}
@@ -968,7 +969,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 90 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 91 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -1038,8 +1039,8 @@ M8 Diagnostics & Hamiltonian and momentum constraints, and flux integrals for
   the linear fields (EM, GW energy and $J_z$) exist. $\Psi_4$ extraction from the
   nonlinear code (D3) passes against the Teukolsky wave; radius independence,
   energy, angular momentum and spin-weighted modes from $\Psi_4$ tested on a
-  circular binary. Remaining: radius independence (D3), ADM mass (D4),
-  quasi-local $J$ (D5), D6. & 60\% \\
+  circular binary; ADM mass (D4) passes. Remaining: radius independence (D3),
+  quasi-local $J$ (D5), D6. & 70\% \\
 M9 Runner & Not started (March prototype had one; not carried over). & 0\% \\
 M10 Science runs & X1 passes (Section~\ref{sec:x1}). & 10\% \\
 \bottomrule
@@ -1291,6 +1292,17 @@ envelope with a jump in its second derivative left constant offsets in
 $\int\Psi_4$, making the power oscillate by $\pm12\%$. Such offsets are the known
 weakness of time-integrating $\Psi_4$: the integrals must start before the wave
 arrives.
+
+\paragraph{ADM mass (D4).} \texttt{Z4cGrid::adm\_mass} evaluates
+$M=\frac1{16\pi}\oint(\pd_j\gamma_{ij}-\pd_i\gamma_{jj})n^i\,\dd S$ on a coordinate sphere
+from 4th-order differences of $\gamma_{ij}$. Test: Schwarzschild in isotropic
+coordinates, $\psi=1+M/2r$, $M=0.1$. For conformally flat data the integral at
+radius $R$ is exactly $M\psi(R)^3$, so the finite-radius correction is known. At
+$R=5$: $0.10303017$ against $0.10303010$; the error falls from
+$1.6\times10^{-6}$ ($n=32$) to $7.1\times10^{-8}$ ($n=64$), order 4.34, and the change
+between $R=5$ and $R=6.5$ matches the analytic $1/R$ correction. In Phase C the mass
+gives the total energy, so that injected, stored and radiated energy can be
+balanced in the nonlinear code too.
 
 \noindent
 \emph{Reading the robust-stability test.} Within the first crossing time the

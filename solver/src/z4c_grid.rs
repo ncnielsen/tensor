@@ -404,6 +404,56 @@ impl Z4cGrid {
         out
     }
 
+    /// ADM mass from the surface integral on a coordinate sphere of radius
+    /// `radius` (Cartesian, asymptotically flat coordinates):
+    /// M = (1/16π) ∮ (∂_jγ_ij − ∂_iγ_jj) n^i dS, with ∂γ from 4th-order
+    /// differences of γ = γ̃/χ, interpolated to `n_theta` Gauss–Legendre rings.
+    /// It is exact only as R → ∞; at finite R the error is O(M/R).
+    pub fn adm_mass(&self, radius: f64, n_theta: usize) -> f64 {
+        let n = self.n;
+        let inner = self.interior();
+        let (lo, hi) = (inner.start, inner.end);
+        let mut v = vec![0.0; n * n * n * 3];
+        v.par_chunks_mut(n * n * 3).enumerate().for_each(|(ix, slab)| {
+            if ix < lo || ix >= hi {
+                return;
+            }
+            for iy in lo..hi {
+                for iz in lo..hi {
+                    let b = self.base(ix, iy, iz);
+                    let chi = self.data[b + Z_CHI];
+                    // ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ²
+                    let mut dg = [[0.0; 6]; 3];
+                    for k in 0..3 {
+                        let dchi = self.d1(ix, iy, iz, k, Z_CHI);
+                        for c in 0..6 {
+                            dg[k][c] = self.d1(ix, iy, iz, k, Z_GT + c) / chi - self.data[b + Z_GT + c] * dchi / (chi * chi);
+                        }
+                    }
+                    let o = (iy * n + iz) * 3;
+                    for i in 0..3 {
+                        let mut s = 0.0;
+                        for j in 0..3 {
+                            s += dg[j][sym6(i, j)] - dg[i][sym6(j, j)];
+                        }
+                        slab[o + i] = s;
+                    }
+                }
+            }
+        });
+        let sphere = crate::sphere::SphereQuadrature::new(radius, n_theta);
+        let mut m = 0.0;
+        for q in &sphere.nodes {
+            let mut flux = 0.0;
+            for i in 0..3 {
+                let vi = crate::sphere::interpolate(&v, n, self.h, 3, i, q.x).expect("sphere outside the grid");
+                flux += vi * q.x[i] / radius;
+            }
+            m += q.weight * flux;
+        }
+        m * radius * radius / (16.0 * std::f64::consts::PI)
+    }
+
     /// The right-hand side of every field (no dissipation), e.g. to read
     /// off constraint residuals of initial data: with Θ = 0, ∂_tΘ is ½α times
     /// the Hamiltonian-constraint residual.
@@ -788,6 +838,38 @@ mod tests {
         println!("Z4 Teukolsky wave (A = 1e-8, t = 0.5): relative metric error {e1:.2e} → {e2:.2e}, order {order:.2}");
         assert!(order > 3.5, "order {order:.2}");
         assert!(e2 < 1e-2, "relative error {e2:e}");
+    }
+
+    /// Test D4: the ADM mass of Schwarzschild data in isotropic coordinates,
+    /// γ = ψ⁴δ with ψ = 1 + M/2r. For conformally flat data the integrand is
+    /// −8ψ³∂_rψ/16π, so the surface integral at radius R is exactly
+    /// M ψ(R)³ (→ M as R → ∞). The grid value converges to it at 4th order,
+    /// and the 1/R correction is the expected one at two radii.
+    #[test]
+    fn adm_mass_of_schwarzschild() {
+        let (mass, half) = (0.1, 8.0);
+        let psi = move |r: f64| 1.0 + mass / (2.0 * r);
+        let data = move |x: [f64; 3]| {
+            let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+            let p4 = psi(r).powi(4);
+            ([p4, 0.0, 0.0, p4, 0.0, p4], [0.0; 6], 1.0, [0.0; 3])
+        };
+        let measure = |n: usize, radius: f64| {
+            let h = 2.0 * half / (n - 1) as f64;
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(data);
+            g.adm_mass(radius, 12)
+        };
+        let exact = |radius: f64| mass * psi(radius).powi(3);
+        let (r1, r2) = (5.0, 6.5);
+        let (e32, e64) = ((measure(32, r1) - exact(r1)).abs(), (measure(64, r1) - exact(r1)).abs());
+        let order = (e32 / e64).ln() / (63.0f64 / 31.0).ln();
+        let (m1, m2) = (measure(64, r1), measure(64, r2));
+        println!("D4 ADM mass (M = {mass}): R = {r1}: {m1:.8} (exact {:.8}), R = {r2}: {m2:.8} (exact {:.8}); error {e32:.2e} → {e64:.2e}, order {order:.2}",
+            exact(r1), exact(r2));
+        assert!(order > 3.5, "order {order:.2}");
+        assert!(e64 / mass < 1e-4, "relative error {:.2e}", e64 / mass);
+        assert!(((m1 - m2) / (exact(r1) - exact(r2)) - 1.0).abs() < 0.01, "1/R correction");
     }
 
     /// Analytic E_ij, B_ij of the linear Teukolsky wave in TT gauge:
