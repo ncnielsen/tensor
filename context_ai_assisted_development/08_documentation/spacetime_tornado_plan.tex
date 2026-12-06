@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.29: Gate B passed at linear order)}
+\date{6 December 2026 (version 2.30: Teukolsky-wave test; M5 complete)}
 
 \begin{document}
 \maketitle
@@ -799,7 +799,7 @@ L5 & Lorenz gauge & $\|\pd^\mu\bar h_{\mu\nu}\|$ converges to zero for conserved
 Z1 & Flat space with $10^{-10}$ random noise (robust stability) & No exponential growth over 1000 crossing times \\
 Z2 & Linear wave test problem & Design-order convergence of $\gamma_{ij}$ against the exact solution \\
 Z3 & Gauge wave test problem & Stable and convergent over 100 crossing times \\
-Z4 & Small-amplitude Teukolsky wave & $\Psi_4$ matches the analytic solution \\
+Z4 & Small-amplitude Teukolsky wave & metric matches the analytic solution at 4th order ($\Psi_4$ with D3) \\
 Z5 & Reference check & Fast RHS equals the Tensor-based RHS to $10^{-12}$ (as in the existing \texttt{flat\_rhs\_matches\_reference\_path}) \\
 \multicolumn{3}{@{}l}{\emph{Electromagnetism in 3+1}}\\
 E1 & EM wave on a flat slice & Equals the linear code (L1) to round-off \\
@@ -937,6 +937,9 @@ repositories.
         Phase B runs decide P1--P6: nothing is stored after pumping at linear
         order, cycles reinforce each other when firing is fast, and the radiation
         is not a clean rotating mode (Section~\ref{sec:gateb}).
+  \item \textbf{December 2026 --- Teukolsky wave; M5 complete.} The Z4c code
+        evolves Teukolsky's quadrupole wave at 4th order (Z4,
+        Section~\ref{sec:z4cgrid}).
 \end{itemize}
 
 \subsection{Current state}
@@ -957,7 +960,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 83 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 85 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -979,7 +982,7 @@ Component & Content & Tests \\
   spheres & included above \\
 \texttt{simulation} & \texttt{pump}: wave packets and rotating-ring protocols;
   \texttt{spectral}: DFT and one-way magnetic field; \texttt{phase\_b}: the
-  linear pump experiment & 10 pass \\
+  linear pump experiment & 11 pass \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -1010,8 +1013,8 @@ M4 Phase B runs & M4a done: injection, interaction source, polar-cap fluxes,
   2026). & 100\% \\
 M5 Z4c/BSSN & M5a done: equations verified against ADM identities. M5b done:
   evolution on the grid; Z1 (robust stability), Z2 (linear wave, order 3.96),
-  Z3 (gauge wave, order 3.89) and Z5 (Z4c vs.\ ADM, order 3.90) pass.
-  Remaining: Z4 (Teukolsky wave). & 90\% \\
+  Z3 (gauge wave, order 3.89), Z4 (Teukolsky wave, order 3.89) and Z5 (Z4c
+  vs.\ ADM, order 3.90) pass. & 100\% \\
 M6 3+1 Maxwell & Done: curved-slice Maxwell equations and EM matter terms,
   coupled to Z4c on the grid; tests E1 (order 3.88), E2 (divergence
   constraints on an evolving slice, order 3.56), E3 and an exact
@@ -1219,9 +1222,24 @@ Z3 gauge wave, $A=0.01$, harmonic slicing, one crossing time & order 3.89 ($2.9\
 Z1 robust stability, noise $10^{-10}$, periodic, 10 crossing times & no growth after $t=1$ \\
 Z2 linear wave, $A=10^{-8}$, harmonic slicing, one crossing time & order 3.96 \\
 Z5 Z4c vs.\ ADM, 1+log gauge pulse, $|x|\le1$ at $t=0.5$ & difference converges at order 3.90 \\
+Z4 Teukolsky wave, $A=10^{-8}$, frozen gauge, $|x|\le1.5$ at $t=0.5$ & order 3.89 ($1.0\times10^{-2}\to6.8\times10^{-4}$) \\
 \bottomrule
 \end{tabular}
 \end{center}
+
+\noindent
+\emph{The Teukolsky wave (Z4).} Teukolsky's (1982) even-parity $\ell=2$, $m=0$
+solution of the linearized equations, in the TT gauge ($\alpha=1$, $\beta=0$) in
+which it is exact, built from $F(x)=A\,x\,e^{-x^2}$. The regular combination of
+ingoing and outgoing waves uses $F^{(n)}(t-r)-(-1)^nF^{(n)}(t+r)$; this and the
+radial functions were first checked numerically (traceless, transverse,
+$\Box h_{ij}=0$). Two errors were caught on the way. A wrong sign of the ingoing
+part gives a solution that is singular at the origin. In $K_{ij}=-\tfrac12\pd_th_{ij}$
+the sign must stay $(-1)^n$ of the undifferentiated term; with the wrong sign the
+data violate the constraints near the origin and the error grows under
+refinement. Unlike Z2 this wave is fully three-dimensional and has
+$h_{ij}\propto r^{-1}$ fall-off, so it exercises every metric component and
+mixed derivative. Comparing $\Psi_4$ needs the extraction of D3.
 
 \noindent
 \emph{Reading the robust-stability test.} Within the first crossing time the
@@ -1607,7 +1625,6 @@ hence the source, grows faster than $K$.
 \subsection{Recommended next steps}
 
 \begin{enumerate}
-  \item M5: the Teukolsky-wave test (Z4) remains.
   \item X1: the small-amplitude comparison of the coupled nonlinear code with
         the linear code (gauge-invariant observables).
   \item Phase C: the coupled Einstein--Maxwell evolution of the Phase B protocol at

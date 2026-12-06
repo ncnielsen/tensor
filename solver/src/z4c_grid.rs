@@ -602,6 +602,115 @@ mod tests {
         assert!(order > 3.0, "order {order:.2}");
     }
 
+    /// n-th derivative of F(x) = x e^{−x²}: with g = e^{−x²},
+    /// g^(k) = (−1)^k H_k(x) g (Hermite polynomials) and (x g)^(n) = x g^(n) + n g^(n−1).
+    fn teukolsky_f(x: f64, n: usize) -> f64 {
+        let hermite = |k: usize| {
+            let (mut h0, mut h1) = (1.0, 2.0 * x);
+            if k == 0 {
+                return h0;
+            }
+            for i in 1..k {
+                (h0, h1) = (h1, 2.0 * x * h1 - 2.0 * i as f64 * h0);
+            }
+            h1
+        };
+        let g = |k: usize| if k % 2 == 0 { 1.0 } else { -1.0 } * hermite(k) * (-x * x).exp();
+        x * g(n) + if n > 0 { n as f64 * g(n - 1) } else { 0.0 }
+    }
+
+    /// Teukolsky (1982) even-parity ℓ = 2, m = 0 linearized wave in TT gauge
+    /// (α = 1, β = 0), regular at the origin: F^(n) = F^(n)(t − r) −
+    /// (−1)^n F^(n)(t + r). Returns h_ij at (t, x); with `dt_order` = 1 it
+    /// returns ∂_t h_ij (each derivative raised by one, signs kept). Checked numerically
+    /// to be traceless, transverse and a solution of □h = 0.
+    fn teukolsky_h(amp: f64, t: f64, x: [f64; 3], dt_order: usize) -> [f64; 6] {
+        let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+        let f: Vec<f64> = (0..5)
+            .map(|k| {
+                // ∂_t of F^(k)(t − r) − (−1)^k F^(k)(t + r): the sign stays (−1)^k
+                let n = k + dt_order;
+                let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
+                amp * (teukolsky_f(t - r, n) - sign * teukolsky_f(t + r, n))
+            })
+            .collect();
+        let (r2, r3, r4, r5) = (r * r, r * r * r, r.powi(4), r.powi(5));
+        let a = 3.0 * (f[2] / r3 + 3.0 * f[1] / r4 + 3.0 * f[0] / r5);
+        let b = -(f[3] / r2 + 3.0 * f[2] / r3 + 6.0 * f[1] / r4 + 6.0 * f[0] / r5);
+        let c = 0.25 * (f[4] / r + 2.0 * f[3] / r2 + 9.0 * f[2] / r3 + 21.0 * f[1] / r4 + 21.0 * f[0] / r5);
+        let rho = (x[0] * x[0] + x[1] * x[1]).sqrt();
+        let (st, ct) = (rho / r, x[2] / r);
+        let (cp, sp) = if rho > 0.0 { (x[0] / rho, x[1] / rho) } else { (1.0, 0.0) };
+        // orthonormal basis and components
+        let er = [x[0] / r, x[1] / r, x[2] / r];
+        let et = [ct * cp, ct * sp, -st];
+        let ep = [-sp, cp, 0.0];
+        let hrr = a * (2.0 - 3.0 * st * st);
+        let hrt = b * (-3.0 * st * ct);
+        let htt = 3.0 * c * st * st - a;
+        let hpp = -3.0 * c * st * st + a * (3.0 * st * st - 1.0);
+        let comp = |i: usize, j: usize| {
+            hrr * er[i] * er[j] + hrt * (er[i] * et[j] + et[i] * er[j]) + htt * et[i] * et[j] + hpp * ep[i] * ep[j]
+        };
+        [comp(0, 0), comp(0, 1), comp(0, 2), comp(1, 1), comp(1, 2), comp(2, 2)]
+    }
+
+    /// Test Z4: the Teukolsky quadrupole wave (amplitude 1e-8, so linear to
+    /// round-off) evolved with frozen lapse and shift, the gauge in which it
+    /// is exact. The metric in |x| ≤ 1.5 at t = 0.5 (out of reach of the
+    /// boundary) converges to the analytic solution at 4th order. Even n keeps
+    /// grid points off the origin and the z axis, where the formula is 0/0.
+    #[test]
+    fn teukolsky_wave_converges() {
+        let (amp, half, t_end) = (1e-8, 3.0, 0.5);
+        let data = move |t: f64| {
+            move |x: [f64; 3]| {
+                let hij = teukolsky_h(amp, t, x, 0);
+                let hd = teukolsky_h(amp, t, x, 1);
+                let g = [1.0 + hij[0], hij[1], hij[2], 1.0 + hij[3], hij[4], 1.0 + hij[5]];
+                let k = hd.map(|v| -0.5 * v);
+                (g, k, 1.0, [0.0; 3])
+            }
+        };
+        let err = |n: usize| {
+            let h = 2.0 * half / (n - 1) as f64;
+            let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            z.fill_from_adm(data(0.0));
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false };
+            let dt = 0.25 * h;
+            let steps = (t_end / dt).round() as usize;
+            for _ in 0..steps {
+                z.step_rk4(dt, &params, 0.0);
+            }
+            let exact = data(steps as f64 * dt);
+            let (mut e, mut scale): (f64, f64) = (0.0, 0.0);
+            for ix in 0..n {
+                for iy in 0..n {
+                    for iz in 0..n {
+                        let x = z.point(ix, iy, iz);
+                        if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > 1.5 * 1.5 {
+                            continue;
+                        }
+                        let (ge, _, _, _) = exact(x);
+                        let chi = z.get(ix, iy, iz, Z_CHI);
+                        for c in 0..6 {
+                            let g = z.get(ix, iy, iz, Z_GT + c) / chi;
+                            e = e.max((g - ge[c]).abs());
+                            let flat = if c == 0 || c == 3 || c == 5 { 1.0 } else { 0.0 };
+                            scale = scale.max((ge[c] - flat).abs());
+                        }
+                    }
+                }
+            }
+            e / scale
+        };
+        let (e1, e2) = (err(30), err(60));
+        let order = (e1 / e2).log2();
+        println!("Z4 Teukolsky wave (A = 1e-8, t = 0.5): relative metric error {e1:.2e} → {e2:.2e}, order {order:.2}");
+        assert!(order > 3.5, "order {order:.2}");
+        assert!(e2 < 1e-2, "relative error {e2:e}");
+    }
+
     /// Coupling wiring: a uniform static E field (B = 0) on flat data is a
     /// solution of Maxwell's equations, and its stress–energy gives exact
     /// right-hand sides: K̂̇ = 4πα(S + ρ) = E², Θ̇ = −8πρ = −E²,
