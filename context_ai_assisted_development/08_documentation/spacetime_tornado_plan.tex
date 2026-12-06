@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.30: Teukolsky-wave test; M5 complete)}
+\date{6 December 2026 (version 2.31: X1, the nonlinear code reduces to the linear one)}
 
 \begin{document}
 \maketitle
@@ -940,6 +940,10 @@ repositories.
   \item \textbf{December 2026 --- Teukolsky wave; M5 complete.} The Z4c code
         evolves Teukolsky's quadrupole wave at 4th order (Z4,
         Section~\ref{sec:z4cgrid}).
+  \item \textbf{December 2026 --- X1.} The nonlinear code reproduces the linear
+        one in the weak-field limit, compared through the gauge-invariant
+        linearized 3-Ricci tensor; the radiation accumulator was parallelised
+        (Section~\ref{sec:x1}).
 \end{itemize}
 
 \subsection{Current state}
@@ -960,7 +964,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 85 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 87 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -1025,7 +1029,7 @@ M7 Initial data & Done: time-symmetric data (I1, I2) and data with momentum
 M8 Diagnostics & Hamiltonian and momentum constraints, and flux integrals for
   the linear fields (EM, GW energy and $J_z$) exist. & 25\% \\
 M9 Runner & Not started (March prototype had one; not carried over). & 0\% \\
-M10 Science runs & --- & 0\% \\
+M10 Science runs & X1 passes (Section~\ref{sec:x1}). & 10\% \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -1319,7 +1323,53 @@ through $\psi^4-1\approx4(\psi-1)$. Their relative difference must therefore be 
 nonlinear $O(\eps)$ effect. Measured: $7.7\times10^{-3}$ at field amplitude
 $A=0.3$ and $2.0\times10^{-3}$ at $A=0.15$, ratio 3.91 for the expected 4
 ($\eps\propto A^2$). The remaining part of X1 compares evolutions through
-gauge-invariant observables.
+gauge-invariant observables (Section~\ref{sec:x1}).
+
+\subsection{Findings: X1, the nonlinear code in the weak-field limit}\label{sec:x1}
+
+The same purely electric pulse, released from rest, is evolved by both codes: the
+nonlinear one (Z4c with Maxwell, 1+log lapse, constraint-solved data) and the
+linear one (Lorenz gauge, consistent data). The two use different gauges, so the
+metrics themselves cannot be compared. The \emph{linearized 3-Ricci tensor of the
+slice} can: a first-order gauge change shifts $h_{ij}$ by $\pd_i\xi_j+\pd_j\xi_i$
+(the time component $\xi^0$ only enters $h_{00}$ and $h_{0i}$), and that leaves the
+linearized $R_{ij}$ unchanged. The same 4th-order difference operator is applied
+to $h_{ij}=\gamma_{ij}-\delta_{ij}$ of both codes. Compared in $|x|\le2.5$ at $t=1.5$,
+when the pulse has spread and the gravitational field has evolved, and before the
+boundary can matter.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Amplitude $A$ & 0.3 & 0.15 & 0.075 \\
+\midrule
+$\max|\Delta R_{ij}|/\max|R_{ij}|$, $n=49$ & $0.235$ & $0.103$ & $0.070$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The difference is a truncation part plus a nonlinear part,
+$d=a+bA^2$ with $b=1.93$. The test is that the fit holds. Fitting $b$ from the two
+smaller amplitudes predicts the step ratio $(d_{0.3}-d_{0.15})/(d_{0.15}-d_{0.075})=4$;
+measured: 4.05. With the nonlinear part removed, the truncation part falls from
+0.285 ($n=33$) to 0.059 ($n=49$), order 3.86. So in the limit $\eps\to0$ and
+$h\to0$ the nonlinear code reproduces the linear one, with a residual
+$\propto\eps$. That is the X1 criterion. The nonlinear coefficient is larger here
+than in the initial data (where $b\approx0.09$), as expected: it now includes
+second-order effects of evolution such as the lapse shifting the time slice by
+$O(\eps)$. This makes the observables of Phase C comparable between the codes.
+The truncation part is large at this resolution (6\% at $n=49$). Quantitative
+Phase C comparisons will need finer grids or an extrapolation in $h$.
+
+\paragraph{Faster radiation accumulator.} \texttt{RadiationIntegral::deposit\_many}
+deposits all source points of a step in parallel over the directions, bitwise
+identical to the serial version (tested). The validation test runs about three
+times faster (62\,s to 19\,s). A baseline Phase B rerun reproduced its output
+files byte for byte and took 2502\,s instead of 2941\,s on 7 threads (part of the
+time sharing the CPU with tests). That is only 15\%, so depositing the sources
+was not the dominant cost; profiling the run is left for when Phase B runs are
+needed again.
 
 \subsection{Findings: a first look at Phase B (preliminary)}\label{sec:phaseb1}
 
@@ -1625,12 +1675,10 @@ hence the source, grows faster than $K$.
 \subsection{Recommended next steps}
 
 \begin{enumerate}
-  \item X1: the small-amplitude comparison of the coupled nonlinear code with
-        the linear code (gauge-invariant observables).
   \item Phase C: the coupled Einstein--Maxwell evolution of the Phase B protocol at
         small $\eps$, compared with the linear results (Gate C).
-  \item Parallelise the radiation accumulator (it is serial and now dominates
-        the run time).
+  \item D3: $\Psi_4$ extraction (completes Z4 and gives the nonlinear code a
+        radiation measurement for Phase C).
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 

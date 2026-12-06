@@ -433,4 +433,163 @@ mod tests {
         assert!(r1 < 0.05, "not in the weak-field regime");
         assert!((r1 / r2 - 4.0).abs() < 0.4, "difference does not scale like ε ∝ A²");
     }
+
+    /// Linearized 3-Ricci tensor R_ij = ½(∂_k∂_i h_kj + ∂_k∂_j h_ki − ∂_i∂_j h_kk
+    /// − ∇²h_ij) at interior point (ix, iy, iz), 4th-order differences.
+    /// `hc[c]` holds h_ij on the n³ grid in (xx, xy, xz, yy, yz, zz) order.
+    fn linearized_ricci(hc: &[Vec<f64>; 6], n: usize, h: f64, p: [usize; 3]) -> [f64; 6] {
+        let idx = |q: [isize; 3]| ((q[0] as usize * n + q[1] as usize) * n + q[2] as usize);
+        let comp = |i: usize, j: usize| match (i.min(j), i.max(j)) {
+            (0, 0) => 0, (0, 1) => 1, (0, 2) => 2, (1, 1) => 3, (1, 2) => 4, _ => 5,
+        };
+        let pp = [p[0] as isize, p[1] as isize, p[2] as isize];
+        let at = |c: usize, d: [isize; 3]| hc[c][idx([pp[0] + d[0], pp[1] + d[1], pp[2] + d[2]])];
+        let unit = |a: usize, k: isize| {
+            let mut d = [0isize; 3];
+            d[a] = k;
+            d
+        };
+        // 4th-order ∂_a∂_b of component c
+        let d2 = |c: usize, a: usize, b: usize| -> f64 {
+            if a == b {
+                let w = [(-2, -1.0 / 12.0), (-1, 16.0 / 12.0), (0, -30.0 / 12.0), (1, 16.0 / 12.0), (2, -1.0 / 12.0)];
+                w.iter().map(|&(k, wk)| wk * at(c, unit(a, k))).sum::<f64>() / (h * h)
+            } else {
+                let w1 = [(-2isize, 1.0 / 12.0), (-1, -8.0 / 12.0), (1, 8.0 / 12.0), (2, -1.0 / 12.0)];
+                let mut s = 0.0;
+                for &(ka, wa) in &w1 {
+                    for &(kb, wb) in &w1 {
+                        let mut d = unit(a, ka);
+                        d[b] += kb;
+                        s += wa * wb * at(c, d);
+                    }
+                }
+                s / (h * h)
+            }
+        };
+        let mut r = [0.0; 6];
+        for (out, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
+            let mut v = 0.0;
+            for k in 0..3 {
+                v += 0.5 * (d2(comp(k, j), k, i) + d2(comp(k, i), k, j) - d2(comp(k, k), i, j) - d2(comp(i, j), k, k));
+            }
+            r[out] = v;
+        }
+        r
+    }
+
+    /// Test X1 (evolution): the same electric pulse, released from rest, is
+    /// evolved by the nonlinear Einstein–Maxwell code (Z4c, 1+log lapse,
+    /// constraint-solved data) and by the linear code (Lorenz gauge,
+    /// consistent data). The linearized 3-Ricci tensor of the slice is
+    /// invariant under first-order gauge changes (they shift h_ij by
+    /// ∂_iξ_j + ∂_jξ_i, which leaves it unchanged), so it can be compared
+    /// directly although the two codes use different gauges. Compared in
+    /// |x| ≤ 2.5 at t = 1.5, where the pulse has already spread, before the
+    /// boundary can matter. Returns the relative difference max|ΔR_ij|/max|R_ij|.
+    fn evolved_ricci_difference(n: usize, amp: f64) -> f64 {
+        use crate::linear::{linear_step_rk4, set_consistent_gravity_data, sym_index, GravitySource, LinearBoundary, LinearConfig, LinearGrid, LIN_FIELDS, OFF_E, OFF_H};
+        use crate::z4c::{Z_CHI, Z_GT};
+        let (half, s, t_end, ball) = (6.0, 1.0, 1.5, 2.5);
+        let h = 2.0 * half / (n - 1) as f64;
+        let em = pulse(amp, s);
+        let dt = 0.25 * h;
+        let steps = (t_end / dt).round() as usize;
+        // nonlinear
+        let rho_bar = conformal_energy_density(n, h, em);
+        let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100);
+        let psi = data.psi.clone();
+        let idx = move |x: [f64; 3]| {
+            let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
+            (i(x[0]) * n + i(x[1])) * n + i(x[2])
+        };
+        let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| {
+            let p4 = psi[idx(x)].powi(4);
+            ([p4, 0.0, 0.0, p4, 0.0, p4], [0.0; 6], 1.0, [0.0; 3])
+        });
+        g.fill_em(|x| {
+            let p6 = psi[idx(x)].powi(6);
+            let (e, b) = em(x);
+            ([e[0] / p6, e[1] / p6, e[2] / p6], [b[0] / p6, b[1] / p6, b[2] / p6])
+        });
+        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: false };
+        for _ in 0..steps {
+            g.step_rk4(dt, &params, 0.0);
+        }
+        // linear
+        let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
+        lin.fill(|x| {
+            let (e, _) = em(x);
+            let mut r = [0.0; LIN_FIELDS];
+            r[OFF_E..OFF_E + 3].copy_from_slice(&e);
+            r
+        });
+        set_consistent_gravity_data(&mut lin, 0.0, GravitySource::Electromagnetic);
+        let cfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko: 0.0 };
+        for k in 0..steps {
+            linear_step_rk4(&mut lin, k as f64 * dt, dt, &cfg);
+        }
+        // h_ij in both codes; linear: h_ij = h̄_ij − ½δ_ij h̄, h̄ = −h̄_00 + h̄_kk
+        let comps = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
+        let n3 = n * n * n;
+        let mut h_nl: [Vec<f64>; 6] = std::array::from_fn(|_| vec![0.0; n3]);
+        let mut h_li: [Vec<f64>; 6] = std::array::from_fn(|_| vec![0.0; n3]);
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let p = (ix * n + iy) * n + iz;
+                    let chi = g.get(ix, iy, iz, Z_CHI);
+                    let hb = |a: usize, b: usize| lin.get(ix, iy, iz, OFF_H + sym_index(a, b));
+                    let trace = -hb(0, 0) + hb(1, 1) + hb(2, 2) + hb(3, 3);
+                    for (c, &(i, j)) in comps.iter().enumerate() {
+                        let delta = if i == j { 1.0 } else { 0.0 };
+                        h_nl[c][p] = g.get(ix, iy, iz, Z_GT + c) / chi - delta;
+                        h_li[c][p] = hb(i + 1, j + 1) - 0.5 * delta * trace;
+                    }
+                }
+            }
+        }
+        let (mut diff, mut scale): (f64, f64) = (0.0, 0.0);
+        for ix in 2..n - 2 {
+            for iy in 2..n - 2 {
+                for iz in 2..n - 2 {
+                    let x = g.point(ix, iy, iz);
+                    if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > ball * ball {
+                        continue;
+                    }
+                    let a = linearized_ricci(&h_nl, n, h, [ix, iy, iz]);
+                    let b = linearized_ricci(&h_li, n, h, [ix, iy, iz]);
+                    for c in 0..6 {
+                        diff = diff.max((a[c] - b[c]).abs());
+                        scale = scale.max(b[c].abs());
+                    }
+                }
+            }
+        }
+        diff / scale
+    }
+
+    /// Test X1 (evolution): the relative difference between the two codes is
+    /// a truncation part plus a nonlinear part ∝ ε ∝ A²; see
+    /// [`evolved_ricci_difference`].
+    #[test]
+    fn evolution_weak_field_limit_matches_linear_code() {
+        let n = 49;
+        let amps = [0.3, 0.15, 0.075];
+        let d: Vec<f64> = amps.iter().map(|&a| evolved_ricci_difference(n, a)).collect();
+        println!("X1 (evolution, t = 1.5): relative R_ij difference {:.3e} (A = 0.3), {:.3e} (A = 0.15), {:.3e} (A = 0.075); ratios {:.2}, {:.2}",
+            d[0], d[1], d[2], d[0] / d[1], d[1] / d[2]);
+        // d(A) = a + b A²: b from the two smaller amplitudes; then the step
+        // ratio (d₀ − d₁)/(d₁ − d₂) must be (0.09 − 0.0225)/(0.0225 − 0.005625) = 4.
+        let b = (d[1] - d[2]) / (amps[1] * amps[1] - amps[2] * amps[2]);
+        let a49 = d[2] - b * amps[2] * amps[2];
+        let step_ratio = (d[0] - d[1]) / (d[1] - d[2]);
+        // The truncation part a must converge at the codes' order.
+        let a33 = evolved_ricci_difference(33, 0.075) - b * amps[2] * amps[2];
+        let order = (a33 / a49).ln() / (48.0f64 / 32.0).ln();
+        println!("   fit d = a + b A²: b = {b:.3}, step ratio {step_ratio:.2} (expected 4); truncation a = {a33:.3e} (n = 33) → {a49:.3e} (n = 49), order {order:.2}");
+        assert!((step_ratio - 4.0).abs() < 0.4, "nonlinear difference not ∝ ε ∝ A²");
+        assert!(order > 3.0, "truncation part does not converge: order {order:.2}");
+    }
 }

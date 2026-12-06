@@ -537,12 +537,10 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
         }
         // Threshold 1e-6 of the step's maximum: the energy goes as T², so the
         // neglected part is ~1e-12 relative.
-        for (x, tij) in grid.interaction_sources(1e-6) {
-            rad.deposit(t, x, &tij, cfg.h.powi(3), 1.0);
-            if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] < r_inner * r_inner {
-                rad_inner.deposit(t, x, &tij, cfg.h.powi(3), 1.0);
-            }
-        }
+        let sources = grid.interaction_sources(1e-6);
+        rad.deposit_many(t, &sources, cfg.h.powi(3), 1.0);
+        let inner: Vec<_> = sources.into_iter().filter(|(x, _)| x[0] * x[0] + x[1] * x[1] + x[2] * x[2] < r_inner * r_inner).collect();
+        rad_inner.deposit_many(t, &inner, cfg.h.powi(3), 1.0);
         if step < steps {
             grid.step_rk4(dt, cfg.eps_ko);
         }

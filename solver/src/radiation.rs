@@ -22,6 +22,7 @@
 
 use crate::flux::{ring_derivative, tt_project};
 use crate::sphere::SphereQuadrature;
+use rayon::prelude::*;
 use std::f64::consts::PI;
 
 /// Accumulator for S_kl(n̂, u) (6 spatial components xx, xy, xz, yy, yz, zz).
@@ -84,6 +85,40 @@ impl RadiationIntegral {
                 bins[i + 1][c] += a * w * t_kl[c];
             }
         }
+    }
+
+    /// Deposit many source points sampled at the same time t, in parallel
+    /// over directions (each direction owns its bins). Bitwise identical to
+    /// calling [`Self::deposit`] for each point in order.
+    pub fn deposit_many(&mut self, t: f64, points: &[([f64; 3], [f64; 6])], dv: f64, dt_over_du: f64) {
+        if points.is_empty() {
+            return;
+        }
+        let w = dv * dt_over_du;
+        self.t_first = self.t_first.min(t);
+        self.t_last = self.t_last.max(t);
+        for (x, _) in points {
+            self.r_max = self.r_max.max((x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt());
+        }
+        let (u0, du, nbins) = (self.u0, self.du, self.nbins);
+        self.s.par_iter_mut().zip(self.dirs.nodes.par_iter()).for_each(|(bins, node)| {
+            for (x, t_kl) in points {
+                let u = t - (node.x[0] * x[0] + node.x[1] * x[1] + node.x[2] * x[2]);
+                let f = (u - u0) / du;
+                if f < 0.0 {
+                    continue;
+                }
+                let i = f.floor() as usize;
+                if i + 1 >= nbins {
+                    continue;
+                }
+                let a = f - i as f64;
+                for c in 0..6 {
+                    bins[i][c] += (1.0 - a) * w * t_kl[c];
+                    bins[i + 1][c] += a * w * t_kl[c];
+                }
+            }
+        });
     }
 
     fn sym(c: &[f64; 6]) -> [[f64; 3]; 3] {
@@ -219,6 +254,7 @@ mod tests {
         let mut rad = RadiationIntegral::new(8, -4.0, dt, nbins);
         let mut t = 0.0;
         while t <= t_end {
+            let mut pts = Vec::new();
             for ix in 0..n {
                 for iy in 0..n {
                     for iz in 0..n {
@@ -231,10 +267,11 @@ mod tests {
                             tm[sym_index(1, 1)], tm[sym_index(1, 2)], tm[sym_index(1, 3)],
                             tm[sym_index(2, 2)], tm[sym_index(2, 3)], tm[sym_index(3, 3)],
                         ];
-                        rad.deposit(t, x, &tij, h * h * h, 1.0);
+                        pts.push((x, tij));
                     }
                 }
             }
+            rad.deposit_many(t, &pts, h * h * h, 1.0);
             t += dt;
         }
         // Steady state: average power over whole periods inside the complete
@@ -248,5 +285,28 @@ mod tests {
         let (e, j) = rad.energy_and_angular_momentum();
         println!("total E = {e:.4e}, J = {j:.4e}, J Ω/E = {:.4}", j * q.omega / e);
         assert!((j * q.omega / e - 1.0).abs() < 0.03, "dJ/dE = 1/Ω");
+    }
+
+    /// The parallel batch deposit gives bitwise the same bins as the serial one.
+    #[test]
+    fn deposit_many_matches_deposit() {
+        let mut a = RadiationIntegral::new(6, -3.0, 0.05, 300);
+        let mut b = a.clone();
+        let mut state: u64 = 12345;
+        let mut rnd = || {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((state >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0
+        };
+        for step in 0..20 {
+            let t = step as f64 * 0.05;
+            let pts: Vec<([f64; 3], [f64; 6])> =
+                (0..50).map(|_| ([2.0 * rnd(), 2.0 * rnd(), 2.0 * rnd()], [rnd(), rnd(), rnd(), rnd(), rnd(), rnd()])).collect();
+            for (x, tij) in &pts {
+                a.deposit(t, *x, tij, 0.01, 1.0);
+            }
+            b.deposit_many(t, &pts, 0.01, 1.0);
+        }
+        assert_eq!(a.s, b.s);
+        assert_eq!(a.complete_range(), b.complete_range());
     }
 }
