@@ -1,0 +1,85 @@
+== base_a0.042426_coarse: n = 111, h = 0.2000, ε ≈ M/R (see log)
+   [base_a0.042426_coarse] n = 111, h = 0.2000, CTT iterations 5, M_ADM(data) = 5.961946e-3
+   [base_a0.042426_coarse] step 0/480, t = 0.00, M = 5.967230e-3, J = 5.5436e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.042426_coarse] step 50/480, t = 2.50, M = 6.001625e-3, J = 5.5299e-3, |Θ| = 1.88e-4, α_min = 0.993720
+   [base_a0.042426_coarse] step 100/480, t = 5.00, M = 5.983131e-3, J = 5.5744e-3, |Θ| = 2.17e-4, α_min = 0.991896
+   [base_a0.042426_coarse] step 150/480, t = 7.50, M = 5.912762e-3, J = 6.2718e-3, |Θ| = 1.63e-4, α_min = 0.995610
+   [base_a0.042426_coarse] step 200/480, t = 10.00, M = 5.196550e-3, J = 4.8677e-3, |Θ| = 1.14e-4, α_min = 0.997251
+   [base_a0.042426_coarse] step 250/480, t = 12.50, M = 1.833945e-3, J = 3.3621e-3, |Θ| = 7.73e-5, α_min = 0.998000
+   [base_a0.042426_coarse] step 300/480, t = 15.00, M = 1.158114e-3, J = 2.7913e-3, |Θ| = 2.89e-5, α_min = 0.998416
+   [base_a0.042426_coarse] step 350/480, t = 17.50, M = 9.190950e-4, J = 2.1767e-4, |Θ| = 2.57e-5, α_min = 0.998723
+   [base_a0.042426_coarse] step 400/480, t = 20.00, M = 8.923407e-4, J = 2.7771e-4, |Θ| = 2.23e-5, α_min = 0.999015
+   [base_a0.042426_coarse] step 450/480, t = 22.50, M = 9.874169e-4, J = 6.1273e-4, |Θ| = 1.85e-5, α_min = 0.999172
+   [base_a0.042426_coarse] R = 8: E_rad = 7.4145e-6, J_rad = 5.9987e-6; caps: E = 2.5359e-6, J = 2.2335e-6
+   [base_a0.042426_coarse] R = 9: E_rad = 6.7444e-6, J_rad = 5.2266e-6; caps: E = 2.4503e-6, J = 2.0079e-6
+   [base_a0.042426_coarse] FFI ω₀ = 0.5, R = 8: E = 3.2866e-6, J = 1.4546e-6; caps: E = 1.7390e-6, J = 5.5953e-7
+   [base_a0.042426_coarse] FFI ω₀ = 0.5, R = 9: E = 3.2841e-6, J = 1.4595e-6; caps: E = 1.8016e-6, J = 5.8951e-7
+   [base_a0.042426_coarse] FFI ω₀ = 1, R = 8: E = 2.8335e-6, J = 6.8153e-7; caps: E = 1.5294e-6, J = 2.3565e-7
+   [base_a0.042426_coarse] FFI ω₀ = 1, R = 9: E = 2.8247e-6, J = 7.4238e-7; caps: E = 1.5775e-6, J = 2.8163e-7
+   [base_a0.042426_coarse] FFI ω₀ = 2, R = 8: E = 2.0213e-6, J = 1.8205e-7; caps: E = 1.0630e-6, J = 7.4827e-8
+   [base_a0.042426_coarse] FFI ω₀ = 2, R = 9: E = 1.9948e-6, J = 2.4754e-7; caps: E = 1.0913e-6, J = 1.0687e-7
+== base_a0.042426_coarse done in 5445 s
+== base_a0.03_coarse: n = 111, h = 0.2000, ε ≈ M/R (see log)
+   [base_a0.03_coarse] n = 111, h = 0.2000, CTT iterations 5, M_ADM(data) = 2.982770e-3
+   [base_a0.03_coarse] step 0/480, t = 0.00, M = 2.984092e-3, J = 2.7728e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.03_coarse] step 50/480, t = 2.50, M = 3.001012e-3, J = 2.7657e-3, |Θ| = 9.63e-5, α_min = 0.996852
+   [base_a0.03_coarse] step 100/480, t = 5.00, M = 2.991270e-3, J = 2.7890e-3, |Θ| = 1.12e-4, α_min = 0.995935
+   [base_a0.03_coarse] step 150/480, t = 7.50, M = 2.956449e-3, J = 3.1465e-3, |Θ| = 8.36e-5, α_min = 0.997811
+   [base_a0.03_coarse] step 200/480, t = 10.00, M = 2.596118e-3, J = 2.4272e-3, |Θ| = 5.82e-5, α_min = 0.998626
+   [base_a0.03_coarse] step 250/480, t = 12.50, M = 9.268228e-4, J = 1.7383e-3, |Θ| = 3.90e-5, α_min = 0.998998
+   [base_a0.03_coarse] step 300/480, t = 15.00, M = 6.015978e-4, J = 1.2593e-3, |Θ| = 1.46e-5, α_min = 0.999206
+   [base_a0.03_coarse] step 350/480, t = 17.50, M = 4.562378e-4, J = 2.8670e-4, |Θ| = 1.30e-5, α_min = 0.999361
+   [base_a0.03_coarse] step 400/480, t = 20.00, M = 4.482050e-4, J = 1.6315e-4, |Θ| = 1.12e-5, α_min = 0.999507
+   [base_a0.03_coarse] step 450/480, t = 22.50, M = 4.901091e-4, J = 2.9235e-4, |Θ| = 9.29e-6, α_min = 0.999585
+   [base_a0.03_coarse] R = 8: E_rad = 1.8586e-6, J_rad = 1.5145e-6; caps: E = 6.3799e-7, J = 5.6441e-7
+   [base_a0.03_coarse] R = 9: E_rad = 1.6893e-6, J_rad = 1.3180e-6; caps: E = 6.1579e-7, J = 5.0620e-7
+   [base_a0.03_coarse] FFI ω₀ = 0.5, R = 8: E = 8.2383e-7, J = 3.6133e-7; caps: E = 4.3514e-7, J = 1.3855e-7
+   [base_a0.03_coarse] FFI ω₀ = 0.5, R = 9: E = 8.2268e-7, J = 3.6279e-7; caps: E = 4.5083e-7, J = 1.4607e-7
+   [base_a0.03_coarse] FFI ω₀ = 1, R = 8: E = 7.1036e-7, J = 1.6712e-7; caps: E = 3.8279e-7, J = 5.7218e-8
+   [base_a0.03_coarse] FFI ω₀ = 1, R = 9: E = 7.0774e-7, J = 1.8259e-7; caps: E = 3.9488e-7, J = 6.8708e-8
+   [base_a0.03_coarse] FFI ω₀ = 2, R = 8: E = 5.0789e-7, J = 4.3310e-8; caps: E = 2.6659e-7, J = 1.7582e-8
+   [base_a0.03_coarse] FFI ω₀ = 2, R = 9: E = 5.0083e-7, J = 5.9921e-8; caps: E = 2.7370e-7, J = 2.5609e-8
+== base_a0.03_coarse done in 5441 s
+== base_a0.06_coarse: n = 111, h = 0.2000, ε ≈ M/R (see log)
+   [base_a0.06_coarse] n = 111, h = 0.2000, CTT iterations 6, M_ADM(data) = 1.191022e-2
+   [base_a0.06_coarse] step 0/480, t = 0.00, M = 1.193132e-2, J = 1.1080e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.06_coarse] step 50/480, t = 2.50, M = 1.200233e-2, J = 1.1054e-2, |Θ| = 3.59e-4, α_min = 0.987506
+   [base_a0.06_coarse] step 100/480, t = 5.00, M = 1.196940e-2, J = 1.1136e-2, |Θ| = 4.11e-4, α_min = 0.983802
+   [base_a0.06_coarse] step 150/480, t = 7.50, M = 1.182531e-2, J = 1.2466e-2, |Θ| = 3.12e-4, α_min = 0.991198
+   [base_a0.06_coarse] step 200/480, t = 10.00, M = 1.040229e-2, J = 9.8642e-3, |Θ| = 2.22e-4, α_min = 0.994515
+   [base_a0.06_coarse] step 250/480, t = 12.50, M = 3.574858e-3, J = 6.8134e-3, |Θ| = 1.52e-4, α_min = 0.996016
+   [base_a0.06_coarse] step 300/480, t = 15.00, M = 2.156011e-3, J = 6.4834e-3, |Θ| = 5.70e-5, α_min = 0.996845
+   [base_a0.06_coarse] step 350/480, t = 17.50, M = 1.854998e-3, J = -6.0384e-4, |Θ| = 5.07e-5, α_min = 0.997450
+   [base_a0.06_coarse] step 400/480, t = 20.00, M = 1.750971e-3, J = 6.9067e-4, |Θ| = 4.42e-5, α_min = 0.998034
+   [base_a0.06_coarse] step 450/480, t = 22.50, M = 2.012583e-3, J = 1.3403e-3, |Θ| = 3.68e-5, α_min = 0.998348
+   [base_a0.06_coarse] R = 8: E_rad = 2.9524e-5, J_rad = 2.3519e-5; caps: E = 1.0020e-5, J = 8.7478e-6
+   [base_a0.06_coarse] R = 9: E_rad = 2.6895e-5, J_rad = 2.0550e-5; caps: E = 9.7016e-6, J = 7.8995e-6
+   [base_a0.06_coarse] FFI ω₀ = 0.5, R = 8: E = 1.3079e-5, J = 5.8862e-6; caps: E = 6.9435e-6, J = 2.2784e-6
+   [base_a0.06_coarse] FFI ω₀ = 0.5, R = 9: E = 1.3085e-5, J = 5.9003e-6; caps: E = 7.1915e-6, J = 2.3974e-6
+   [base_a0.06_coarse] FFI ω₀ = 1, R = 8: E = 1.1274e-5, J = 2.8231e-6; caps: E = 6.1042e-6, J = 9.9347e-7
+   [base_a0.06_coarse] FFI ω₀ = 1, R = 9: E = 1.1251e-5, J = 3.0587e-6; caps: E = 6.2939e-6, J = 1.1775e-6
+   [base_a0.06_coarse] FFI ω₀ = 2, R = 8: E = 8.0074e-6, J = 7.9403e-7; caps: E = 4.2262e-6, J = 3.3301e-7
+   [base_a0.06_coarse] FFI ω₀ = 2, R = 9: E = 7.9136e-6, J = 1.0489e-6; caps: E = 4.3377e-6, J = 4.6065e-7
+== base_a0.06_coarse done in 5455 s
+== lin_base_a0.042426_coarse: n = 111, h = 0.2000, ε ≈ M/R (see log)
+   [lin_base_a0.042426_coarse] linear: n = 111, h = 0.2000, consistent data (Poisson residual 9.9e-13)
+   [lin_base_a0.042426_coarse] step 0/480, t = 0.00, M = 5.968906e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.996464
+   [lin_base_a0.042426_coarse] step 50/480, t = 2.50, M = 5.948857e-3, J = 5.4561e-3, |Θ| = 0.00e0, α_min = 0.991953
+   [lin_base_a0.042426_coarse] step 100/480, t = 5.00, M = 5.944936e-3, J = 5.7781e-3, |Θ| = 0.00e0, α_min = 0.988310
+   [lin_base_a0.042426_coarse] step 150/480, t = 7.50, M = 6.121958e-3, J = 6.7028e-3, |Θ| = 0.00e0, α_min = 0.993925
+   [lin_base_a0.042426_coarse] step 200/480, t = 10.00, M = 5.588186e-3, J = 5.7632e-3, |Θ| = 0.00e0, α_min = 0.995871
+   [lin_base_a0.042426_coarse] step 250/480, t = 12.50, M = 1.883971e-3, J = 2.3672e-3, |Θ| = 0.00e0, α_min = 0.996882
+   [lin_base_a0.042426_coarse] step 300/480, t = 15.00, M = 1.743715e-3, J = 4.7066e-3, |Θ| = 0.00e0, α_min = 0.997510
+   [lin_base_a0.042426_coarse] step 350/480, t = 17.50, M = 8.035796e-4, J = 1.0199e-3, |Θ| = 0.00e0, α_min = 0.998375
+   [lin_base_a0.042426_coarse] step 400/480, t = 20.00, M = 3.600629e-4, J = 8.8069e-5, |Θ| = 0.00e0, α_min = 0.998879
+   [lin_base_a0.042426_coarse] step 450/480, t = 22.50, M = 1.869508e-4, J = -5.2799e-4, |Θ| = 0.00e0, α_min = 0.999117
+   [lin_base_a0.042426_coarse] R = 8: E_rad = 7.4813e-6, J_rad = 5.6227e-6; caps: E = 2.4654e-6, J = 2.2465e-6
+   [lin_base_a0.042426_coarse] R = 9: E_rad = 6.7912e-6, J_rad = 5.2963e-6; caps: E = 2.3897e-6, J = 2.1613e-6
+   [lin_base_a0.042426_coarse] FFI ω₀ = 0.5, R = 8: E = 3.0068e-6, J = 1.6337e-6; caps: E = 1.6372e-6, J = 6.2650e-7
+   [lin_base_a0.042426_coarse] FFI ω₀ = 0.5, R = 9: E = 3.0573e-6, J = 1.6426e-6; caps: E = 1.7036e-6, J = 6.6614e-7
+   [lin_base_a0.042426_coarse] FFI ω₀ = 1, R = 8: E = 2.5477e-6, J = 7.5634e-7; caps: E = 1.4392e-6, J = 2.5779e-7
+   [lin_base_a0.042426_coarse] FFI ω₀ = 1, R = 9: E = 2.6020e-6, J = 7.9086e-7; caps: E = 1.4990e-6, J = 2.9862e-7
+   [lin_base_a0.042426_coarse] FFI ω₀ = 2, R = 8: E = 1.7610e-6, J = 2.1994e-7; caps: E = 9.9193e-7, J = 7.6377e-8
+   [lin_base_a0.042426_coarse] FFI ω₀ = 2, R = 9: E = 1.7992e-6, J = 2.6348e-7; caps: E = 1.0331e-6, J = 1.0546e-7
+== lin_base_a0.042426_coarse done in 2738 s
+== base_a0.042426: n = 149, h = 0.1486, ε ≈ M/R (see log)

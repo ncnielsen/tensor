@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.47: Gate C evaluation of the fixed-frequency fluxes; full rerun under way)}
+\date{6 December 2026 (version 2.48: Gate C rerun, coarse grid: $\varepsilon$-linearity in every band)}
 
 \begin{document}
 \maketitle
@@ -2057,6 +2057,36 @@ $a+b\varepsilon$ fit for the FFI fluxes at every cut-off, next to the time-domai
 It also reports the EM energy lost by $t=4$, now recorded in both codes: at
 $h=0.3$ it is 11.9\% (nonlinear) and 11.6\% (linear), the same within their
 differences, as assumed above.
+
+\paragraph{Gate C rerun, coarse grid.} All fixes ($t_\mathrm{end}=24$, NewRad in both
+codes, stored $\Psi_4$, FFI); 1.5\,h per nonlinear run, 0.8\,h for the linear one.
+The main observable, the cap energy at $R=8$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Band & $d(\varepsilon_1)$, $d(\varepsilon_2)$, $d(\varepsilon_4)$ & step ratio & $a$ & $b$ \\
+\midrule
+FFI $\omega_0=0.5$ & $+6.31\%$, $+6.22\%$, $+6.02\%$ & 2.15 & $+6.4\%$ & $-1.0$ \\
+FFI $\omega_0=1$ (main) & $+6.38\%$, $+6.27\%$, $+6.03\%$ & 2.10 & $+6.5\%$ & $-1.2$ \\
+FFI $\omega_0=2$ (check) & $+7.50\%$, $+7.17\%$, $+6.51\%$ & 1.99 & $+7.8\%$ & $-3.3$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+(i) The step ratio is 1.85--2.18 for all 32 combinations of observable ($E$,
+$J_z$), surface (sphere, caps), radius (8, 9) and band. The nonlinear correction
+is linear in $\varepsilon$ everywhere. (ii) Its coefficient depends on the band: for
+the cap energy $b=-1.0$ to $-3.3$ (the correction is larger at higher frequencies);
+for $J_z$ it is large and positive ($b\approx+22$ to $+25$ on the caps at $\omega_0=1$,
+more at $\omega_0=2$). $J_z$ above the cut-off is a small signal, most of the train's
+angular momentum being radiated slowly, so relative differences are amplified.
+(iii) The $\varepsilon\to0$ offsets $a$ are $+5$ to $+8\%$ for the cap energy and $-10$ to
+$-13\%$ for $J_z$. Gate C requires them to be discretisation error, shrinking with
+resolution: the fine pair decides it. (iv) Both codes lose the same EM energy to the
+grid (2.5--2.8\% by $t=4$). ADM $M$ and $J_z$ hold to 1.5\% and 2.7\% up to $t=4$.
 
 \subsection{Recommended next steps}
 
