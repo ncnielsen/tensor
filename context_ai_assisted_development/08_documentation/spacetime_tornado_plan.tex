@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{5 December 2026 (version 2.28: Gate B with wave-zone radiation)}
+\date{6 December 2026 (version 2.29: Gate B passed at linear order)}
 
 \begin{document}
 \maketitle
@@ -928,6 +928,11 @@ repositories.
         dissipation, periodic or Sommerfeld boundaries. Standard test problems
         Z1 (robust stability) and Z3 (gauge wave) pass, then Z2 (linear wave)
         and Z5 (agreement with the ADM code) (Section~\ref{sec:z4cgrid}).
+  \item \textbf{December 2026 --- Gate B passed (M4b).} \texttt{solver::radiation}
+        computes the wave-zone radiation from the source integral. With it the
+        Phase B runs decide P1--P6: nothing is stored after pumping at linear
+        order, cycles reinforce each other when firing is fast, and the radiation
+        is not a clean rotating mode (Section~\ref{sec:gateb}).
 \end{itemize}
 
 \subsection{Current state}
@@ -996,8 +1001,9 @@ M2 Linear code & Done: Maxwell and linearized gravity, tests L1, L4, L5. & 100\%
 M3 Linear diagnostics & Done: fluxes through spheres, Poisson solver,
   gauge-consistent initial data; L2, L3, D1, D2 pass. & 100\% \\
 M4 Phase B runs & M4a done: injection, interaction source, polar-cap fluxes,
-  frame-dragging probe, tested. M4b: the nine protocol runs execute in the
-  background (about 7 hours on 7 cores); analysis follows. & 30\% \\
+  frame-dragging probe, tested. M4b done: protocol runs with wave-zone
+  radiation from the source integral; Gate B passed at linear order (6 December
+  2026). & 100\% \\
 M5 Z4c/BSSN & M5a done: equations verified against ADM identities. M5b done:
   evolution on the grid; Z1 (robust stability), Z2 (linear wave, order 3.96),
   Z3 (gauge wave, order 3.89) and Z5 (Z4c vs.\ ADM, order 3.90) pass.
@@ -1541,10 +1547,9 @@ $b=2$ & $6.7\times10^{-5}$ & $+6.4\times10^{-6}$ & $+0.20$ & --- \\
   \item \textbf{P3 supported for $K=2$:} $C_2=1.76$ for fast firing
         ($N\Delta t=3<2R=6$) against $C_2=1.24$ for slow firing ($N\Delta t=12>2R$):
         successive cycles reinforce each other only when the pattern repeats faster
-        than light crosses the ring. $C_3=23.5$ is \emph{suspect}: 17\% of its energy
-        arrives at very early retarded time, where the baseline has little, which
-        may come from spurious overlaps near the box boundary. A rerun counting
-        only sources inside $|x|<R+3$ tests this.
+        than light crosses the ring. $C_3=23.5$ was suspected of coming from
+        spurious overlaps near the box boundary; the inner-region check below
+        rules this out.
   \item \textbf{P6 mixed:} $J\Omega/E$ is mostly positive (co-rotating) but far
         below $m=2$, near zero for $K=2$ and negative for $b=0$; the radiation is not
         a clean rotating mode.
@@ -1552,16 +1557,59 @@ $b=2$ & $6.7\times10^{-5}$ & $+6.4\times10^{-6}$ & $+0.20$ & --- \\
         (baseline, amplitude 1).
 \end{itemize}
 
+\paragraph{Inner-region check (6 December 2026).} $K=3$ and the baseline were
+rerun with a second accumulator that counts only sources inside $|x|<R+3$:
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Run & $E_{\mathrm{rad}}$ (all) & $E_{\mathrm{rad}}$ (inner) & $J\Omega/E$ (all) & $J\Omega/E$ (inner) \\
+\midrule
+baseline & $7.9\times10^{-5}$ & $1.44\times10^{-4}$ & $+0.30$ & $+0.38$ \\
+$K=3$    & $5.56\times10^{-3}$ & $6.27\times10^{-3}$ & $+0.12$ & $+0.21$ \\
+\midrule
+$C_3$    & $23.5$ & $14.5$ & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+Removing the outer sources \emph{raises} the radiated energy, so they do not
+create the $K=3$ signal. (Cutting the region is not exact: a truncated stress
+tensor is not conserved, which roughly doubles the baseline. The two columns
+bracket the answer.) The $K=3$ energy arrives mostly at $u=7.6$--$10.7$, peaking at
+$u=9.6$, just after the last firing at $t=8.25$, and only 2\% arrives at $u<0$. This
+is build-up over the cycles, not an early artifact. $C_3\approx15$--$24$ exceeds
+$K=3$, the bound for repeating one source coherently. The reason is that
+$T^{\mathrm{int}}$ counts interactions between \emph{all} packets present at once,
+so packets from different cycles also interact. The number of such pairs, and
+hence the source, grows faster than $K$.
+
+\paragraph{Gate B decision (6 December 2026): passed at linear order.}
+\begin{itemize}
+  \item P1 confirmed; P5 confirmed ($\mathcal S_1\to0$: nothing is stored after
+        pumping at linear order).
+  \item P3 confirmed: radiation grows faster than linearly with the number of
+        cycles when the pattern repeats faster than light crosses the ring
+        ($C_2=1.76$, $C_3\approx15$--$24$; slow firing $C_2=1.24$). The magnitude of
+        $C_3$ is uncertain by a factor of about 1.6.
+  \item P4 (H2) supported in sign: the frame dragging is co-rotating and grows
+        while pumping, sourced by the stored EM angular momentum.
+  \item P6 (H1 as a clean $m=2$ rotating mode) \emph{refuted}: $J\Omega/E$ is
+        $+0.1$ to $+0.4$ in most runs, not 1, and negative for $b=0$.
+  \item Consequence: at linear order nothing remains after pumping, so the open
+        question is the nonlinear storage $Q_2$. That needs Phase C (Gate C:
+        validated nonlinear code, small-$\eps$ agreement with Phase B).
+\end{itemize}
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
-  \item M4b: analyse the Phase B runs (running in the background) against
-        predictions P1--P6; Gate B.
   \item M5: the Teukolsky-wave test (Z4) remains.
   \item X1: the small-amplitude comparison of the coupled nonlinear code with
         the linear code (gauge-invariant observables).
-  \item Gate B (Section~\ref{sec:gateb}): wave-zone radiation from the source
-        integral in retarded time; then P3, P5, P6 and a new Gate B decision.
+  \item Phase C: the coupled Einstein--Maxwell evolution of the Phase B protocol at
+        small $\eps$, compared with the linear results (Gate C).
+  \item Parallelise the radiation accumulator (it is serial and now dominates
+        the run time).
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 
