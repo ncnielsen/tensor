@@ -20,13 +20,17 @@ Reads simulation/results/phase_c/summary.csv and the per-run time series.
 5. EM energy budget: the light's energy inside the ADM sphere lost to grid
    dissipation by T_CONS (column em_energy, if present).
 
-Usage: python3 -I simulation/tools/phase_c_gatec.py [suffix]   (suffix "_coarse" default)
+6. The same comparison for the fixed-frequency fluxes (ffi_summary.csv) at
+   each cut-off omega0; Gate C uses the caps at omega0 = 1, omega0 = 2 as check.
+
+Usage: python3 -I simulation/tools/phase_c_gatec.py [suffix] [dir]
+   (suffix "_coarse" default; dir simulation/results/phase_c/ default)
 """
 import csv
 import sys
 
-DIR = "simulation/results/phase_c/"
 SUFFIX = sys.argv[1] if len(sys.argv) > 1 else "_coarse"
+DIR = (sys.argv[2].rstrip("/") + "/") if len(sys.argv) > 2 else "simulation/results/phase_c/"
 AMPS = ["0.03", "0.042426", "0.06"]
 LIN_AMP = "0.042426"
 RING = 3.0
@@ -50,14 +54,24 @@ def series(name):
         return None
 
 
-s = summary()
-lin = s.get("lin_base_a" + LIN_AMP + SUFFIX)
-print(f"Phase C, grid '{SUFFIX or 'fine'}'")
-if lin is None:
-    print("  linear run missing")
-for key, label in [("E_rad", "E full"), ("E_caps", "E caps"), ("J_rad", "J full"), ("J_caps", "J caps")]:
-    if lin is None:
-        break
+def ffi_summary():
+    """{name: {omega0: [rows per radius]}} from ffi_summary.csv."""
+    rows = {}
+    try:
+        for r in csv.DictReader(open(DIR + "ffi_summary.csv")):
+            rows.setdefault(r["name"], {}).setdefault(r["omega0"], []).append(r)
+    except FileNotFoundError:
+        pass
+    return rows
+
+
+def compare(s, lin, keys, title):
+    print(title)
+    for key, label in keys:
+        compare_key(s, lin, key, label)
+
+
+def compare_key(s, lin, key, label):
     for k, lrow in enumerate(lin):
         radius = lrow["radius"]
         d = []
@@ -78,6 +92,25 @@ for key, label in [("E_rad", "E full"), ("E_caps", "E caps"), ("J_rad", "J full"
             b = sum((e - me) * (v - md) for e, v in zip(eps, d)) / sum((e - me) ** 2 for e in eps)
             ratio += f"; fit a = {md - b * me:+.4f}, b = {b:+.2f}"
         print(f"  {label:6} R = {radius}: linear {float(lrow[key]):.4e} at A = {LIN_AMP}; nonlinear/linear − 1 = {txt}{ratio}")
+
+
+s = summary()
+lin = s.get("lin_base_a" + LIN_AMP + SUFFIX)
+print(f"Phase C, grid '{SUFFIX or 'fine'}', {DIR}")
+if lin is None:
+    print("  linear run missing")
+else:
+    compare(s, lin, [("E_rad", "E full"), ("E_caps", "E caps"), ("J_rad", "J full"), ("J_caps", "J caps")], " time domain:")
+f = ffi_summary()
+lin_f = f.get("lin_base_a" + LIN_AMP + SUFFIX, {})
+for w0, lrows in lin_f.items():
+    # reshape to {name: rows} for this omega0, with M_ctt from summary.csv for the fit
+    sw = {}
+    for a in AMPS:
+        nm = "base_a" + a + SUFFIX
+        if nm in f and w0 in f[nm]:
+            sw[nm] = [dict(r, M_ctt=s[nm][0]["M_ctt"]) for r in f[nm][w0]] if nm in s else f[nm][w0]
+    compare(sw, lrows, [("E_ffi", "E full"), ("E_caps_ffi", "E caps"), ("J_ffi", "J full"), ("J_caps_ffi", "J caps")], f" FFI, omega0 = {w0}:")
 
 print()
 for a in AMPS:

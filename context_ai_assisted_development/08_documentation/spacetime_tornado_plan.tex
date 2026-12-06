@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.46: Phase C stores $\Psi_4$; fixed-frequency fluxes; runs to $t=24$)}
+\date{6 December 2026 (version 2.47: Gate C evaluation of the fixed-frequency fluxes; full rerun under way)}
 
 \begin{document}
 \maketitle
@@ -2052,6 +2052,11 @@ $\omega_0$ for the cap energy. At $h=0.3$ (5 points per wavelength) that ratio i
 at $h=0.2$ it was 2\%. (iii) With the longer run, time-domain $J_z$ is pure drift
 ($-85\%$). FFI $J_z$ on the caps is stable for $\omega_0\ge1$. Gate C will use the
 caps and $\omega_0=1$, with $\omega_0=2$ as the check.
+The evaluation script (\texttt{phase\_c\_gatec.py}) now repeats the comparison and the
+$a+b\varepsilon$ fit for the FFI fluxes at every cut-off, next to the time-domain ones.
+It also reports the EM energy lost by $t=4$, now recorded in both codes: at
+$h=0.3$ it is 11.9\% (nonlinear) and 11.6\% (linear), the same within their
+differences, as assumed above.
 
 \subsection{Recommended next steps}
 
