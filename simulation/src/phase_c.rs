@@ -100,7 +100,8 @@ pub struct PhaseCResult {
     pub angular_momentum: Vec<f64>,
     pub energy_caps: Vec<f64>,
     pub angular_momentum_caps: Vec<f64>,
-    /// ADM mass of the initial data from the CTT solve (Gauss's law).
+    /// ADM mass of the initial data: from the CTT solve (Gauss's law) in the
+    /// nonlinear run, the first ADM sample in the linear run.
     pub initial_mass: f64,
     pub ctt_iterations: usize,
     pub n: usize,
@@ -148,28 +149,33 @@ fn sample_psi4(w: &[f64], n: usize, h: f64, sphere: &SphereQuadrature) -> Vec<[f
         .collect()
 }
 
-/// Execute a run. `log` receives progress lines.
-pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
-    let (mut g, initial_mass, ctt_iterations) = initial_grid(cfg);
-    let n = g.n();
-    let h = g.h();
-    log(&format!("n = {n}, h = {h:.4}, CTT iterations {ctt_iterations}, M_ADM(data) = {initial_mass:.6e}"));
-    let dt = 0.25 * h;
-    let steps = (cfg.t_end / dt).round() as usize;
-    let mut full: Vec<Psi4Flux> = cfg.radii.iter().map(|&r| Psi4Flux::new(SphereQuadrature::new(r, cfg.n_theta))).collect();
-    let mut caps: Vec<Psi4Flux> =
-        cfg.radii.iter().map(|&r| Psi4Flux::new(SphereQuadrature::new(r, cfg.n_theta).polar_caps(cfg.cap_cos))).collect();
-    let mut samples = Vec::new();
-    for step in 0..=steps {
-        let t = step as f64 * dt;
+/// Ψ₄ fluxes and the slow observables, shared by the nonlinear and the linear run.
+struct Recorder {
+    full: Vec<Psi4Flux>,
+    caps: Vec<Psi4Flux>,
+    samples: Vec<Sample>,
+}
+
+impl Recorder {
+    fn new(cfg: &PhaseCConfig) -> Self {
+        Self {
+            full: cfg.radii.iter().map(|&r| Psi4Flux::new(SphereQuadrature::new(r, cfg.n_theta))).collect(),
+            caps: cfg.radii.iter().map(|&r| Psi4Flux::new(SphereQuadrature::new(r, cfg.n_theta).polar_caps(cfg.cap_cos))).collect(),
+            samples: Vec::new(),
+        }
+    }
+
+    /// Record step `step` at time t from the 3+1 grid `g` (Θ and α as stored).
+    fn record(&mut self, cfg: &PhaseCConfig, g: &Z4cGrid, step: usize, steps: usize, t: f64, dt: f64) {
+        let (n, h) = (g.n(), g.h());
         let w = g.weyl_fields();
         let mut s = Sample { t, ..Sample::default() };
+        let ddt = if step == 0 { 0.0 } else { dt };
         for k in 0..cfg.radii.len() {
-            let ddt = if step == 0 { 0.0 } else { dt };
-            let vals = sample_psi4(&w, n, h, &full[k].sphere);
-            let (p, tq) = full[k].add(&vals, ddt);
-            let vals_caps = sample_psi4(&w, n, h, &caps[k].sphere);
-            let (pc, tqc) = caps[k].add(&vals_caps, ddt);
+            let vals = sample_psi4(&w, n, h, &self.full[k].sphere);
+            let (p, tq) = self.full[k].add(&vals, ddt);
+            let vals_caps = sample_psi4(&w, n, h, &self.caps[k].sphere);
+            let (pc, tqc) = self.caps[k].add(&vals_caps, ddt);
             s.power.push(p);
             s.torque.push(tq);
             s.power_caps.push(pc);
@@ -196,30 +202,144 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
             }
             s.theta_rms = (sum / cnt as f64).sqrt();
             s.alpha_min = amin;
-            samples.push(s);
+            self.samples.push(s);
         }
+    }
+
+    fn log_line(&self, step: usize, steps: usize, t: f64) -> String {
+        let last = self.samples.last().unwrap();
+        format!(
+            "step {step}/{steps}, t = {t:.2}, M = {:.6e}, J = {:.4e}, |Θ| = {:.2e}, α_min = {:.6}",
+            last.adm_mass, last.adm_jz, last.theta_rms, last.alpha_min
+        )
+    }
+
+    fn finish(self, initial_mass: f64, ctt_iterations: usize, n: usize, steps: usize) -> PhaseCResult {
+        PhaseCResult {
+            energy: self.full.iter().map(|f| f.energy).collect(),
+            angular_momentum: self.full.iter().map(|f| f.angular_momentum).collect(),
+            energy_caps: self.caps.iter().map(|f| f.energy).collect(),
+            angular_momentum_caps: self.caps.iter().map(|f| f.angular_momentum).collect(),
+            samples: self.samples,
+            initial_mass,
+            ctt_iterations,
+            n,
+            steps,
+        }
+    }
+}
+
+/// Execute a run. `log` receives progress lines.
+pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
+    let (mut g, initial_mass, ctt_iterations) = initial_grid(cfg);
+    let n = g.n();
+    let h = g.h();
+    log(&format!("n = {n}, h = {h:.4}, CTT iterations {ctt_iterations}, M_ADM(data) = {initial_mass:.6e}"));
+    let dt = 0.25 * h;
+    let steps = (cfg.t_end / dt).round() as usize;
+    let mut rec = Recorder::new(cfg);
+    for step in 0..=steps {
+        let t = step as f64 * dt;
+        rec.record(cfg, &g, step, steps, t, dt);
         if step < steps {
             g.step_rk4(dt, &cfg.params, cfg.eps_ko);
         }
         if step % 50 == 0 {
-            let last = samples.last().unwrap();
-            log(&format!(
-                "step {step}/{steps}, t = {t:.2}, M = {:.6e}, J = {:.4e}, |Θ| = {:.2e}, α_min = {:.6}",
-                last.adm_mass, last.adm_jz, last.theta_rms, last.alpha_min
-            ));
+            log(&rec.log_line(step, steps, t));
         }
     }
-    PhaseCResult {
-        samples,
-        energy: full.iter().map(|f| f.energy).collect(),
-        angular_momentum: full.iter().map(|f| f.angular_momentum).collect(),
-        energy_caps: caps.iter().map(|f| f.energy).collect(),
-        angular_momentum_caps: caps.iter().map(|f| f.angular_momentum).collect(),
-        initial_mass,
-        ctt_iterations,
-        n,
-        steps,
+    rec.finish(initial_mass, ctt_iterations, n, steps)
+}
+
+/// The same train in the linear code (Gate C comparison): Maxwell plus
+/// linearized gravity in Lorenz gauge with the total-field source and
+/// consistent gravity data. At every step the metric perturbation is turned
+/// into 3+1 data, γ_ij = δ_ij + h_ij and K_ij = −½(ḣ_ij − ∂_ih_0j − ∂_jh_0i)
+/// with h_μν = h̄_μν − ½η_μν h̄, so that Ψ₄ (gauge invariant at first order) and
+/// the ADM integrals are measured exactly as in the nonlinear run. Θ is
+/// reported as 0; α_min is 1 − ½ max h_00.
+pub fn run_linear(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
+    use solver::linear::{
+        linear_step_rk4, set_consistent_gravity_data, sym_index, GravitySource, LinearBoundary, LinearConfig, LinearGrid,
+        LIN_FIELDS, OFF_H, OFF_P,
+    };
+    let n = cfg.n();
+    let h = cfg.spacing();
+    let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
+    cfg.protocol.fill_linear_grid(&mut lin);
+    let residual = set_consistent_gravity_data(&mut lin, 0.0, GravitySource::Electromagnetic);
+    log(&format!("linear: n = {n}, h = {h:.4}, consistent data (Poisson residual {residual:.1e})"));
+    let lcfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko: cfg.eps_ko };
+    let dt = 0.25 * h;
+    let steps = (cfg.t_end / dt).round() as usize;
+    let mut rec = Recorder::new(cfg);
+    let to_adm = |lin: &LinearGrid| -> Z4cGrid {
+        let raw = lin.raw();
+        let npts = n * n * n;
+        // h_μν and ∂_t h_μν from the trace-reversed fields
+        let lower = |p: usize, off: usize| -> [f64; 10] {
+            let hb = &raw[p * LIN_FIELDS + off..p * LIN_FIELDS + off + 10];
+            let tr = -hb[sym_index(0, 0)] + hb[sym_index(1, 1)] + hb[sym_index(2, 2)] + hb[sym_index(3, 3)];
+            let mut out = [0.0; 10];
+            for mu in 0..4 {
+                for nu in mu..4 {
+                    let eta = if mu != nu { 0.0 } else if mu == 0 { -1.0 } else { 1.0 };
+                    out[sym_index(mu, nu)] = hb[sym_index(mu, nu)] - 0.5 * eta * tr;
+                }
+            }
+            out
+        };
+        let hh: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_H)).collect();
+        let hd: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_P)).collect();
+        let idx = |x: [f64; 3]| {
+            let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
+            (i(x[0]) * n + i(x[1])) * n + i(x[2])
+        };
+        // ∂_i h_0j, 4th order (2nd order one cell from the edge, 0 on the edge)
+        let d_h0 = |p: usize, i: usize, j: usize| -> f64 {
+            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+            let c = [ix, iy, iz][i];
+            let at = |s: isize| {
+                let mut q = [ix as isize, iy as isize, iz as isize];
+                q[i] += s;
+                hh[((q[0] as usize) * n + q[1] as usize) * n + q[2] as usize][sym_index(0, j + 1)]
+            };
+            if c >= 2 && c + 2 < n {
+                (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * h)
+            } else if c >= 1 && c + 1 < n {
+                (at(1) - at(-1)) / (2.0 * h)
+            } else {
+                0.0
+            }
+        };
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| {
+            let p = idx(x);
+            let mut gam = [0.0; 6];
+            let mut k = [0.0; 6];
+            for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
+                let delta = if i == j { 1.0 } else { 0.0 };
+                gam[c] = delta + hh[p][sym_index(i + 1, j + 1)];
+                k[c] = -0.5 * (hd[p][sym_index(i + 1, j + 1)] - d_h0(p, i, j) - d_h0(p, j, i));
+            }
+            let alpha = 1.0 - 0.5 * hh[p][sym_index(0, 0)];
+            (gam, k, alpha, [0.0; 3])
+        });
+        g
+    };
+    for step in 0..=steps {
+        let t = step as f64 * dt;
+        let g = to_adm(&lin);
+        rec.record(cfg, &g, step, steps, t, dt);
+        if step < steps {
+            linear_step_rk4(&mut lin, t, dt, &lcfg);
+        }
+        if step % 50 == 0 {
+            log(&rec.log_line(step, steps, t));
+        }
     }
+    let initial_mass = rec.samples[0].adm_mass;
+    rec.finish(initial_mass, 0, n, steps)
 }
 
 #[cfg(test)]
@@ -251,5 +371,13 @@ mod tests {
         assert!((first.adm_mass / r.initial_mass - 1.0).abs() < 0.05, "ADM mass vs CTT mass");
         assert!((last.adm_mass / first.adm_mass - 1.0).abs() < 0.01, "mass not conserved");
         assert!(first.adm_jz > 0.0, "the train carries positive J_z (b > 0)");
+        // The linear code on the same train: same ADM mass and J_z at first
+        // order (relative difference O(ε) ≈ 0.2% plus truncation).
+        let rl = run_linear(&cfg, |l| println!("   {l}"));
+        let fl = &rl.samples[0];
+        println!("linear: M_ADM(0) = {:.6e}, J(0) = {:.4e}; relative to nonlinear: {:.2e}, {:.2e}",
+            fl.adm_mass, fl.adm_jz, fl.adm_mass / first.adm_mass - 1.0, fl.adm_jz / first.adm_jz - 1.0);
+        assert!((fl.adm_mass / first.adm_mass - 1.0).abs() < 0.02, "linear vs nonlinear mass");
+        assert!((fl.adm_jz / first.adm_jz - 1.0).abs() < 0.02, "linear vs nonlinear J_z");
     }
 }

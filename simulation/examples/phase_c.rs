@@ -3,17 +3,19 @@
 //!
 //! Usage: `cargo run --release -p simulation --example phase_c -- <name>...`
 //! Names: `base_a<A>` (baseline protocol at field amplitude A, e.g. base_a0.03),
-//! with the optional suffix `_coarse` (h = 0.2 instead of λ/10 = 0.15).
+//! with the optional suffix `_coarse` (h = 0.2 instead of λ/10 = 0.15), and
+//! the optional prefix `lin_` for the same train in the linear code (Gate C).
 //!
 //! Each run writes `simulation/results/phase_c/<name>.csv` (time series) and
 //! appends one line to `simulation/results/phase_c/summary.csv`.
 
-use simulation::phase_c::{run, PhaseCConfig};
+use simulation::phase_c::{run, run_linear, PhaseCConfig};
 use std::fs;
 use std::io::Write;
 use std::time::Instant;
 
 fn config(name: &str) -> PhaseCConfig {
+    let name = name.strip_prefix("lin_").unwrap_or(name);
     let (stem, coarse) = match name.strip_suffix("_coarse") {
         Some(s) => (s, true),
         None => (name, false),
@@ -33,7 +35,11 @@ fn main() -> std::io::Result<()> {
         let cfg = config(&name);
         let start = Instant::now();
         println!("== {name}: n = {}, h = {:.4}, ε ≈ M/R (see log)", cfg.n(), cfg.spacing());
-        let r = run(&cfg, |l| println!("   [{name}] {l}"));
+        let r = if name.starts_with("lin_") {
+            run_linear(&cfg, |l| println!("   [{name}] {l}"))
+        } else {
+            run(&cfg, |l| println!("   [{name}] {l}"))
+        };
         let mut f = fs::File::create(format!("{dir}/{name}.csv"))?;
         let mut head = String::from("t,adm_mass,adm_jz,theta_rms,alpha_min");
         for r_in in &cfg.inner_radii {
