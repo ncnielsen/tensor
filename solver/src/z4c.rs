@@ -190,9 +190,13 @@ pub fn ricci_conformal(
     dgam: &[[f64; 3]; 3],
 ) -> [f64; 6] {
     let gi = inverse(gt);
-    let g = |i: usize, j: usize| gt[sym6(i, j)];
-    let ginv = |i: usize, j: usize| gi[sym6(i, j)];
-    let dg = |k: usize, i: usize, j: usize| dgt[k][sym6(i, j)];
+    // Full 3×3 copies: the closures then index arrays instead of branching
+    // through sym6 in the inner loops (same values, same arithmetic).
+    let (gm, gim) = (full(gt), full(&gi));
+    let dgm = [full(&dgt[0]), full(&dgt[1]), full(&dgt[2])];
+    let g = |i: usize, j: usize| gm[3 * i + j];
+    let ginv = |i: usize, j: usize| gim[3 * i + j];
+    let dg = |k: usize, i: usize, j: usize| dgm[k][3 * i + j];
     // Γ̃_kij (first index lowered) and Γ̃^k_ij
     let mut c_low = [[[0.0; 3]; 3]; 3];
     for k in 0..3 {
@@ -225,7 +229,7 @@ pub fn ricci_conformal(
         let mut r = 0.0;
         for l in 0..3 {
             for m in 0..3 {
-                r -= 0.5 * ginv(l, m) * ddgt[l * 3 + m][sym6(i, j)];
+                r -= 0.5 * ginv(l, m) * ddgt[l * 3 + m][c];
             }
         }
         for k in 0..3 {
@@ -346,10 +350,13 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
     let ktr = khat + 2.0 * theta;
     let gi = inverse(&gt);
-    let g = |i: usize, j: usize| gt[sym6(i, j)];
-    let ginv = |i: usize, j: usize| gi[sym6(i, j)];
-    let a = |i: usize, j: usize| at[sym6(i, j)];
-    let dg = |k: usize, i: usize, j: usize| d.dgt[k][sym6(i, j)];
+    // Full 3×3 copies (see ricci_conformal).
+    let (gm, gim, am) = (full(&gt), full(&gi), full(&at));
+    let dgm = [full(&d.dgt[0]), full(&d.dgt[1]), full(&d.dgt[2])];
+    let g = |i: usize, j: usize| gm[3 * i + j];
+    let ginv = |i: usize, j: usize| gim[3 * i + j];
+    let a = |i: usize, j: usize| am[3 * i + j];
+    let dg = |k: usize, i: usize, j: usize| dgm[k][3 * i + j];
 
     // Conformal Christoffels Γ̃^k_ij and Γ̃^i_d
     let mut cu = [[[0.0; 3]; 3]; 3];
@@ -368,9 +375,9 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     let dchi = d.dchi;
     let mut cphys = [[[0.0; 3]; 3]; 3];
     for k in 0..3 {
+        let up: f64 = (0..3).map(|l| ginv(k, l) * dchi[l]).sum();
         for i in 0..3 {
             for j in 0..3 {
-                let up: f64 = (0..3).map(|l| ginv(k, l) * dchi[l]).sum();
                 let del = |x: usize, y: usize| if x == y { 1.0 } else { 0.0 };
                 cphys[k][i][j] = cu[k][i][j] - (del(k, i) * dchi[j] + del(k, j) * dchi[i] - g(i, j) * up) / (2.0 * chi);
             }

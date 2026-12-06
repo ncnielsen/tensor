@@ -173,8 +173,23 @@ impl Z4cGrid {
         }
     }
 
+    /// Distance in `data` between neighbours along `axis`.
+    #[inline]
+    fn axis_stride(&self, axis: usize) -> usize {
+        match axis {
+            0 => self.n * self.n * self.stride,
+            1 => self.n * self.stride,
+            _ => self.stride,
+        }
+    }
+
     #[inline]
     fn at(&self, ix: usize, iy: usize, iz: usize, axis: usize, k: isize, f: usize) -> f64 {
+        if self.boundary == Z4cBoundary::Sommerfeld {
+            // Interior stencils never leave the grid: a plain offset.
+            let i = self.base(ix, iy, iz) as isize + k * self.axis_stride(axis) as isize;
+            return self.data[i as usize + f];
+        }
         let (x, y, z) = self.shifted(ix, iy, iz, axis, k);
         self.data[self.base(x, y, z) + f]
     }
@@ -194,6 +209,23 @@ impl Z4cGrid {
         } else {
             let w = [1.0, -8.0, 0.0, 8.0, -1.0];
             let mut s = 0.0;
+            if self.boundary == Z4cBoundary::Sommerfeld {
+                let b0 = self.base(ix, iy, iz) as isize + f as isize;
+                let (sa, sb) = (self.axis_stride(a) as isize, self.axis_stride(b) as isize);
+                for (i, wi) in w.iter().enumerate() {
+                    if *wi == 0.0 {
+                        continue;
+                    }
+                    let bi = b0 + (i as isize - 2) * sa;
+                    for (j, wj) in w.iter().enumerate() {
+                        if *wj == 0.0 {
+                            continue;
+                        }
+                        s += wi * wj * self.data[(bi + (j as isize - 2) * sb) as usize];
+                    }
+                }
+                return s / (144.0 * h2);
+            }
             for (i, wi) in w.iter().enumerate() {
                 if *wi == 0.0 {
                     continue;
