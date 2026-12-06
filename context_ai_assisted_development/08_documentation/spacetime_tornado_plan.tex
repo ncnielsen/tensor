@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.38: Phase C runs and linear comparison under way)}
+\date{6 December 2026 (version 2.39: faster Z4c right-hand side; Phase C runs under way)}
 
 \begin{document}
 \maketitle
@@ -1822,17 +1822,27 @@ estimate of 1--2 hours per run above was too low: a run at $h=0.2$ takes about
 2.3 hours, one at $h=0.15$ about 4.5 hours. The queue was reordered to deliver
 the $\eps$-scaling first: $A=0.0424$, $0.03$, $0.06$ at $h=0.2$ (strengths
 1:$\tfrac12$:2, i.e.\ $\eps\approx1,2,4\times10^{-3}$), the linear run at $h=0.2$, then
-$A=0.0424$ and its linear partner at $h=0.15$ for the resolution check. Speeding
-up the right-hand side (fewer repeated stencil lookups, fused RK4 stages) is
-now worth doing before Phase D.
+$A=0.0424$ and its linear partner at $h=0.15$ for the resolution check.
+
+\paragraph{A faster right-hand side.} Timing the parts showed that the pointwise
+Z4c algebra took about half of each evaluation, much of it spent in inner loops
+that looked up symmetric components through a branching index function. The
+symmetric tensors are now expanded once per point into full $3\times3$ arrays, and a
+loop-invariant sum is hoisted out of a triple loop. On the Sommerfeld grid,
+neighbouring points are reached by plain offsets instead of recomputed 3D
+indices. Arithmetic and its order are unchanged, so the state after two steps is
+bitwise identical. Pointwise algebra: 1.26\,s $\to$ 0.64\,s per pass; RK4 step at
+$n=57$ on one thread: 12.2\,s $\to$ about 8.4\,s. The queue was restarted with the
+faster code, about 9--10 hours in all. Further gains would need restructuring
+(e.g.\ applying dissipation and computing derivatives in sweeps along grid
+lines). That is left until the scans of Phase D make it necessary.
 
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Phase C baseline runs at three strengths and the linear comparison
         (Gate C).
-  \item Analyse the Phase C queue (about 13 hours) against Gate C.
-  \item Speed up the Z4c--Maxwell right-hand side.
+  \item Analyse the Phase C queue (about 9--10 hours) against Gate C.
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 
