@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.32: $\Psi_4$ extraction (D3))}
+\date{6 December 2026 (version 2.33: radiated energy and angular momentum from $\Psi_4$)}
 
 \begin{document}
 \maketitle
@@ -946,7 +946,8 @@ repositories.
         (Section~\ref{sec:x1}).
   \item \textbf{December 2026 --- $\Psi_4$ (D3).} The nonlinear code measures
         gravitational radiation through the Weyl scalar $\Psi_4$, tested against
-        the Teukolsky wave (Section~\ref{sec:z4cgrid}).
+        the Teukolsky wave, and from it the radiated energy and angular momentum
+        (Section~\ref{sec:z4cgrid}).
 \end{itemize}
 
 \subsection{Current state}
@@ -967,7 +968,7 @@ Component & Content & Tests \\
   $\mathcal H$ with matter & included below \\
 \texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
   KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 88 pass (solver total) \\
+  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 90 pass (solver total) \\
 \texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
   Ricci tensor, pointwise Z4c right-hand side & included above \\
 \texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
@@ -1036,8 +1037,9 @@ M7 Initial data & Done: time-symmetric data (I1, I2) and data with momentum
 M8 Diagnostics & Hamiltonian and momentum constraints, and flux integrals for
   the linear fields (EM, GW energy and $J_z$) exist. $\Psi_4$ extraction from the
   nonlinear code (D3) passes against the Teukolsky wave; radius independence,
-  mode decomposition with spin-weighted harmonics and the energy and $J$
-  integrals of $\Psi_4$ remain. & 45\% \\
+  energy, angular momentum and spin-weighted modes from $\Psi_4$ tested on a
+  circular binary. Remaining: radius independence (D3), ADM mass (D4),
+  quasi-local $J$ (D5), D6. & 60\% \\
 M9 Runner & Not started (March prototype had one; not carried over). & 0\% \\
 M10 Science runs & X1 passes (Section~\ref{sec:x1}). & 10\% \\
 \bottomrule
@@ -1271,6 +1273,24 @@ $|\Psi_4|=2|E_{ij}\bar m^i\bar m^j|$. Measured: 1.0037, against about 0 for the
 wrong sign of $B$. The 0.4\% excess is the near-zone part at $R=2$. That fixes
 the sign convention. Still open in D3: independence of the extraction radius
 after $1/r$ scaling, which needs a larger box and belongs to the Phase C setup.
+
+\paragraph{Energy, angular momentum and modes from $\Psi_4$ (M8).}
+\texttt{Psi4Flux} integrates $\Psi_4$ twice in time on a sphere and returns
+$\dd E/\dd t=(r^2/16\pi)\oint|\int\Psi_4|^2\dd\Omega$ and
+$\dd J_z/\dd t=-(r^2/16\pi)\,\mathrm{Re}\oint\overline{\int\Psi_4}\,\pd_\phi\iint\Psi_4\,\dd\Omega$
+(Ruiz et al.\ 2008); \texttt{spin\_weighted\_ylm} and \texttt{psi4\_mode} give the
+$_{-2}Y_{\ell m}$ modes. The harmonics are orthonormal under the sphere quadrature
+to $10^{-12}$ and match the closed forms of $_{-2}Y_{20}$ and $_{-2}Y_{22}$. Test: a
+circular binary in the quadrupole approximation, switched on smoothly, seen at
+$r=100$. Steady-state power $P/P_{\mathrm{exact}}=0.99993$ against
+$\tfrac{32}{5}\mu^2a^4\omega^6$, and $(\dd J_z/\dd t)\,\omega/P=0.99997$, positive for
+counter-clockwise rotation. The signal is entirely $\ell=2$, $|m|=2$. The quantities in
+these formulas are quadratic in $\Psi_4$, so they do not depend on the sign
+convention of $\Psi_4$ or $\bar m$; the sign of $J_z$ is a genuine check. A first
+envelope with a jump in its second derivative left constant offsets in
+$\int\Psi_4$, making the power oscillate by $\pm12\%$. Such offsets are the known
+weakness of time-integrating $\Psi_4$: the integrals must start before the wave
+arrives.
 
 \noindent
 \emph{Reading the robust-stability test.} Within the first crossing time the
@@ -1704,8 +1724,9 @@ hence the source, grows faster than $K$.
 \begin{enumerate}
   \item Phase C: the coupled Einstein--Maxwell evolution of the Phase B protocol at
         small $\eps$, compared with the linear results (Gate C).
-  \item M8: spin-weighted modes of $\Psi_4$ and the radiated energy and angular
-        momentum from its time integrals; radius independence (rest of D3).
+  \item Phase C setup: the Phase B protocol (packet injection on the curved
+        slice) in the nonlinear code, with $\Psi_4$ extraction at several radii
+        (rest of D3).
   \item Optionally add the near-zone correction to the Sommerfeld condition
         (see Section~\ref{sec:sommerfeld}).
 
@@ -1724,6 +1745,11 @@ hence the source, grows faster than $K$.
         Einstein's Equations on the Computer}, Cambridge (2010); and
         \emph{Numerical Relativity: Starting from Scratch}, Cambridge (2021).
   \item E.~Gourgoulhon, \emph{3+1 Formalism in General Relativity}, Springer (2012).
+  \item S.\,A.~Teukolsky, Linearized quadrupole waves in general relativity and the
+        motion of test particles, Phys.\ Rev.\ D 26, 745 (1982): test Z4.
+  \item M.~Ruiz, M.~Alcubierre, D.~N\'u\~nez, R.~Takahashi, Multipole expansions for
+        energy and momenta carried by gravitational waves, Gen.\ Rel.\ Grav.\ 40,
+        1705 (2008): energy and angular momentum from $\Psi_4$.
   \item C.\,W.~Misner, K.\,S.~Thorne, J.\,A.~Wheeler, \emph{Gravitation} (1973):
         linearized gravity, geons, gravitational-wave stress--energy.
   \item S.~Carroll, \emph{Spacetime and Geometry} (2004): linearized gravity,

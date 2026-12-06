@@ -109,3 +109,242 @@ pub fn psi4_from_eb(e: &[f64; 6], b: &[f64; 6], x: [f64; 3]) -> [f64; 2] {
 pub fn electric_part(e: &[f64; 6], x: [f64; 3]) -> [f64; 2] {
     psi4_from_eb(e, &[0.0; 6], x)
 }
+
+// ---------------------------------------------------------------------------
+// Modes and radiated energy and angular momentum
+// ---------------------------------------------------------------------------
+
+fn factorial(n: i64) -> f64 {
+    (1..=n).map(|k| k as f64).product()
+}
+
+/// Spin-weighted spherical harmonic ₛY_lm(θ, φ) (Goldberg et al. 1967, the
+/// convention of numerical relativity, e.g. ₋₂Y₂₀ = ¼√(15/2π) sin²θ).
+/// Returns (Re, Im).
+pub fn spin_weighted_ylm(s: i64, l: i64, m: i64, theta: f64, phi: f64) -> [f64; 2] {
+    assert!(l >= s.abs() && m.abs() <= l);
+    // ₛY_lm = (−1)^s √((2l+1)/4π) d^l_{m,−s}(θ) e^{imφ}
+    let ms = -s;
+    let (c, sn) = ((0.5 * theta).cos(), (0.5 * theta).sin());
+    let pre = ((factorial(l + m) * factorial(l - m) * factorial(l + ms) * factorial(l - ms)) as f64).sqrt();
+    let mut d = 0.0;
+    for k in 0.max(m - ms)..=(l + m).min(l - ms) {
+        let den = factorial(l + m - k) * factorial(l - ms - k) * factorial(k) * factorial(k + ms - m);
+        let sign = if (k + ms - m) % 2 == 0 { 1.0 } else { -1.0 };
+        d += sign * pre / den * c.powi((2 * l + m - ms - 2 * k) as i32) * sn.powi((2 * k + ms - m) as i32);
+    }
+    let sgn = if s % 2 == 0 { 1.0 } else { -1.0 };
+    let a = sgn * ((2 * l + 1) as f64 / (4.0 * std::f64::consts::PI)).sqrt() * d;
+    [a * (m as f64 * phi).cos(), a * (m as f64 * phi).sin()]
+}
+
+/// Mode coefficient ∮ Ψ₄ conj(₋₂Y_lm) dΩ of values at the nodes of `sphere`.
+pub fn psi4_mode(sphere: &crate::sphere::SphereQuadrature, psi4: &[[f64; 2]], l: i64, m: i64) -> [f64; 2] {
+    let mut c = [0.0; 2];
+    for (q, p) in sphere.nodes.iter().zip(psi4) {
+        let y = spin_weighted_ylm(-2, l, m, q.theta, q.phi);
+        // p · conj(y)
+        c[0] += q.weight * (p[0] * y[0] + p[1] * y[1]);
+        c[1] += q.weight * (p[1] * y[0] - p[0] * y[1]);
+    }
+    c
+}
+
+/// Radiated energy and angular momentum through a sphere from Ψ₄ sampled in
+/// time (Ruiz et al. 2008):
+/// ```text
+///   dE/dt   =  (r²/16π) ∮ |∫Ψ₄ dt|² dΩ,
+///   dJ_z/dt = −(r²/16π) Re ∮ conj(∫Ψ₄ dt) ∂_φ(∬Ψ₄ dt dt′) dΩ.
+/// ```
+/// The time integrals start at zero, so Ψ₄ must start at zero (the wave must
+/// not yet have reached the sphere). Trapezoidal rule in time; ∂_φ spectral
+/// along each ring of the quadrature.
+#[derive(Debug, Clone)]
+pub struct Psi4Flux {
+    pub sphere: crate::sphere::SphereQuadrature,
+    prev: Option<Vec<[f64; 2]>>,
+    int1: Vec<[f64; 2]>,
+    int2: Vec<[f64; 2]>,
+    last: (f64, f64),
+    /// Radiated energy and angular momentum so far.
+    pub energy: f64,
+    pub angular_momentum: f64,
+}
+
+impl Psi4Flux {
+    pub fn new(sphere: crate::sphere::SphereQuadrature) -> Self {
+        let n = sphere.nodes.len();
+        Self { sphere, prev: None, int1: vec![[0.0; 2]; n], int2: vec![[0.0; 2]; n], last: (0.0, 0.0), energy: 0.0, angular_momentum: 0.0 }
+    }
+
+    /// Add the next sample (Ψ₄ at every node, a time `dt` after the previous
+    /// one; `dt` is ignored for the first sample). Returns (dE/dt, dJ_z/dt).
+    pub fn add(&mut self, psi4: &[[f64; 2]], dt: f64) -> (f64, f64) {
+        assert_eq!(psi4.len(), self.int1.len());
+        if let Some(prev) = &self.prev {
+            for i in 0..psi4.len() {
+                let old1 = self.int1[i];
+                for c in 0..2 {
+                    self.int1[i][c] += 0.5 * dt * (prev[i][c] + psi4[i][c]);
+                    self.int2[i][c] += 0.5 * dt * (old1[c] + self.int1[i][c]);
+                }
+            }
+        }
+        let r2 = self.sphere.radius * self.sphere.radius;
+        let nphi = self.sphere.n_phi;
+        let mut p = 0.0;
+        let mut tq = 0.0;
+        for ring in 0..self.sphere.n_theta {
+            let base = ring * nphi;
+            let re: Vec<f64> = (0..nphi).map(|k| self.int2[base + k][0]).collect();
+            let im: Vec<f64> = (0..nphi).map(|k| self.int2[base + k][1]).collect();
+            let (dre, dim) = (crate::flux::ring_derivative(&re), crate::flux::ring_derivative(&im));
+            for k in 0..nphi {
+                let q = &self.sphere.nodes[base + k];
+                let a = self.int1[base + k];
+                p += q.weight * (a[0] * a[0] + a[1] * a[1]);
+                // Re(conj(a) · d) = a_re d_re + a_im d_im
+                tq += q.weight * (a[0] * dre[k] + a[1] * dim[k]);
+            }
+        }
+        let power = r2 / (16.0 * std::f64::consts::PI) * p;
+        let torque = -r2 / (16.0 * std::f64::consts::PI) * tq;
+        if self.prev.is_some() {
+            self.energy += 0.5 * dt * (self.last.0 + power);
+            self.angular_momentum += 0.5 * dt * (self.last.1 + torque);
+        }
+        self.last = (power, torque);
+        self.prev = Some(psi4.to_vec());
+        (power, torque)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sphere::SphereQuadrature;
+    use std::f64::consts::PI;
+
+    /// Orthonormality of ₋₂Y_lm under the sphere quadrature, and the known
+    /// closed forms ₋₂Y₂₀ = ¼√(15/2π) sin²θ, ₋₂Y₂₂ = ½√(5/π) cos⁴(θ/2) e^{2iφ}.
+    #[test]
+    fn spin_weighted_harmonics() {
+        let (th, ph) = (0.7, 0.3);
+        let y20 = spin_weighted_ylm(-2, 2, 0, th, ph);
+        assert!((y20[0] - 0.25 * (15.0 / (2.0 * PI)).sqrt() * th.sin().powi(2)).abs() < 1e-14);
+        let y22 = spin_weighted_ylm(-2, 2, 2, th, ph);
+        let a = 0.5 * (5.0 / PI).sqrt() * (0.5 * th).cos().powi(4);
+        assert!((y22[0] - a * (2.0 * ph).cos()).abs() < 1e-14 && (y22[1] - a * (2.0 * ph).sin()).abs() < 1e-14);
+        let sphere = SphereQuadrature::new(1.0, 10);
+        let modes: Vec<(i64, i64)> = (2..=4).flat_map(|l| (-l..=l).map(move |m| (l, m))).collect();
+        for &(l1, m1) in &modes {
+            let vals: Vec<[f64; 2]> = sphere.nodes.iter().map(|q| spin_weighted_ylm(-2, l1, m1, q.theta, q.phi)).collect();
+            for &(l2, m2) in &modes {
+                let c = psi4_mode(&sphere, &vals, l2, m2);
+                let want = if (l1, m1) == (l2, m2) { 1.0 } else { 0.0 };
+                assert!((c[0] - want).abs() < 1e-12 && c[1].abs() < 1e-12, "({l1},{m1})·({l2},{m2}) = {c:?}");
+            }
+        }
+    }
+
+    /// A circular binary in the quadrupole approximation, I_ij = μa² n_i n_j,
+    /// n = (cos ωt, sin ωt, 0), counter-clockwise: far away
+    /// Ψ₄ = −ḧ_ij m̄^i m̄^j = −(2/r) I⁽⁴⁾_ij(t − r) m̄^i m̄^j (as for the outgoing
+    /// Teukolsky wave of the D3 test, Ψ₄ = 2E m̄m̄ with E = −½ḧ). The amplitude
+    /// is switched on smoothly so that Ψ₄ starts from zero. In the steady state
+    /// P = (32/5) μ²a⁴ω⁶ and dJ_z/dt = P/ω > 0. Also checks that Ψ₄ is
+    /// carried by the ℓ = 2, m = ±2 modes.
+    #[test]
+    fn circular_binary_energy_and_angular_momentum() {
+        let (mu, a, w, radius, tau) = (1.0, 1.0, 0.5, 100.0, 20.0);
+        let sphere = SphereQuadrature::new(radius, 12);
+        // envelope: the C⁴ smoothstep e(x) = x⁵(126 − 420x + 540x² − 315x³ + 70x⁴),
+        // x = u/τ, so that Ψ₄ ∝ (e I)⁽⁴⁾ has no delta functions at the ends of the ramp.
+        let coef = [0.0, 0.0, 0.0, 0.0, 0.0, 126.0, -420.0, 540.0, -315.0, 70.0];
+        let env = |u: f64, k: usize| -> f64 {
+            if u <= 0.0 {
+                return 0.0;
+            }
+            if u >= tau {
+                return if k == 0 { 1.0 } else { 0.0 };
+            }
+            let x = u / tau;
+            let mut v = 0.0;
+            for (p, c) in coef.iter().enumerate() {
+                if p >= k {
+                    let fall: f64 = (0..k).map(|j| (p - j) as f64).product();
+                    v += c * fall * x.powi((p - k) as i32);
+                }
+            }
+            v / tau.powi(k as i32)
+        };
+        // I_xx = ½μa²(1 + cos 2ωu), I_yy = ½μa²(1 − cos 2ωu), I_xy = ½μa² sin 2ωu
+        let i_der = |u: f64, k: usize| -> [f64; 6] {
+            let x = 2.0 * w * u;
+            let f = (2.0 * w).powi(k as i32);
+            let (cs, sn) = match k % 4 {
+                0 => (x.cos(), x.sin()),
+                1 => (-x.sin(), x.cos()),
+                2 => (-x.cos(), -x.sin()),
+                _ => (x.sin(), -x.cos()),
+            };
+            let c0 = if k == 0 { 1.0 } else { 0.0 };
+            let s = 0.5 * mu * a * a;
+            [s * (c0 + f * cs), s * f * sn, 0.0, s * (c0 - f * cs), 0.0, 0.0]
+        };
+        let binom = [1.0, 4.0, 6.0, 4.0, 1.0];
+        let i4 = |u: f64| -> [f64; 6] {
+            let mut out = [0.0; 6];
+            for k in 0..=4 {
+                let ik = i_der(u, 4 - k);
+                for c in 0..6 {
+                    out[c] += binom[k] * env(u, k) * ik[c];
+                }
+            }
+            out
+        };
+        let mut flux = Psi4Flux::new(sphere.clone());
+        let dt = 0.02;
+        let t_end = radius + tau + 4.0 * PI / w;
+        let mut t = radius - 1.0;
+        let (mut p_sum, mut j_sum, mut cnt) = (0.0, 0.0, 0);
+        let mut last_psi = Vec::new();
+        let mut first = true;
+        while t <= t_end + 1e-9 {
+            let u = t - radius;
+            let d4 = i4(u);
+            let psi: Vec<[f64; 2]> = sphere
+                .nodes
+                .iter()
+                .map(|q| {
+                    let e = d4.map(|v| -0.5 * (2.0 / radius) * v); // E = −½ḧ, ḧ = (2/r) I⁽⁴⁾
+                    let pe = electric_part(&e, q.x);
+                    [2.0 * pe[0], 2.0 * pe[1]]
+                })
+                .collect();
+            let (p, tq) = flux.add(&psi, if first { 0.0 } else { dt });
+            first = false;
+            if u > tau + 1.0 {
+                p_sum += p;
+                j_sum += tq;
+                cnt += 1;
+            }
+            last_psi = psi;
+            t += dt;
+        }
+        let p_exact = 32.0 / 5.0 * mu * mu * a.powi(4) * w.powi(6);
+        let (p, tq) = (p_sum / cnt as f64, j_sum / cnt as f64);
+        let total: f64 = (2..=4).flat_map(|l| (-l..=l).map(move |m| (l, m))).map(|(l, m)| {
+            let c = psi4_mode(&sphere, &last_psi, l, m);
+            c[0] * c[0] + c[1] * c[1]
+        }).sum();
+        let c22 = psi4_mode(&sphere, &last_psi, 2, 2);
+        let c2m2 = psi4_mode(&sphere, &last_psi, 2, -2);
+        let frac22 = (c22[0].powi(2) + c22[1].powi(2) + c2m2[0].powi(2) + c2m2[1].powi(2)) / total;
+        println!("Ψ₄ flux, circular binary: P/P_exact = {:.6}, (dJ/dt)·ω/P = {:.6}, ℓ=2,|m|=2 fraction {frac22:.6}, E = {:.4e}, J = {:.4e}",
+            p / p_exact, tq * w / p, flux.energy, flux.angular_momentum);
+        assert!((p / p_exact - 1.0).abs() < 1e-3, "power");
+        assert!((tq * w / p - 1.0).abs() < 1e-3, "dJ/dt = P/ω");
+        assert!(frac22 > 1.0 - 1e-10, "not a pure ℓ = 2, |m| = 2 signal");
+    }
+}
