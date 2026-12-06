@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.45: fixed-frequency integration of $\Psi_4$)}
+\date{6 December 2026 (version 2.46: Phase C stores $\Psi_4$; fixed-frequency fluxes; runs to $t=24$)}
 
 \begin{document}
 \maketitle
@@ -2019,14 +2019,47 @@ bump of 1\% of the peak ($\Omega=0.2<\omega_0$) changes the FFI totals by $4\tim
 Time-domain integration of the same series is off by 1.6\% in $E$ and 9.4\% in $J_z$,
 the size of the Phase C discrepancy.
 
+\paragraph{FFI in Phase C.} The runs now keep $\Psi_4$ at every node of every
+extraction sphere and cap at every step (about 10\,MB). At the end the series are
+tapered to zero over the last 10\% and integrated by \texttt{ffi\_flux} with
+$\omega_0=0.5$, 1 and 2 (\texttt{FFI\_OMEGAS}; file \texttt{ffi\_summary.csv}). The
+baseline now runs to $t=24$, so the radiation has passed the spheres. Check
+pair at $h=0.3$ ($A=0.0424$, 18 and 8 minutes on 7 cores), $R=8$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & time domain & $\omega_0=0.5$ & $\omega_0=1$ & $\omega_0=2$ \\
+\midrule
+$E$ full, nonlinear & $4.39\times10^{-6}$ & $2.49\times10^{-6}$ & $2.18\times10^{-6}$ & $1.55\times10^{-6}$ \\
+$E$ caps, nonlinear/linear $-1$ & $+10\%$ & $+13.5\%$ & $+13.0\%$ & $+13.1\%$ \\
+$E$ full, nonlinear/linear $-1$ & $-1\%$ & $+10.8\%$ & $+12.3\%$ & $+14.1\%$ \\
+$J_z$ caps, nonlinear/linear $-1$ & $-85\%$ & $-26\%$ & $-6.7\%$ & $-5.3\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Three lessons. (i) The radiated energy depends strongly on $\omega_0$: much
+of the signal lies below $\omega=2$, far below the light's frequency 4.2. This is
+plausible physics. The packets converge and diverge over $\sim$10 time units, so the
+train's overall quadrupole changes slowly. The radiation contains a slow burst,
+possibly with a memory-like step, which any low-frequency cut-off removes in
+part. Absolute radiated energies therefore have to be quoted with their band.
+(ii) Compared within the same band, the two codes agree to a ratio that hardly depends on
+$\omega_0$ for the cap energy. At $h=0.3$ (5 points per wavelength) that ratio is 13\% off;
+at $h=0.2$ it was 2\%. (iii) With the longer run, time-domain $J_z$ is pure drift
+($-85\%$). FFI $J_z$ on the caps is stable for $\omega_0\ge1$. Gate C will use the
+caps and $\omega_0=1$, with $\omega_0=2$ as the check.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Phase C baseline runs at three strengths and the linear comparison
         (Gate C).
-  \item Store $\Psi_4$ on the extraction spheres in the Phase C runs and
-        evaluate $E$ and $J_z$ with \texttt{ffi\_flux}; run longer
-        ($t_\mathrm{end}\approx24$) and rerun the Gate C set.
+  \item Rerun the Gate C set ($t_\mathrm{end}=24$, NewRad, FFI; about 13 hours) and
+        evaluate it on the caps at $\omega_0=1$ and 2.
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing

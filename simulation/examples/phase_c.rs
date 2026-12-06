@@ -103,6 +103,21 @@ fn main() -> std::io::Result<()> {
                 cfg.radii[k], r.energy[k], r.angular_momentum[k], r.energy_caps[k], r.angular_momentum_caps[k]
             );
         }
+        let ffi_path = format!("{dir}/ffi_summary.csv");
+        let new = !std::path::Path::new(&ffi_path).exists();
+        let mut ff = fs::OpenOptions::new().create(true).append(true).open(&ffi_path)?;
+        if new {
+            writeln!(ff, "name,omega0,radius,E_ffi,J_ffi,E_caps_ffi,J_caps_ffi")?;
+        }
+        for (w0, per_radius) in &r.ffi {
+            for (k, v) in per_radius.iter().enumerate() {
+                writeln!(ff, "{name},{w0},{},{:.6e},{:.6e},{:.6e},{:.6e}", cfg.radii[k], v[0], v[1], v[2], v[3])?;
+                println!(
+                    "   [{name}] FFI ω₀ = {w0}, R = {}: E = {:.4e}, J = {:.4e}; caps: E = {:.4e}, J = {:.4e}",
+                    cfg.radii[k], v[0], v[1], v[2], v[3]
+                );
+            }
+        }
         println!("== {name} done in {:.0} s", start.elapsed().as_secs_f64());
     }
     Ok(())

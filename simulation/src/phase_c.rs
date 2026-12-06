@@ -13,7 +13,7 @@
 
 use crate::pump::PumpProtocol;
 use solver::initial_data::solve_with_momentum;
-use solver::psi4::{psi4_from_eb, Psi4Flux};
+use solver::psi4::{ffi_flux, psi4_from_eb, Psi4Flux};
 use solver::sphere::{interpolate, SphereQuadrature};
 use solver::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
 use solver::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
@@ -54,7 +54,7 @@ impl PhaseCConfig {
             protocol,
             h: protocol.wavelength / 10.0,
             half: 11.0,
-            t_end: 16.0,
+            t_end: 24.0,
             radii: vec![8.0, 9.0],
             n_theta: 12,
             cap_cos: 0.5,
@@ -107,6 +107,9 @@ pub struct PhaseCResult {
     pub angular_momentum: Vec<f64>,
     pub energy_caps: Vec<f64>,
     pub angular_momentum_caps: Vec<f64>,
+    /// Fixed-frequency integration of the stored Ψ₄ series: per cut-off ω₀
+    /// ([`FFI_OMEGAS`]), per extraction radius, [E, J_z, E_caps, J_caps].
+    pub ffi: Vec<(f64, Vec<[f64; 4]>)>,
     /// ADM mass of the initial data: from the CTT solve (Gauss's law) in the
     /// nonlinear run, the first ADM sample in the linear run.
     pub initial_mass: f64,
@@ -157,11 +160,24 @@ fn sample_psi4(w: &[f64], n: usize, h: f64, sphere: &SphereQuadrature) -> Vec<[f
         .collect()
 }
 
+/// Cut-offs ω₀ for the fixed-frequency integration of Ψ₄. The packets'
+/// light has ω = 2π/λ ≈ 4.2 and the train's gravitational radiation sits at
+/// and above the pattern's 2Ω ≈ 4.2; results must not depend on ω₀ well below.
+pub const FFI_OMEGAS: [f64; 3] = [0.5, 1.0, 2.0];
+
+/// Fraction of the run at its end over which the stored Ψ₄ is tapered to zero
+/// before the (periodic) fixed-frequency integration.
+const FFI_TAPER: f64 = 0.1;
+
 /// Ψ₄ fluxes and the slow observables, shared by the nonlinear and the linear run.
 struct Recorder {
     full: Vec<Psi4Flux>,
     caps: Vec<Psi4Flux>,
     samples: Vec<Sample>,
+    /// Ψ₄ at every node of every sphere at every step: [radius][step][node].
+    series_full: Vec<Vec<Vec<[f64; 2]>>>,
+    series_caps: Vec<Vec<Vec<[f64; 2]>>>,
+    dt: f64,
 }
 
 impl Recorder {
@@ -170,6 +186,9 @@ impl Recorder {
             full: cfg.radii.iter().map(|&r| Psi4Flux::new(SphereQuadrature::new(r, cfg.n_theta))).collect(),
             caps: cfg.radii.iter().map(|&r| Psi4Flux::new(SphereQuadrature::new(r, cfg.n_theta).polar_caps(cfg.cap_cos))).collect(),
             samples: Vec::new(),
+            series_full: vec![Vec::new(); cfg.radii.len()],
+            series_caps: vec![Vec::new(); cfg.radii.len()],
+            dt: 0.0,
         }
     }
 
@@ -186,6 +205,9 @@ impl Recorder {
             let (p, tq) = self.full[k].add(&vals, ddt);
             let vals_caps = sample_psi4(&w, n, h, &self.caps[k].sphere);
             let (pc, tqc) = self.caps[k].add(&vals_caps, ddt);
+            self.series_full[k].push(vals);
+            self.series_caps[k].push(vals_caps);
+            self.dt = dt;
             s.power.push(p);
             s.torque.push(tq);
             s.power_caps.push(pc);
@@ -228,7 +250,37 @@ impl Recorder {
     }
 
     fn finish(self, initial_mass: f64, ctt_iterations: usize, n: usize, steps: usize) -> PhaseCResult {
+        // taper the end of each series smoothly to zero (the DFT treats it as periodic)
+        let taper = |series: &[Vec<[f64; 2]>]| -> Vec<Vec<[f64; 2]>> {
+            let len = series.len();
+            let start = ((1.0 - FFI_TAPER) * len as f64) as usize;
+            series
+                .iter()
+                .enumerate()
+                .map(|(j, row)| {
+                    let x = if j <= start { 0.0 } else { (j - start) as f64 / (len - 1 - start).max(1) as f64 };
+                    let f = 0.5 * (1.0 + (std::f64::consts::PI * x.min(1.0)).cos());
+                    row.iter().map(|v| [v[0] * f, v[1] * f]).collect()
+                })
+                .collect()
+        };
+        let tapered_full: Vec<_> = self.series_full.iter().map(|s| taper(s)).collect();
+        let tapered_caps: Vec<_> = self.series_caps.iter().map(|s| taper(s)).collect();
+        let ffi = FFI_OMEGAS
+            .iter()
+            .map(|&w0| {
+                let per_radius = (0..self.full.len())
+                    .map(|k| {
+                        let f = ffi_flux(&self.full[k].sphere, &tapered_full[k], self.dt, w0);
+                        let c = ffi_flux(&self.caps[k].sphere, &tapered_caps[k], self.dt, w0);
+                        [f.energy, f.angular_momentum, c.energy, c.angular_momentum]
+                    })
+                    .collect();
+                (w0, per_radius)
+            })
+            .collect();
         PhaseCResult {
+            ffi,
             energy: self.full.iter().map(|f| f.energy).collect(),
             angular_momentum: self.full.iter().map(|f| f.angular_momentum).collect(),
             energy_caps: self.caps.iter().map(|f| f.energy).collect(),
