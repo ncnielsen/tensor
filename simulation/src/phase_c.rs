@@ -38,7 +38,8 @@ pub struct PhaseCConfig {
     pub inner_radii: Vec<f64>,
     pub eps_ko: f64,
     pub params: Z4cParams,
-    /// NewRad power for the Z4c Sommerfeld band (None: plain condition).
+    /// NewRad power for the Sommerfeld band of both the Z4c and the linear
+    /// grid (None: plain condition).
     pub radpower: Option<f64>,
     /// Record a sample every this many steps.
     pub sample_every: usize,
@@ -283,6 +284,7 @@ pub fn run_linear(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult
     let n = cfg.n();
     let h = cfg.spacing();
     let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
+    lin.set_radpower(cfg.radpower);
     cfg.protocol.fill_linear_grid(&mut lin);
     let residual = set_consistent_gravity_data(&mut lin, 0.0, GravitySource::Electromagnetic);
     log(&format!("linear: n = {n}, h = {h:.4}, consistent data (Poisson residual {residual:.1e})"));

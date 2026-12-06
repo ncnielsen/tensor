@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.41: Phase C EM energy budget; NewRad rerun under way)}
+\date{6 December 2026 (version 2.42: NewRad boundary in the linear code too; Phase C rerun under way)}
 
 \begin{document}
 \maketitle
@@ -1907,16 +1907,23 @@ $h=0.15$. Over the $\sim$10 time units the packets spend inside the sphere, the
 coarse grid thus loses about 7\% of the light's energy, the fine grid about 2.5\%.
 The linear and nonlinear codes share this loss (same Maxwell stencils and
 dissipation), so it largely cancels in the Gate C ratio, but it limits the
-absolute energy budget (D6) at $h=0.2$. The linear code still uses the plain
-Sommerfeld band: its ADM mass dips by 1.5\% at $t\approx2$ at $h=0.2$.
+absolute energy budget (D6) at $h=0.2$.
+
+\paragraph{NewRad in the linear code.} The linear code had the plain band too (its
+ADM mass dipped by 1.5\% and $J_z$ by 6.6\% before $t=4$ at $h=0.2$). It now takes the
+same correction (\texttt{LinearGrid::set\_radpower}, set from
+\texttt{PhaseCConfig::radpower} in the Gate C partner runs; other uses keep the
+plain band, bitwise unchanged). Worst drift up to $t=4$ falls to $-0.5\%$ in $M$ and
+$-1.6\%$ in $J_z$. What remains matches the EM energy the grid has dissipated by then
+(2.8\%): with a source that loses energy, $\pd_\mu T^{\mu\nu}\neq0$, and the
+Lorenz-gauge field equations no longer keep the constraints. The Phase C
+queue's linear partners and fine-grid runs were restarted with this binary.
 
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Phase C baseline runs at three strengths and the linear comparison
         (Gate C).
-  \item Give the linear code the NewRad boundary as well, so that the Gate C
-        partner runs are as clean as the nonlinear ones.
   \item Finish the Phase C rerun (NewRad); measure the EM energy loss at
         $h=0.15$.
   \item Analyse the runs against Gate C.

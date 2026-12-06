@@ -47,7 +47,7 @@
 //! Spatial derivatives are 4th-order central differences; time stepping is
 //! classical RK4. Optional 6th-order Kreiss–Oliger dissipation.
 
-use crate::boundary::{coord, sommerfeld_rhs, RadiativeField};
+use crate::boundary::{coord, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use rayon::prelude::*;
 use std::f64::consts::PI;
 
@@ -126,6 +126,8 @@ pub struct LinearGrid {
     h: f64,
     boundary: LinearBoundary,
     data: Vec<f64>,
+    /// NewRad correction power for the Sommerfeld band (None: plain condition).
+    radpower: Option<f64>,
 }
 
 impl LinearGrid {
@@ -134,7 +136,14 @@ impl LinearGrid {
             LinearBoundary::Periodic => assert!(n >= 7, "periodic grid needs n ≥ 7 (KO reach 3)"),
             LinearBoundary::Sommerfeld => assert!(n > 2 * BAND, "need n > {} for the boundary band", 2 * BAND),
         }
-        Self { n, h, boundary, data: vec![0.0; n * n * n * LIN_FIELDS] }
+        Self { n, h, boundary, data: vec![0.0; n * n * n * LIN_FIELDS], radpower: None }
+    }
+
+    /// Use the NewRad-corrected Sommerfeld condition
+    /// ([`crate::boundary::sommerfeld_rhs_newrad`]) with the given fall-off
+    /// power; None restores the plain condition.
+    pub fn set_radpower(&mut self, power: Option<f64>) {
+        self.radpower = power;
     }
 
     pub fn n(&self) -> usize { self.n }
@@ -342,7 +351,10 @@ pub fn linear_rhs(grid: &LinearGrid, t: f64, cfg: &LinearConfig) -> Vec<f64> {
         let fields: Vec<RadiativeField> = (0..LIN_FIELDS)
             .map(|offset| RadiativeField { offset, asymptotic: 0.0, speed: 1.0 })
             .collect();
-        sommerfeld_rhs(&grid.data, &mut rhs, n, grid.h, LIN_FIELDS, BAND, &fields);
+        match grid.radpower {
+            Some(p) => sommerfeld_rhs_newrad(&grid.data, &mut rhs, n, grid.h, LIN_FIELDS, BAND, &fields, p),
+            None => sommerfeld_rhs(&grid.data, &mut rhs, n, grid.h, LIN_FIELDS, BAND, &fields),
+        }
     }
     rhs
 }
