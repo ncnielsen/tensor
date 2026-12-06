@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.42: NewRad boundary in the linear code too; Phase C rerun under way)}
+\date{6 December 2026 (version 2.43: Gate C on the coarse grid: nonlinear corrections linear in $\varepsilon$)}
 
 \begin{document}
 \maketitle
@@ -1918,6 +1918,42 @@ $-1.6\%$ in $J_z$. What remains matches the EM energy the grid has dissipated by
 (2.8\%): with a source that loses energy, $\pd_\mu T^{\mu\nu}\neq0$, and the
 Lorenz-gauge field equations no longer keep the constraints. The Phase C
 queue's linear partners and fine-grid runs were restarted with this binary.
+
+\paragraph{Gate C, coarse grid ($h=0.2$).} Three strengths $A=0.03$, 0.0424, 0.06
+($\varepsilon=M_\mathrm{CTT}/R = 1.0$, 2.0, $4.0\times10^{-3}$) in the full code and
+the linear partner at $A=0.0424$, scaled to the others as $A^4$
+(\texttt{simulation/tools/phase\_c\_gatec.py}). $d=X_\mathrm{nl}/X_\mathrm{lin}-1$ and the
+least-squares fit $d=a+b\varepsilon$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Observable & $R$ & $d(\varepsilon_1)$ & $d(\varepsilon_2)$ & $d(\varepsilon_4)$ & step ratio & $a$, $b$ \\
+\midrule
+$E$, full sphere & 8 & $-0.53\%$ & $-0.78\%$ & $-1.25\%$ & 1.89 & $-0.3\%$, $-2.4$ \\
+                 & 9 & $-0.62\%$ & $-0.81\%$ & $-1.18\%$ & 1.95 & $-0.4\%$, $-1.9$ \\
+$E$, caps        & 8 & $+2.25\%$ & $+1.96\%$ & $+1.38\%$ & 1.98 & $+2.6\%$, $-2.9$ \\
+                 & 9 & $+2.06\%$ & $+1.83\%$ & $+1.37\%$ & 2.02 & $+2.3\%$, $-2.3$ \\
+$J_z$, full sphere & 8 & $+8.1\%$ & $+7.9\%$ & $+7.4\%$ & 2.33 & $+8.4\%$, $-2.5$ \\
+                 & 9 & $+6.7\%$ & $+6.6\%$ & $+6.2\%$ & 2.19 & $+6.9\%$, $-2.0$ \\
+$J_z$, caps      & 8 & $+4.5\%$ & $+4.3\%$ & $+3.8\%$ & 2.14 & $+4.8\%$, $-2.5$ \\
+                 & 9 & $+4.1\%$ & $+4.0\%$ & $+3.8\%$ & 2.26 & $+4.2\%$, $-0.9$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+The nonlinear part is linear in $\varepsilon$, as Gate C requires: the step ratios are
+1.9--2.3 against 2. Its coefficient is nearly the same for every observable,
+$b\approx-2.4$ (only the $J_z$ caps at $R=9$ give $-0.9$). At the baseline
+strength the full code radiates about $0.5\%$ less than linear theory predicts.
+The offsets $a$ remain as $\varepsilon\to0$, a difference between the two
+discretisations. They are largest for $J_z$ (7--8\%). The fine-grid pair ($h=0.15$,
+running) will show whether they shrink with resolution, as truncation error must.
+ADM mass and $J_z$ hold to 1.5\% and 2.7\% up to $t=4$ in all three nonlinear runs.
+That is the same fraction at every strength, so it is a first-order effect
+(EM dissipation and the remaining boundary error), not a nonlinear one.
 
 \subsection{Recommended next steps}
 

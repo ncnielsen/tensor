@@ -14,6 +14,11 @@ Reads simulation/results/phase_c/summary.csv and the per-run time series.
    reach the ADM sphere (t < t_cons), and the constraint monitor |Θ|.
 3. Storage probe: J_z on the inner spheres at the end, nonlinear vs linear
    (scaled by A^2, as J itself is quadratic in the field).
+4. Fit d(eps) = a + b eps by least squares (eps = M_CTT / ring radius 3):
+   a is the eps -> 0 difference between the two discretisations (should
+   shrink with resolution), b the nonlinear coefficient.
+5. EM energy budget: the light's energy inside the ADM sphere lost to grid
+   dissipation by T_CONS (column em_energy, if present).
 
 Usage: python3 -I simulation/tools/phase_c_gatec.py [suffix]   (suffix "_coarse" default)
 """
@@ -24,6 +29,7 @@ DIR = "simulation/results/phase_c/"
 SUFFIX = sys.argv[1] if len(sys.argv) > 1 else "_coarse"
 AMPS = ["0.03", "0.042426", "0.06"]
 LIN_AMP = "0.042426"
+RING = 3.0
 T_CONS = 4.0
 
 
@@ -67,6 +73,10 @@ for key, label in [("E_rad", "E full"), ("E_caps", "E caps"), ("J_rad", "J full"
         ratio = ""
         if None not in d and d[1] != d[0]:
             ratio = f"   step ratio {(d[2] - d[1]) / (d[1] - d[0]):.2f} (expect 2)"
+            eps = [float(s["base_a" + a + SUFFIX][0]["M_ctt"]) / RING for a in AMPS]
+            me, md = sum(eps) / 3, sum(d) / 3
+            b = sum((e - me) * (v - md) for e, v in zip(eps, d)) / sum((e - me) ** 2 for e in eps)
+            ratio += f"; fit a = {md - b * me:+.4f}, b = {b:+.2f}"
         print(f"  {label:6} R = {radius}: linear {float(lrow[key]):.4e} at A = {LIN_AMP}; nonlinear/linear − 1 = {txt}{ratio}")
 
 print()
@@ -84,4 +94,7 @@ for a in AMPS:
         th = max(float(r["theta_rms"]) for r in ts)
         inner = [k for k in ts[0] if k.startswith("jz_r")]
         fin = ", ".join(f"{k} = {float(ts[-1][k]):+.3e}" for k in inner)
+        if "em_energy" in ts[0]:
+            u = [float(r["em_energy"]) for r in ts]
+            fin += f"; EM energy lost by t = {T_CONS}: {1 - u[early[-1]] / u[0]:.2%}"
         print(f"  {name:28} M0 = {m[0]:.5e}, J0 = {j[0]:.4e}; drift to t = {T_CONS}: M {dm:.1e}, J {dj:.1e}; max|Θ| {th:.1e}; end: {fin}")
