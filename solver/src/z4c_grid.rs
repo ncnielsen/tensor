@@ -454,6 +454,43 @@ impl Z4cGrid {
         m * radius * radius / (16.0 * std::f64::consts::PI)
     }
 
+    /// ADM angular momentum about the z axis from the surface integral
+    /// J_z = (1/8π) ∮ (K_ij − K γ_ij) φ^i n^j dS, φ = (−y, x, 0), on a
+    /// coordinate sphere of radius `radius` (`n_theta` Gauss–Legendre rings).
+    pub fn adm_angular_momentum_z(&self, radius: f64, n_theta: usize) -> f64 {
+        let n = self.n;
+        let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
+        let f: Vec<f64> = (0..n * n * n)
+            .into_par_iter()
+            .map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                let x = [pts[ix], pts[iy], pts[iz]];
+                let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+                if r == 0.0 {
+                    return 0.0;
+                }
+                let b = p * self.stride;
+                let u = &self.data[b..b + F];
+                let chi = u[Z_CHI];
+                let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
+                let phi = [-x[1], x[0], 0.0];
+                let mut s = 0.0;
+                for i in 0..3 {
+                    for j in 0..3 {
+                        let c = sym6(i, j);
+                        let gamma = u[Z_GT + c] / chi;
+                        let k = u[Z_AT + c] / chi + gamma * ktr / 3.0;
+                        s += (k - ktr * gamma) * phi[i] * x[j] / r;
+                    }
+                }
+                s
+            })
+            .collect();
+        let sphere = crate::sphere::SphereQuadrature::new(radius, n_theta);
+        let integral = sphere.integrate_field(&f, n, self.h, 1, 0).expect("sphere outside the grid");
+        integral * radius * radius / (8.0 * std::f64::consts::PI)
+    }
+
     /// The right-hand side of every field (no dissipation), e.g. to read
     /// off constraint residuals of initial data: with Θ = 0, ∂_tΘ is ½α times
     /// the Hamiltonian-constraint residual.
@@ -870,6 +907,46 @@ mod tests {
         assert!(order > 3.5, "order {order:.2}");
         assert!(e64 / mass < 1e-4, "relative error {:.2e}", e64 / mass);
         assert!(((m1 - m2) / (exact(r1) - exact(r2)) - 1.0).abs() < 0.01, "1/R correction");
+    }
+
+    /// Test D5: Bowen–York spinning data, γ = δ, K_ij = (3/r³)(ε_kil S^l n^k n_j
+    /// + ε_kjl S^l n^k n_i) (traceless, divergence-free). Its angular-momentum
+    /// integral equals S_z exactly on every sphere, and the x and y spin
+    /// components must not leak into J_z.
+    #[test]
+    fn adm_angular_momentum_of_bowen_york_spin() {
+        let spin = [0.05, -0.03, 0.2];
+        let levi = |a: usize, b: usize, c: usize| -> f64 {
+            match (a, b, c) {
+                (0, 1, 2) | (1, 2, 0) | (2, 0, 1) => 1.0,
+                (0, 2, 1) | (2, 1, 0) | (1, 0, 2) => -1.0,
+                _ => 0.0,
+            }
+        };
+        let data = move |x: [f64; 3]| {
+            let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+            let nv = [x[0] / r, x[1] / r, x[2] / r];
+            let mut k = [0.0; 6];
+            for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
+                let mut v = 0.0;
+                for kk in 0..3 {
+                    for l in 0..3 {
+                        v += levi(kk, i, l) * spin[l] * nv[kk] * nv[j] + levi(kk, j, l) * spin[l] * nv[kk] * nv[i];
+                    }
+                }
+                k[c] = 3.0 / (r * r * r) * v;
+            }
+            ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], k, 1.0, [0.0; 3])
+        };
+        let (half, n) = (6.0, 48);
+        let h = 2.0 * half / (n - 1) as f64;
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(data);
+        let (j3, j5) = (g.adm_angular_momentum_z(3.0, 12), g.adm_angular_momentum_z(4.5, 12));
+        println!("D5 ADM J_z of Bowen–York spin S_z = {}: R = 3: {j3:.8}, R = 4.5: {j5:.8}", spin[2]);
+        for j in [j3, j5] {
+            assert!((j / spin[2] - 1.0).abs() < 1e-4, "J_z = {j}");
+        }
     }
 
     /// Analytic E_ij, B_ij of the linear Teukolsky wave in TT gauge:
