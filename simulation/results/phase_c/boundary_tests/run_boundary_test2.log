@@ -1,0 +1,17 @@
+== base_a0.042426_te8_gpu: n = 149, h = 0.1486, ε ≈ M/R (see log)
+   [base_a0.042426_te8_gpu] n = 149, h = 0.1486, CTT iterations 5, M_ADM(data) = 5.962044e-3
+   [base_a0.042426_te8_gpu] evolving on the GPU
+   [base_a0.042426_te8_gpu] step 0/215, t = 0.00, M = 5.967275e-3, J = 5.5436e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.042426_te8_gpu] step 50/215, t = 1.86, M = 5.992600e-3, J = 5.5533e-3, |Θ| = 7.30e-5, α_min = 0.994555
+   [base_a0.042426_te8_gpu] step 100/215, t = 3.72, M = 6.066825e-3, J = 5.5570e-3, |Θ| = 1.09e-4, α_min = 0.990007
+   [base_a0.042426_te8_gpu] step 150/215, t = 5.57, M = 5.997344e-3, J = 5.7169e-3, |Θ| = 1.18e-4, α_min = 0.992458
+   [base_a0.042426_te8_gpu] step 200/215, t = 7.43, M = 5.896545e-3, J = 5.7818e-3, |Θ| = 1.12e-4, α_min = 0.995443
+   [base_a0.042426_te8_gpu] R = 8: E_rad = 1.3515e-6, J_rad = 1.1475e-6; caps: E = 6.2646e-7, J = 3.2061e-7
+   [base_a0.042426_te8_gpu] R = 9: E_rad = 7.7701e-7, J_rad = 7.4795e-7; caps: E = 3.4480e-7, J = 1.8334e-7
+   [base_a0.042426_te8_gpu] FFI ω₀ = 0.5, R = 8: E = 1.4389e-6, J = 1.1331e-6; caps: E = 7.0692e-7, J = 3.3758e-7
+   [base_a0.042426_te8_gpu] FFI ω₀ = 0.5, R = 9: E = 7.8952e-7, J = 7.3424e-7; caps: E = 3.5824e-7, J = 1.9091e-7
+   [base_a0.042426_te8_gpu] FFI ω₀ = 1, R = 8: E = 1.0422e-6, J = 7.7012e-7; caps: E = 5.0792e-7, J = 2.2469e-7
+   [base_a0.042426_te8_gpu] FFI ω₀ = 1, R = 9: E = 5.3051e-7, J = 4.7438e-7; caps: E = 2.3479e-7, J = 1.2152e-7
+   [base_a0.042426_te8_gpu] FFI ω₀ = 2, R = 8: E = 6.2847e-7, J = 3.1834e-7; caps: E = 3.0366e-7, J = 9.8490e-8
+   [base_a0.042426_te8_gpu] FFI ω₀ = 2, R = 9: E = 3.0298e-7, J = 1.8611e-7; caps: E = 1.3208e-7, J = 4.8354e-8
+== base_a0.042426_te8_gpu done in 157 s

@@ -1,0 +1,38 @@
+== base_a0.042426_h0.1_te8_frozen_gpu: n = 221, h = 0.1000, ε ≈ M/R (see log)
+   [base_a0.042426_h0.1_te8_frozen_gpu] n = 221, h = 0.1000, CTT iterations 5, M_ADM(data) = 5.962153e-3
+   [base_a0.042426_h0.1_te8_frozen_gpu] evolving on the GPU
+   [base_a0.042426_h0.1_te8_frozen_gpu] step 0/320, t = 0.00, M = 5.967289e-3, J = 5.5436e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.042426_h0.1_te8_frozen_gpu] step 50/320, t = 1.25, M = 5.963353e-3, J = 5.5437e-3, |Θ| = 2.89e-6, α_min = 1.000000
+   [base_a0.042426_h0.1_te8_frozen_gpu] step 100/320, t = 2.50, M = 6.102024e-3, J = 5.5745e-3, |Θ| = 4.89e-6, α_min = 1.000000
+   [base_a0.042426_h0.1_te8_frozen_gpu] step 150/320, t = 3.75, M = 6.185514e-3, J = 5.5107e-3, |Θ| = 6.75e-6, α_min = 1.000000
+   [base_a0.042426_h0.1_te8_frozen_gpu] step 200/320, t = 5.00, M = 6.127488e-3, J = 5.5160e-3, |Θ| = 6.84e-6, α_min = 1.000000
+   [base_a0.042426_h0.1_te8_frozen_gpu] step 250/320, t = 6.25, M = 6.090497e-3, J = 5.4586e-3, |Θ| = 8.03e-6, α_min = 1.000000
+   [base_a0.042426_h0.1_te8_frozen_gpu] step 300/320, t = 7.50, M = 6.028173e-3, J = 5.5250e-3, |Θ| = 8.58e-6, α_min = 1.000000
+   [base_a0.042426_h0.1_te8_frozen_gpu] R = 8: E_rad = 1.3668e-6, J_rad = 1.1474e-6; caps: E = 6.3322e-7, J = 3.2115e-7
+   [base_a0.042426_h0.1_te8_frozen_gpu] R = 9: E_rad = 7.8260e-7, J_rad = 7.4192e-7; caps: E = 3.4921e-7, J = 1.7941e-7
+   [base_a0.042426_h0.1_te8_frozen_gpu] FFI ω₀ = 0.5, R = 8: E = 1.4494e-6, J = 1.1334e-6; caps: E = 7.0990e-7, J = 3.3865e-7
+   [base_a0.042426_h0.1_te8_frozen_gpu] FFI ω₀ = 0.5, R = 9: E = 7.8688e-7, J = 7.2436e-7; caps: E = 3.5828e-7, J = 1.8645e-7
+   [base_a0.042426_h0.1_te8_frozen_gpu] FFI ω₀ = 1, R = 8: E = 1.0498e-6, J = 7.7042e-7; caps: E = 5.1103e-7, J = 2.2550e-7
+   [base_a0.042426_h0.1_te8_frozen_gpu] FFI ω₀ = 1, R = 9: E = 5.3016e-7, J = 4.6862e-7; caps: E = 2.3531e-7, J = 1.1897e-7
+   [base_a0.042426_h0.1_te8_frozen_gpu] FFI ω₀ = 2, R = 8: E = 6.3341e-7, J = 3.1822e-7; caps: E = 3.0605e-7, J = 9.8865e-8
+   [base_a0.042426_h0.1_te8_frozen_gpu] FFI ω₀ = 2, R = 9: E = 3.0399e-7, J = 1.8423e-7; caps: E = 1.3289e-7, J = 4.7699e-8
+== base_a0.042426_h0.1_te8_frozen_gpu done in 837 s
+== base_a0.042426_h0.1_te8_frozenshift_gpu: n = 221, h = 0.1000, ε ≈ M/R (see log)
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] n = 221, h = 0.1000, CTT iterations 5, M_ADM(data) = 5.962153e-3
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] evolving on the GPU
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] step 0/320, t = 0.00, M = 5.967289e-3, J = 5.5436e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] step 50/320, t = 1.25, M = 5.963353e-3, J = 5.5437e-3, |Θ| = 1.54e-5, α_min = 0.993726
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] step 100/320, t = 2.50, M = 6.102013e-3, J = 5.5702e-3, |Θ| = 2.51e-5, α_min = 0.992569
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] step 150/320, t = 3.75, M = 6.185791e-3, J = 5.6198e-3, |Θ| = 2.97e-5, α_min = 0.989118
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] step 200/320, t = 5.00, M = 6.126067e-3, J = 5.4097e-3, |Θ| = 3.40e-5, α_min = 0.990860
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] step 250/320, t = 6.25, M = 6.078596e-3, J = 5.4771e-3, |Θ| = 3.73e-5, α_min = 0.993754
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] step 300/320, t = 7.50, M = 6.005992e-3, J = 5.5775e-3, |Θ| = 3.92e-5, α_min = 0.995632
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] R = 8: E_rad = 1.3661e-6, J_rad = 1.1490e-6; caps: E = 6.3292e-7, J = 3.2153e-7
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] R = 9: E_rad = 7.8233e-7, J_rad = 7.4238e-7; caps: E = 3.4898e-7, J = 1.7936e-7
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] FFI ω₀ = 0.5, R = 8: E = 1.4476e-6, J = 1.1334e-6; caps: E = 7.0918e-7, J = 3.3869e-7
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] FFI ω₀ = 0.5, R = 9: E = 7.8703e-7, J = 7.2494e-7; caps: E = 3.5785e-7, J = 1.8627e-7
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] FFI ω₀ = 1, R = 8: E = 1.0483e-6, J = 7.7004e-7; caps: E = 5.1027e-7, J = 2.2540e-7
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] FFI ω₀ = 1, R = 9: E = 5.2985e-7, J = 4.6870e-7; caps: E = 2.3492e-7, J = 1.1883e-7
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] FFI ω₀ = 2, R = 8: E = 6.3225e-7, J = 3.1761e-7; caps: E = 3.0539e-7, J = 9.8674e-8
+   [base_a0.042426_h0.1_te8_frozenshift_gpu] FFI ω₀ = 2, R = 9: E = 3.0351e-7, J = 1.8390e-7; caps: E = 1.3258e-7, J = 4.7607e-8
+== base_a0.042426_h0.1_te8_frozenshift_gpu done in 836 s

@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.57: Gate C at three resolutions: passed for the radiated energy; $J_z$ offset and ADM-mass drift open)}
+\date{6 December 2026 (version 2.58: the ADM-mass rise is the outer boundary, not the gauge; Phase D box half-width 15)}
 
 \begin{document}
 \maketitle
@@ -2260,6 +2260,19 @@ for the three strengths, proportional to $\varepsilon$), while the linear run lo
 0.1\%: a nonlinear effect of the field's own gravity on the flat-measure energy, earlier
 hidden by the coarse grids' 3\% loss.
 
+\paragraph{The ADM-mass rise is the outer boundary.} Five short GPU runs (to $t=8$, minutes
+each; \texttt{simulation/results/phase\_c/boundary\_tests/}) settle item (iv). Freezing the
+shift, or lapse and shift, leaves the rise unchanged ($+3.9\%$ at $t=4$, $h=0.1$): it is
+not a gauge effect, and the guess above was wrong. Widening the box from $\pm11$ to $\pm15$
+($h=0.149$) removes it: $M$ stays within 0.04\% until $t\approx5.5=15-9.5$, the first time a
+signal from the boundary can reach the sphere; at $\pm11$ the sphere is only 1.5 from the
+faces. With the plain Sommerfeld condition the mass instead falls by 11\% by $t=4$; NewRad
+($p=4$) overcorrects, the more the finer the grid. The radiation is much less sensitive:
+the box size changes the cap energy by $-0.6\%$ ($R=8$) and $+0.8\%$ ($R=9$) and the cap $J_z$
+by about 1\%, comparable to the Gate C limits. Consequence for Phase D: half-width 15
+with the extraction spheres where they are (the GPU makes the larger grid cheap: 8.5
+minutes to $t=8$ at $h=0.149$). The $J_z$ offset (iii) is retested there.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -2267,8 +2280,8 @@ hidden by the coarse grids' 3\% loss.
         (Gate C).
   \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
         convergence order of the offsets and of $b$; Gate C verdict.
-  \item Before Phase D: the ADM-mass rise (test with frozen gauge on the GPU) and the
-        $J_z$ offset (larger caps or $R$, finer grid on the GPU).
+  \item Before Phase D: Gate C's $J_z$ offset at half-width 15 (GPU), linear partner
+        included.
   \item Phase D scans on the GPU (and remaining CPU cores).
   \item Analyse the runs against Gate C.
 
