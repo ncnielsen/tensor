@@ -308,6 +308,84 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
 #undef DG
 }
 
+// ---- Maxwell on a curved slice (solver::maxwell) ----
+#define ZE 22
+#define ZB 25
+
+__device__ void lower3(const double* gamma, const double* v, double* out) {
+    for (int i = 0; i < 3; i++) {
+        double s = -0.0;
+        for (int j = 0; j < 3; j++) s += gamma[sym6(i, j)] * v[j];
+        out[i] = s;
+    }
+}
+
+// (ρ, S_i, S_ij, S) of the field (solver::maxwell::em_matter)
+__device__ void em_matter(const double* e, const double* b, const double* gamma, Matter& m) {
+    double el[3], bl[3];
+    lower3(gamma, e, el);
+    lower3(gamma, b, bl);
+    double e2 = -0.0, b2 = -0.0;
+    for (int i = 0; i < 3; i++) e2 += e[i] * el[i];
+    for (int i = 0; i < 3; i++) b2 += b[i] * bl[i];
+    m.rho = (e2 + b2) / (8.0 * PI_D);
+    double sq = sqrt(det6(gamma));
+    m.s_i[0] = sq * (e[1] * b[2] - e[2] * b[1]) / (4.0 * PI_D);
+    m.s_i[1] = sq * (e[2] * b[0] - e[0] * b[2]) / (4.0 * PI_D);
+    m.s_i[2] = sq * (e[0] * b[1] - e[1] * b[0]) / (4.0 * PI_D);
+    const int I[6] = {0, 0, 0, 1, 1, 2}, J[6] = {0, 1, 2, 1, 2, 2};
+    for (int c = 0; c < 6; c++) {
+        int i = I[c], j = J[c];
+        m.s_ij[c] = (-el[i] * el[j] - bl[i] * bl[j] + 0.5 * gamma[c] * (e2 + b2)) / (4.0 * PI_D);
+    }
+    double gi[6];
+    inverse6(gamma, gi);
+    double s = -0.0;
+    for (int i = 0; i < 3; i++) {
+        double t = -0.0;
+        for (int j = 0; j < 3; j++) t += gi[sym6(i, j)] * m.s_ij[sym6(i, j)];
+        s += t;
+    }
+    m.s = s;
+}
+
+struct MaxwellDerivs { double dgamma[3][6], dalpha[3], dbeta[3][3], de[3][3], db[3][3]; };
+
+// ε^{ijk} ∂_j(α V_k)
+__device__ void curl_alpha(const double* gamma, double alpha, const double* v, const double (*dv)[3],
+                           const MaxwellDerivs& d, double* out) {
+    double sqrt_g = sqrt(det6(gamma));
+    double vl[3];
+    lower3(gamma, v, vl);
+    double dav[3][3];
+    for (int j = 0; j < 3; j++)
+        for (int k = 0; k < 3; k++) {
+            if (j == k) continue;
+            double dvk = -0.0;
+            for (int l = 0; l < 3; l++) dvk += d.dgamma[j][sym6(k, l)] * v[l] + gamma[sym6(k, l)] * dv[j][l];
+            dav[j][k] = d.dalpha[j] * vl[k] + alpha * dvk;
+        }
+    out[0] = (dav[1][2] - dav[2][1]) / sqrt_g;
+    out[1] = (dav[2][0] - dav[0][2]) / sqrt_g;
+    out[2] = (dav[0][1] - dav[1][0]) / sqrt_g;
+}
+
+// (∂_t E, ∂_t B) with J^i = 0 (solver::maxwell::maxwell_rhs)
+__device__ void maxwell_rhs(const double* e, const double* b, const double* gamma, double ktr, double alpha,
+                            const double* beta, const MaxwellDerivs& d, double* edot, double* bdot) {
+    const double current[3] = {0.0, 0.0, 0.0};
+    double ce[3], cb[3];
+    curl_alpha(gamma, alpha, e, d.de, d, ce);
+    curl_alpha(gamma, alpha, b, d.db, d, cb);
+    for (int i = 0; i < 3; i++) {
+        double lie_e = -0.0, lie_b = -0.0;
+        for (int j = 0; j < 3; j++) lie_e += beta[j] * d.de[j][i] - e[j] * d.dbeta[j][i];
+        for (int j = 0; j < 3; j++) lie_b += beta[j] * d.db[j][i] - b[j] * d.dbeta[j][i];
+        edot[i] = cb[i] - 4.0 * PI_D * alpha * current[i] + alpha * ktr * e[i] + lie_e;
+        bdot[i] = -ce[i] + alpha * ktr * b[i] + lie_b;
+    }
+}
+
 // ---- grid kernel: interior points (Z4cGrid::rhs, Sommerfeld mode) ----
 // nf = fields per point (22: vacuum). Writes r at interior points only.
 extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double* __restrict__ r,
@@ -363,11 +441,33 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
     mt.rho = 0.0; mt.s = 0.0;
     for (int i = 0; i < 3; i++) mt.s_i[i] = 0.0;
     for (int c = 0; c < 6; c++) mt.s_ij[c] = 0.0;
+    double em_out[6];
+    if (nf > NZ4C) {
+        // physical metric and its derivatives from the conformal variables
+        double chi = uu[CHI];
+        double gamma[6];
+        for (int c = 0; c < 6; c++) gamma[c] = uu[GT + c] / chi;
+        double e[3], bf[3];
+        for (int i = 0; i < 3; i++) { e[i] = u[Q(ZE + i)]; bf[i] = u[Q(ZB + i)]; }
+        em_matter(e, bf, gamma, mt);
+        MaxwellDerivs md;
+        for (int k = 0; k < 3; k++) {
+            for (int c = 0; c < 6; c++) md.dgamma[k][c] = d.dgt[k][c] / chi - uu[GT + c] * d.dchi[k] / (chi * chi);
+            md.dalpha[k] = d.dalpha[k];
+            for (int i = 0; i < 3; i++) {
+                md.dbeta[k][i] = d.dbeta[k][i];
+                md.de[k][i] = d1(u, Q(ZE + i), S[k], h);
+                md.db[k][i] = d1(u, Q(ZB + i), S[k], h);
+            }
+        }
+        double ktr = uu[KHAT] + 2.0 * uu[THETA];
+        maxwell_rhs(e, bf, gamma, ktr, uu[ALPHA], beta, md, em_out, em_out + 3);
+    }
     double out[NZ4C];
     z4c_rhs(uu, d, adv, mt, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, out);
     double scale = eps_ko / (64.0 * h);
     for (int f = 0; f < nf; f++) {
-        double rv = f < NZ4C ? out[f] : 0.0;
+        double rv = f < NZ4C ? out[f] : (f < NZ4C + 6 ? em_out[f - NZ4C] : 0.0);
         if (eps_ko != 0.0) {
             double s = 0.0;
             long q = Q(f);
@@ -382,4 +482,84 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
         r[Q(f)] = rv;
     }
 #undef Q
+}
+
+// ---- boundary band (solver::boundary::{sommerfeld_rhs, sommerfeld_rhs_newrad}) ----
+
+__device__ __forceinline__ double coord(int i, int n, double h) { return ((double)i - 0.5 * ((double)n - 1.0)) * h; }
+
+// one-sided near the faces (boundary::d1_axis); u(j) = u[q0 + j*s]
+__device__ double d1_axis(const double* u, long q0, long s, int i, int n, double h) {
+#define UA(j) u[q0 + (long)(j) * s]
+    double c = 1.0 / (12.0 * h);
+    if (i == 0) return c * (-25.0 * UA(0) + 48.0 * UA(1) - 36.0 * UA(2) + 16.0 * UA(3) - 3.0 * UA(4));
+    if (i == 1) return c * (-3.0 * UA(0) - 10.0 * UA(1) + 18.0 * UA(2) - 6.0 * UA(3) + UA(4));
+    if (i == n - 1) return -c * (-25.0 * UA(n - 1) + 48.0 * UA(n - 2) - 36.0 * UA(n - 3) + 16.0 * UA(n - 4) - 3.0 * UA(n - 5));
+    if (i == n - 2) return -c * (-3.0 * UA(n - 1) - 10.0 * UA(n - 2) + 18.0 * UA(n - 3) - 6.0 * UA(n - 4) + UA(n - 5));
+    return c * (-UA(i + 2) + 8.0 * UA(i + 1) - 8.0 * UA(i - 1) + UA(i - 2));
+#undef UA
+}
+
+// the radiative data of field f in Z4cGrid::rhs
+__device__ __forceinline__ void radiative(int f, double* asym, double* speed) {
+    bool flat = f == CHI || f == ALPHA || f == GT + 0 || f == GT + 3 || f == GT + 5;
+    *asym = flat ? 1.0 : 0.0;
+    *speed = f == ALPHA ? 1.41421356237309504880 : 1.0;
+}
+
+// derivatives of field f at (ix, iy, iz) along the three axes
+__device__ __forceinline__ void grad_axis(const double* u, long fo, int ix, int iy, int iz, int n, double h, double* g) {
+    long nn = (long)n * n;
+    g[0] = d1_axis(u, fo + (long)iy * n + iz, nn, ix, n, h);
+    g[1] = d1_axis(u, fo + (long)ix * nn + iz, n, iy, n, h);
+    g[2] = d1_axis(u, fo + (long)ix * nn + (long)iy * n, 1, iz, n, h);
+}
+
+// NewRad form: −v((x ∂_x u + y ∂_y u + z ∂_z u)/r + (u − u₀)/r)
+__device__ double somm_newrad(const double* u, long fo, int ix, int iy, int iz, int n, double h, double asym, double speed) {
+    double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
+    double r = sqrt(x * x + y * y + z * z);
+    double g[3];
+    grad_axis(u, fo, ix, iy, iz, n, h, g);
+    double uv = u[fo + ((long)ix * n + iy) * n + iz];
+    return -speed * ((x * g[0] + y * g[1] + z * g[2]) / r + (uv - asym) / r);
+}
+
+// band points; newrad != 0 adds w[p]·(interior rhs − Sommerfeld) from the
+// nearest interior point (needs the interior rhs in r already).
+extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __restrict__ r, const double* __restrict__ w,
+                                        int n, int band, int nf, double h, int newrad) {
+    long npts = (long)n * n * n;
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= npts) return;
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
+    if (!edge) return;
+    if (!newrad) {
+        double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
+        double rr = sqrt(x * x + y * y + z * z);
+        double nx = x / rr, ny = y / rr, nz = z / rr;
+        for (int f = 0; f < nf; f++) {
+            double asym, speed;
+            radiative(f, &asym, &speed);
+            long fo = (long)f * npts;
+            double g[3];
+            grad_axis(u, fo, ix, iy, iz, n, h, g);
+            double radial = nx * g[0] + ny * g[1] + nz * g[2];
+            r[fo + p] = -speed * (radial + (u[fo + p] - asym) / rr);
+        }
+        return;
+    }
+    int hi = n - band - 1;
+    int jx = ix < band ? band : (ix > hi ? hi : ix);
+    int jy = iy < band ? band : (iy > hi ? hi : iy);
+    int jz = iz < band ? band : (iz > hi ? hi : iz);
+    long pj = ((long)jx * n + jy) * n + jz;
+    for (int f = 0; f < nf; f++) {
+        double asym, speed;
+        radiative(f, &asym, &speed);
+        long fo = (long)f * npts;
+        double k = r[fo + pj] - somm_newrad(u, fo, jx, jy, jz, n, h, asym, speed);
+        r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, h, asym, speed) + k * w[p];
+    }
 }

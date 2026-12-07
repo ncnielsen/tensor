@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.52: GPU port module 2 (Z4c right-hand side): bitwise equal to the CPU)}
+\date{6 December 2026 (version 2.53: GPU port module 3 (Maxwell, boundary band): bitwise equal to the CPU)}
 
 \begin{document}
 \maketitle
@@ -2161,6 +2161,16 @@ kernel spills registers). An RK4 step would then take about 0.16\,s, against abo
 2\,s on the gaming PC's 30 CPU threads and 28\,s on the laptop. Module 3 adds the
 Maxwell coupling and the boundary band.
 
+\paragraph{GPU port, module 3: Maxwell coupling and the boundary band.} The
+interior kernel now also evolves $E^i$, $B^i$ (\texttt{maxwell\_rhs}) and feeds their
+stress--energy (\texttt{em\_matter}) into the Z4c equations; a second kernel fills the
+3-cell band with the Sommerfeld condition, plain or with the NewRad correction. The
+NewRad weights $(r_\mathrm{int}/r)^p$ are computed once on the CPU, so that the GPU's
+\texttt{pow} (which may differ from the C library's in the last bit) never enters. Test
+GP5 (Einstein--Maxwell state with a non-trivial field, all 28 fields at all $25^3$
+points, interior and band): with both boundary variants, \emph{none} of the 437\,500
+values differs from the CPU's. Module 4 puts RK4 and the Phase C driver around it.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -2168,7 +2178,8 @@ Maxwell coupling and the boundary band.
         (Gate C).
   \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
         convergence order of the offsets and of $b$; Gate C verdict.
-  \item CUDA port, module 3: Maxwell coupling and the Sommerfeld/NewRad band on the GPU.
+  \item CUDA port, module 4: RK4 on the GPU and the Phase C driver (diagnostics on the
+        CPU); acceptance: the coarse Gate C run reproduces the CPU results.
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing

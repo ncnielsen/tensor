@@ -97,6 +97,9 @@ committed, and the research plan (PDF) and website are updated.
    `Z4cGrid::rhs` at every interior point for three gauges (test GP3); 40 ms per
    right-hand side on n = 149 (GP4), untuned.
 3. **Maxwell coupling and the boundary band** (Sommerfeld and NewRad).
+   **Done 7 December 2026**: `z4c_rhs_band` kernel; NewRad weights precomputed on the
+   CPU (`GpuZ4c::set_radpower`). Test GP5: bitwise identical to `Z4cGrid::rhs` at all
+   points and fields, plain and NewRad.
 4. **Phase C driver on the GPU.** Diagnostics (Ψ₄ on spheres, ADM integrals, EM
    energy, fixed-frequency integration) stay on the CPU, on fields copied back every
    `sample_every` steps. Acceptance: the coarse Gate C run reproduces the CPU results.

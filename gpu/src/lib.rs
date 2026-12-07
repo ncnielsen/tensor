@@ -376,6 +376,10 @@ pub struct GpuZ4c {
     n: usize,
     h: f64,
     nf: usize,
+    band_fn: CudaFunction,
+    /// NewRad weights (r_int/r)^power at band points (None: plain Sommerfeld).
+    radpower: Option<f64>,
+    w: CudaSlice<f64>,
     pub u: CudaSlice<f64>,
     pub r: CudaSlice<f64>,
 }
@@ -385,15 +389,57 @@ impl GpuZ4c {
     pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * nf);
         let gpu = Gpu::new()?;
-        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior"])?;
+        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior", "z4c_rhs_band"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let u = gpu.stream.clone_htod(&to_field_major(point_major, nf)).map_err(e)?;
         let r = gpu.stream.alloc_zeros::<f64>(point_major.len()).map_err(e)?;
-        Ok(Self { rhs_fn: f[0].clone(), gpu, n, h, nf, u, r })
+        let w = gpu.stream.alloc_zeros::<f64>(n * n * n).map_err(e)?;
+        Ok(Self { rhs_fn: f[0].clone(), band_fn: f[1].clone(), gpu, n, h, nf, radpower: None, w, u, r })
+    }
+
+    /// NewRad power for the band (None: plain Sommerfeld), as
+    /// `Z4cGrid::set_radpower`. The weights (r_int/r)^power are computed here
+    /// on the CPU, with the CPU's `powf`, so the band agrees bit for bit.
+    pub fn set_radpower(&mut self, power: Option<f64>) -> Result<(), String> {
+        self.radpower = power;
+        if let Some(pw) = power {
+            let (n, h) = (self.n, self.h);
+            let c = |i: usize| solver::boundary::coord(i, n, h);
+            let clamp = |i: usize| i.clamp(BAND, n - BAND - 1);
+            let mut w = vec![0.0; n * n * n];
+            for ix in 0..n {
+                for iy in 0..n {
+                    for iz in 0..n {
+                        if !solver::boundary::in_band(ix, iy, iz, n, BAND) {
+                            continue;
+                        }
+                        let r = (c(ix).powi(2) + c(iy).powi(2) + c(iz).powi(2)).sqrt();
+                        let (x, y, z) = (c(clamp(ix)), c(clamp(iy)), c(clamp(iz)));
+                        let r_int = (x * x + y * y + z * z).sqrt();
+                        w[(ix * n + iy) * n + iz] = (r_int / r).powf(pw);
+                    }
+                }
+            }
+            self.w = self.gpu.stream.clone_htod(&w).map_err(|e| format!("{e:?}"))?;
+        }
+        Ok(())
+    }
+
+    /// The full right-hand side: interior, then the boundary band.
+    pub fn rhs(&mut self, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        self.rhs_interior(p, eps_ko)?;
+        let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
+        let newrad = self.radpower.is_some() as i32;
+        let mut b = self.gpu.stream.launch_builder(&self.band_fn);
+        b.arg(&self.u);
+        b.arg(&mut self.r);
+        b.arg(&self.w);
+        b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&newrad);
+        unsafe { b.launch(blocks(self.n * self.n * self.n)) }.map(|_| ()).map_err(|e| format!("{e:?}"))
     }
 
     /// r = rhs(u) at interior points (band points are left as they are).
-    pub fn rhs(&mut self, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn rhs_interior(&mut self, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let m = self.n - 2 * BAND;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
@@ -487,11 +533,57 @@ mod z4c_tests {
         ];
         for (name, p, eps) in variants {
             let cpu = g.rhs(&p, eps);
-            gz.rhs(&p, eps).unwrap();
+            gz.rhs_interior(&p, eps).unwrap();
             let gpu = gz.download_rhs().unwrap();
             let (diff, scale, ndiff) = compare(n, &cpu, &gpu);
             println!("GP3 Z4c rhs ({name}), n = {n}: max |Δ| = {diff:.2e} (scale {scale:.2e}), {ndiff} values differ");
             assert!(diff <= 1e-13 * scale, "{name}: GPU and CPU differ by {diff:.2e}");
+        }
+    }
+
+    /// GP5: Einstein–Maxwell with the boundary band: the full right-hand side
+    /// (interior and band, all 28 fields) equals the CPU's at every point,
+    /// with the plain Sommerfeld band and with NewRad (power 4).
+    #[test]
+    fn gpu_einstein_maxwell_band_matches_cpu() {
+        if !gpu_available() {
+            println!("GP5 skipped: no CUDA device");
+            return;
+        }
+        let (n, h) = (25, 0.3);
+        let base = test_grid(n, h);
+        let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
+        let st = Z4C_FIELDS + 6;
+        {
+            let (src, dst) = (base.raw(), g.raw_mut());
+            for p in 0..n * n * n {
+                dst[p * st..p * st + Z4C_FIELDS].copy_from_slice(&src[p * Z4C_FIELDS..(p + 1) * Z4C_FIELDS]);
+            }
+        }
+        g.fill_em(|x| {
+            let env = (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / 4.0).exp();
+            ([0.3 * env * x[1], -0.2 * env * x[0] + 0.05, 0.1 * env], [0.1 * env * x[2], 0.2 * env, -0.25 * env * x[0] * x[1]])
+        });
+        for radpower in [None, Some(4.0)] {
+            g.set_radpower(radpower);
+            let mut gz = GpuZ4c::new(n, h, st, g.raw()).unwrap();
+            gz.set_radpower(radpower).unwrap();
+            let p = Z4cParams::default();
+            let cpu = g.rhs(&p, 0.1);
+            gz.rhs(&p, 0.1).unwrap();
+            let gpu = gz.download_rhs().unwrap();
+            let (mut diff, mut scale, mut ndiff) = (0.0f64, 0.0f64, 0);
+            for (a, b) in cpu.iter().zip(&gpu) {
+                scale = scale.max(a.abs());
+                diff = diff.max((a - b).abs());
+                if a != b {
+                    ndiff += 1;
+                }
+            }
+            let em: f64 = (0..n * n * n).map(|q| cpu[q * st + Z4C_FIELDS..(q + 1) * st].iter().fold(0.0f64, |m, v| m.max(v.abs()))).fold(0.0, f64::max);
+            println!("GP5 Einstein–Maxwell + band (radpower {radpower:?}), n = {n}: max |Δ| = {diff:.2e} (scale {scale:.2e}, EM rhs {em:.2e}), {ndiff} of {} values differ", cpu.len());
+            assert!(em > 1e-3, "EM terms not exercised");
+            assert!(diff <= 1e-13 * scale, "GPU and CPU differ by {diff:.2e}");
         }
     }
 
@@ -506,12 +598,12 @@ mod z4c_tests {
         let g = test_grid(n, h);
         let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
         let p = Z4cParams::default();
-        gz.rhs(&p, 0.1).unwrap();
+        gz.rhs_interior(&p, 0.1).unwrap();
         gz.synchronize().unwrap();
         let reps = 10;
         let t = std::time::Instant::now();
         for _ in 0..reps {
-            gz.rhs(&p, 0.1).unwrap();
+            gz.rhs_interior(&p, 0.1).unwrap();
         }
         gz.synchronize().unwrap();
         let s = t.elapsed().as_secs_f64() / reps as f64;
