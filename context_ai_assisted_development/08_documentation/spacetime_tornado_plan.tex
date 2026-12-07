@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.50: Gate C at two resolutions: offsets shrink, $\varepsilon$-linearity exact)}
+\date{6 December 2026 (version 2.51: GPU port module 1 (infrastructure): bitwise equal to the CPU)}
 
 \begin{document}
 \maketitle
@@ -2133,6 +2133,19 @@ half-width 11, a first-order effect. A third resolution ($h=0.1$, $n=221$, about
 3.5\,h per run on the gaming PC) is running. It will measure the order of convergence
 of $a$ and $b$, and decide Gate C.
 
+\paragraph{GPU port, module 1: infrastructure.} New crate \texttt{gpu}: CUDA C
+kernels compiled at run time by NVRTC for the device found (RTX 4090, compute
+capability 8.9, CUDA 12.4), the driver loaded at run time through \texttt{cudarc}, so
+the workspace still builds and tests on machines without CUDA (the GPU tests skip).
+Fields are stored field-major (structure of arrays) for coalesced memory access.
+Checked on the scalar wave in first-order form with the Z4c grid's stencils (4th-order
+Laplacian, 6th-order Kreiss--Oliger dissipation) and classical RK4, against a CPU
+reference with the same order of operations. With fused multiply-add disabled
+(\texttt{fmad=false}), test GP1 finds \emph{no} difference: after 40 RK4 steps on $40^3$
+points the GPU and CPU states are bitwise identical. GP2: on $256^3$ points (16.8\,M)
+an RK4 step takes 21\,ms, 0.32\,ns per point per right-hand side. The Z4c right-hand side is about a hundred times heavier
+per point; module 2 ports it.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -2140,8 +2153,8 @@ of $a$ and $b$, and decide Gate C.
         (Gate C).
   \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
         convergence order of the offsets and of $b$; Gate C verdict.
-  \item CUDA port of the Z4c evolution for Phase D
-        (\texttt{gpu\_machine\_and\_port.md}).
+  \item CUDA port, module 2: the Z4c right-hand side as a kernel, compared with
+        \texttt{z4c\_rhs} point by point.
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing

@@ -4,6 +4,7 @@ members = [
     "tensor-core",
     "solver",
     "simulation",
+    "gpu",
 ]
 
 [profile.release]

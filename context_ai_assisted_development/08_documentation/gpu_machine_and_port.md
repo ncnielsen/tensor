@@ -65,7 +65,7 @@ ssh-copy-id <user>@<host>                    # uses ~/.ssh/id_ed25519
 and a `Host gpu` entry in `~/.ssh/config` (host name or IP and user name to be filled
 in). Done on 7 December 2026: `Host iconia gpu`, <lan-address>, user `ncn`; the
 CPU build gives results bitwise identical to the laptop's and runs about 12× faster
-(see the other document, §5a). The CUDA toolkit (`nvcc`) is not installed yet.
+(see the other document, §5a). CUDA toolkit 12.4 installed on 7 December 2026.
 
 Without sudo, the session then installs, in the user account:
 
@@ -87,6 +87,10 @@ committed, and the research plan (PDF) and website are updated.
 1. **GPU infrastructure.** Rust with `cudarc` (CUDA driver API, kernels compiled by
    NVRTC at run time) plus CUDA C kernels. Tested on RK4 and Kreiss–Oliger dissipation
    for a scalar wave against the CPU stepper.
+   **Done 7 December 2026** (crate `gpu`, `cudarc` 0.19, CUDA 12.4, `sm_89`): with
+   `fmad = false` the GPU result is bitwise identical to the CPU reference (test GP1);
+   21 ms per RK4 step on 256³ points (GP2). Run the GPU tests on iconia with
+   `cargo test --release -p gpu -- --nocapture --test-threads=1`.
 2. **Z4c right-hand side as a kernel**, matching `z4c::z4c_rhs` and the grid's
    stencils point by point.
 3. **Maxwell coupling and the boundary band** (Sommerfeld and NewRad).
