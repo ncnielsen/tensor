@@ -53,8 +53,8 @@ sudo apt install nvidia-cuda-toolkit build-essential pkg-config git rsync curl
 
 On Ubuntu 26.04 LTS either Ubuntu's `nvidia-cuda-toolkit` package or NVIDIA's own CUDA
 repository works. (The machine ran 25.10 until 7 December 2026, which was already out
-of support; 26.04 LTS also has glibc 2.43 like the development laptop, which matters if
-the hand-built Enzyme toolchain is copied over.)
+of support.) If the hand-built Enzyme toolchain is copied over, the machine's glibc
+must be at least the development laptop's (2.43): check with `ldd --version`.
 
 On the development laptop:
 
