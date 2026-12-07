@@ -129,11 +129,13 @@ The development laptop logs in with its SSH key (`ssh gpu` or `ssh iconia`, user
 that the SSH command returns at once and the run survives the session:
 
 ```bash
-ssh gpu 'cd ~/git/tensor && RAYON_NUM_THREADS=30 setsid nohup nice -n 10 \
-    ./target/release/examples/phase_c <names> > simulation/results/phase_c/<log> 2>&1 < /dev/null &'
+ssh gpu 'cd ~/git/tensor && RAYON_NUM_THREADS=30 setsid -f nice -n 10 \
+    ./target/release/examples/phase_c <names> > simulation/results/phase_c/<log> 2>&1 < /dev/null'
 ```
 
-(Without `setsid` the SSH command waits for the remote job.)
+`setsid -f` always forks into a new session, so the SSH command returns at once
+(tested: 0.6 s). Plain `nohup … &` or `setsid` without `-f` keeps the SSH command
+waiting until the job ends; the job survives if that client is killed, but use `-f`.
 
 ### 5c. Phase C runs
 
