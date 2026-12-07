@@ -387,6 +387,15 @@ pub struct GpuZ4c {
     /// RK4 work arrays (allocated on the first step).
     stage: Option<CudaSlice<f64>>,
     acc: Option<CudaSlice<f64>>,
+    kphys_fn: CudaFunction,
+    weyl_fn: CudaFunction,
+    sample_fn: CudaFunction,
+    /// Physical K_ij (6 fields) and the Weyl fields (12 per point, point-major),
+    /// allocated on the first `weyl` call.
+    kp: Option<CudaSlice<f64>>,
+    weyl: Option<CudaSlice<f64>>,
+    /// Registered spheres: stencil bases, weights, output, node count.
+    spheres: Vec<(CudaSlice<i32>, CudaSlice<f64>, CudaSlice<f64>, usize)>,
 }
 
 impl GpuZ4c {
@@ -394,7 +403,7 @@ impl GpuZ4c {
     pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * nf);
         let gpu = Gpu::new()?;
-        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace"])?;
+        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let u = gpu.stream.clone_htod(&to_field_major(point_major, nf)).map_err(e)?;
         let r = gpu.stream.alloc_zeros::<f64>(point_major.len()).map_err(e)?;
@@ -414,6 +423,12 @@ impl GpuZ4c {
             r,
             stage: None,
             acc: None,
+            kphys_fn: f[4].clone(),
+            weyl_fn: f[5].clone(),
+            sample_fn: f[6].clone(),
+            kp: None,
+            weyl: None,
+            spheres: Vec::new(),
         })
     }
 
@@ -528,6 +543,67 @@ impl GpuZ4c {
             }
         });
         Ok(())
+    }
+
+    /// The Weyl fields E_ij, B_ij of the current state on the GPU
+    /// (as `Z4cGrid::weyl_fields`: zero within two cells of the interior's edge).
+    pub fn weyl(&mut self) -> Result<(), String> {
+        let (n, npts) = (self.n, self.n * self.n * self.n);
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        if self.kp.is_none() {
+            self.kp = Some(self.gpu.stream.alloc_zeros::<f64>(6 * npts).map_err(e)?);
+            self.weyl = Some(self.gpu.stream.alloc_zeros::<f64>(12 * npts).map_err(e)?);
+        }
+        let ni = n as i32;
+        let mut b = self.gpu.stream.launch_builder(&self.kphys_fn);
+        b.arg(&self.u).arg(self.kp.as_mut().unwrap()).arg(&ni);
+        unsafe { b.launch(blocks(npts)) }.map_err(e)?;
+        let (lo, hi) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
+        let m = (hi - lo).max(0) as usize;
+        let mut b = self.gpu.stream.launch_builder(&self.weyl_fn);
+        b.arg(&self.u).arg(self.kp.as_ref().unwrap()).arg(self.weyl.as_mut().unwrap()).arg(&ni).arg(&lo).arg(&hi).arg(&self.h);
+        let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128).max(1) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
+        unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
+    }
+
+    /// The Weyl fields, point-major (12 per point), as `Z4cGrid::weyl_fields`.
+    pub fn download_weyl(&self) -> Result<Vec<f64>, String> {
+        self.gpu.stream.clone_dtoh(self.weyl.as_ref().ok_or("weyl not computed")?).map_err(|e| format!("{e:?}"))
+    }
+
+    /// Register sphere nodes for [`Self::sample_sphere`]; the interpolation
+    /// stencils are computed here with `solver::sphere::axis_stencil`.
+    pub fn register_sphere(&mut self, nodes: &[[f64; 3]]) -> Result<usize, String> {
+        let (n, h) = (self.n, self.h);
+        let mut base = Vec::with_capacity(3 * nodes.len());
+        let mut wts = Vec::with_capacity(12 * nodes.len());
+        for x in nodes {
+            for c in x {
+                let (b, w) = solver::sphere::axis_stencil(*c, n, h).ok_or("sphere outside the grid")?;
+                base.push(b as i32);
+                wts.extend_from_slice(&w);
+            }
+        }
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let b = self.gpu.stream.clone_htod(&base).map_err(e)?;
+        let w = self.gpu.stream.clone_htod(&wts).map_err(e)?;
+        let out = self.gpu.stream.alloc_zeros::<f64>(12 * nodes.len().max(1)).map_err(e)?;
+        self.spheres.push((b, w, out, nodes.len()));
+        Ok(self.spheres.len() - 1)
+    }
+
+    /// The 12 Weyl components interpolated to the nodes of sphere `id`
+    /// (after [`Self::weyl`]), bitwise as `solver::sphere::interpolate`.
+    pub fn sample_sphere(&mut self, id: usize) -> Result<Vec<[f64; 12]>, String> {
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let ni = self.n as i32;
+        let (b, w, out, nodes) = &mut self.spheres[id];
+        let nodes_i = *nodes as i32;
+        let mut l = self.gpu.stream.launch_builder(&self.sample_fn);
+        l.arg(self.weyl.as_ref().ok_or("weyl not computed")?).arg(&*b).arg(&*w).arg(&mut *out).arg(&ni).arg(&nodes_i);
+        unsafe { l.launch(blocks(12 * *nodes)) }.map_err(e)?;
+        let v = self.gpu.stream.clone_dtoh(&*out).map_err(e)?;
+        Ok((0..*nodes).map(|q| std::array::from_fn(|c| v[12 * q + c])).collect())
     }
 
     /// The right-hand side, point-major.
@@ -705,6 +781,44 @@ mod z4c_tests {
         }
         println!("GP6 RK4, Einstein–Maxwell + NewRad, n = {n}, {steps} steps: max |Δ| = {diff:.2e}, {ndiff} of {} values differ", out.len());
         assert!(diff < 1e-12, "GPU and CPU differ by {diff:.2e}");
+    }
+
+    /// GP7: Weyl fields and their interpolation to sphere nodes on the GPU
+    /// equal `Z4cGrid::weyl_fields` and `sphere::interpolate`.
+    #[test]
+    fn gpu_weyl_and_sphere_match_cpu() {
+        if !gpu_available() {
+            println!("GP7 skipped: no CUDA device");
+            return;
+        }
+        let (n, h) = (25, 0.3);
+        let g = test_grid(n, h);
+        let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
+        gz.weyl().unwrap();
+        let wg = gz.download_weyl().unwrap();
+        let wc = g.weyl_fields();
+        let nz = wc.iter().filter(|v| **v != 0.0).count();
+        let (mut diff, mut ndiff) = (0.0f64, 0);
+        for (a, b) in wc.iter().zip(&wg) {
+            diff = diff.max((a - b).abs());
+            if a != b {
+                ndiff += 1;
+            }
+        }
+        let sphere = solver::sphere::SphereQuadrature::new(2.0, 8);
+        let nodes: Vec<[f64; 3]> = sphere.nodes.iter().map(|q| q.x).collect();
+        let id = gz.register_sphere(&nodes).unwrap();
+        let sg = gz.sample_sphere(id).unwrap();
+        let mut sdiff = 0usize;
+        for (q, v) in nodes.iter().zip(&sg) {
+            for c in 0..12 {
+                if solver::sphere::interpolate(&wc, n, h, 12, c, *q).unwrap() != v[c] {
+                    sdiff += 1;
+                }
+            }
+        }
+        println!("GP7 Weyl fields, n = {n}: max |Δ| = {diff:.2e}, {ndiff} of {} values differ ({nz} non-zero); sphere R = 2, {} nodes: {sdiff} interpolated values differ", wc.len(), nodes.len());
+        assert!(nz > 1000 && ndiff == 0 && sdiff == 0);
     }
 
     /// GP4: speed of the Z4c right-hand side on the fine Phase C grid (n = 149).

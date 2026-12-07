@@ -8,3 +8,9 @@
   mass and Θ columns identical; 14 cells differ in the last digits (jz_r1, adm_jz and
   the cap torque, which cancels to 1e-14), already at t = 0 before any GPU step. Those
   come from the CPU diagnostics' parallel sums (8 threads here), not from the evolution.
+- Module 5 (Weyl fields and sphere samples on the GPU, state copied back only every
+  `sample_every` steps): `base_a0.042426_coarse_te4_gpu_module5.csv`, `run_gpu_accept2.log`.
+  Run time to t = 4 (CTT initial data included) 107 s → 41 s. Against the CPU run, cells
+  differ only in jz_r1, adm_jz and the cap torques (Tcap_R8/R9, which cancel to 1e-14),
+  the same columns that differ between two GPU runs: parallel sums on the CPU.
+  Test GP7: Weyl fields and sphere interpolation bitwise equal to the CPU.

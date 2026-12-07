@@ -54,8 +54,9 @@ fn lagrange4(t: f64) -> [f64; 4] {
 
 /// Base index and weights along one axis for coordinate `x`.
 /// Returns `None` if the stencil would leave the grid.
+/// (Public as the reference for the GPU port.)
 #[inline]
-fn axis_stencil(x: f64, n: usize, h: f64) -> Option<(usize, [f64; 4])> {
+pub fn axis_stencil(x: f64, n: usize, h: f64) -> Option<(usize, [f64; 4])> {
     // Continuous index: x = (s − (n−1)/2)·h  ⇒  s = x/h + (n−1)/2.
     let s = x / h + 0.5 * (n as f64 - 1.0);
     let i0 = s.floor();

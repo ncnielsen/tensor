@@ -112,6 +112,9 @@ committed, and the research plan (PDF) and website are updated.
 5. **Diagnostics on the GPU** (next): Weyl fields and the Ψ₄ sphere samples on the
    GPU, so that only small arrays are copied back. The copy (0.2 s) and `weyl_fields`
    (0.45 s) now cost seven times the GPU step.
+   **Done 7 December 2026**: `GpuZ4c::weyl`, `register_sphere`, `sample_sphere`
+   (GP7 bitwise); the state comes back only on sample steps. Coarse run to t = 4:
+   107 s → 41 s.
 
 Then Phase D on the GPU: the scans are independent runs, so the Ryzen CPU and the
 laptop can take part of the queue at the same time.

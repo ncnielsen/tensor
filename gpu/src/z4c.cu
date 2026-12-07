@@ -576,3 +576,139 @@ extern "C" __global__ void axpy_inplace(double* __restrict__ acc, const double* 
     long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i < len) acc[i] = acc[i] + c * k[i];
 }
+
+// ---- Weyl fields (Z4cGrid::weyl_fields with psi4::weyl_eb) ----
+
+// physical K_ij = Ã_ij/χ + γ̃_ij/χ · K/3, field-major 6 × npts
+extern "C" __global__ void kphys_kernel(const double* __restrict__ u, double* __restrict__ kp, int n) {
+    long npts = (long)n * n * n;
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= npts) return;
+    double chi = u[CHI * npts + p];
+    double ktr = u[KHAT * npts + p] + 2.0 * u[THETA * npts + p];
+    for (int c = 0; c < 6; c++)
+        kp[c * npts + p] = u[(AT + c) * npts + p] / chi + u[(GT + c) * npts + p] / chi * ktr / 3.0;
+}
+
+__device__ void weyl_eb(const double* gamma, const double (*dgamma)[6], const double* ricci, const double* k,
+                        const double (*dk)[6], double* e, double* b) {
+    double gi[6];
+    inverse6(gamma, gi);
+#define Gm(i, j) gamma[sym6(i, j)]
+#define GU(i, j) gi[sym6(i, j)]
+#define KK(i, j) k[sym6(i, j)]
+#define DGm(c, i, j) dgamma[c][sym6(i, j)]
+    double ktr = -0.0;
+    for (int i = 0; i < 3; i++) {
+        double t = -0.0;
+        for (int j = 0; j < 3; j++) t += GU(i, j) * KK(i, j);
+        ktr += t;
+    }
+    double chr[3][3][3];
+    for (int m = 0; m < 3; m++)
+        for (int a = 0; a < 3; a++)
+            for (int bb = 0; bb < 3; bb++) {
+                double s = -0.0;
+                for (int l = 0; l < 3; l++) s += GU(m, l) * (DGm(a, l, bb) + DGm(bb, l, a) - DGm(l, a, bb));
+                chr[m][a][bb] = 0.5 * s;
+            }
+    double sqrt_g = sqrt(det6(gamma));
+    double bm[3][3];
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            double s = 0.0;
+            for (int m = 0; m < 3; m++)
+                for (int kx = 0; kx < 3; kx++)
+                    for (int l = 0; l < 3; l++) {
+                        double lv;
+                        if ((m == 0 && kx == 1 && l == 2) || (m == 1 && kx == 2 && l == 0) || (m == 2 && kx == 0 && l == 1)) lv = 1.0;
+                        else if ((m == 0 && kx == 2 && l == 1) || (m == 2 && kx == 1 && l == 0) || (m == 1 && kx == 0 && l == 2)) lv = -1.0;
+                        else lv = 0.0;
+                        if (lv != 0.0) {
+                            double t = -0.0;
+                            for (int mm = 0; mm < 3; mm++) t += chr[mm][kx][l] * KK(mm, j) + chr[mm][kx][j] * KK(l, mm);
+                            double dkk = dk[kx][sym6(l, j)] - t;
+                            s += Gm(i, m) * lv * dkk;
+                        }
+                    }
+            bm[i][j] = s / sqrt_g;
+        }
+    const int I[6] = {0, 0, 0, 1, 1, 2}, J[6] = {0, 1, 2, 1, 2, 2};
+    for (int c = 0; c < 6; c++) {
+        int i = I[c], j = J[c];
+        double kkj = -0.0;
+        for (int a = 0; a < 3; a++) {
+            double t = -0.0;
+            for (int l = 0; l < 3; l++) t += KK(i, a) * GU(a, l) * KK(l, j);
+            kkj += t;
+        }
+        e[c] = ricci[c] + ktr * KK(i, j) - kkj;
+        b[c] = 0.5 * (bm[i][j] + bm[j][i]);
+    }
+#undef Gm
+#undef GU
+#undef KK
+#undef DGm
+}
+
+// w (point-major, 12 per point: E then B) at lo..hi−1 on every axis
+extern "C" __global__ void weyl_kernel(const double* __restrict__ u, const double* __restrict__ kp,
+                                       double* __restrict__ w, int n, int lo, int hi, double h) {
+    int m = hi - lo;
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (m <= 0 || t >= (long)m * m * m) return;
+    int iz = lo + t % m, iy = lo + (t / m) % m, ix = lo + t / ((long)m * m);
+    long npts = (long)n * n * n;
+    long p = ((long)ix * n + iy) * n + iz;
+    const long S[3] = {(long)n * n, (long)n, 1};
+#define Q(f) ((long)(f) * npts + p)
+    double chi = u[Q(CHI)];
+    double gt[6], gam[3];
+    for (int c = 0; c < 6; c++) gt[c] = u[Q(GT + c)];
+    for (int i = 0; i < 3; i++) gam[i] = u[Q(GAM + i)];
+    double dchi[3], ddchi[9], dgt[3][6], ddgt[9][6], dgam[3][3], dk[3][6];
+    for (int k = 0; k < 3; k++) {
+        dchi[k] = d1(u, Q(CHI), S[k], h);
+        for (int c = 0; c < 6; c++) dgt[k][c] = d1(u, Q(GT + c), S[k], h);
+        for (int i = 0; i < 3; i++) dgam[k][i] = d1(u, Q(GAM + i), S[k], h);
+        for (int l = 0; l < 3; l++) {
+            ddchi[k * 3 + l] = d2(u, Q(CHI), S[k], S[l], h);
+            for (int c = 0; c < 6; c++) ddgt[k * 3 + l][c] = d2(u, Q(GT + c), S[k], S[l], h);
+        }
+        for (int c = 0; c < 6; c++) dk[k][c] = d1(kp, (long)c * npts + p, S[k], h);
+    }
+    double ric[6];
+    ricci_conformal(chi, dchi, ddchi, gt, dgt, ddgt, gam, dgam, ric);
+    double gamma[6], dgamma[3][6], kk[6];
+    for (int c = 0; c < 6; c++) gamma[c] = gt[c] / chi;
+    for (int k = 0; k < 3; k++)
+        for (int c = 0; c < 6; c++) dgamma[k][c] = dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi);
+    for (int c = 0; c < 6; c++) kk[c] = kp[(long)c * npts + p];
+    weyl_eb(gamma, dgamma, ric, kk, dk, w + p * 12, w + p * 12 + 6);
+#undef Q
+}
+
+// 4×4×4 Lagrange interpolation of the 12 Weyl components at sphere nodes
+// (sphere::interpolate); base[3·q..], wts[12·q..] (x, y, z weights).
+extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int* __restrict__ base,
+                                        const double* __restrict__ wts, double* __restrict__ out, int n, int nodes) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)nodes * 12) return;
+    int q = t / 12, comp = t % 12;
+    int bx = base[3 * q], by = base[3 * q + 1], bz = base[3 * q + 2];
+    const double* wx = wts + 12 * q;
+    const double* wy = wx + 4;
+    const double* wz = wx + 8;
+    double sum = 0.0;
+    for (int a = 0; a < 4; a++) {
+        double sy = 0.0;
+        for (int b = 0; b < 4; b++) {
+            long row = ((long)(bx + a) * n + by + b) * n + bz;
+            double sz = 0.0;
+            for (int c = 0; c < 4; c++) sz += wz[c] * w[(row + c) * 12 + comp];
+            sy += wy[b] * sz;
+        }
+        sum += wx[a] * sy;
+    }
+    out[t] = sum;
+}

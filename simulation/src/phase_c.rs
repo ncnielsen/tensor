@@ -197,17 +197,28 @@ impl Recorder {
     }
 
     /// Record step `step` at time t from the 3+1 grid `g` (Θ and α as stored).
-    /// `em(ix, iy, iz)` gives (E, B) at a grid point.
+    /// `em(ix, iy, iz)` gives (E, B) at a grid point; `psi4(sphere)` gives Ψ₄
+    /// at the sphere's nodes. `g` is read only on sample steps
+    /// (`step % sample_every == 0` or the last step).
     #[allow(clippy::too_many_arguments)]
-    fn record(&mut self, cfg: &PhaseCConfig, g: &Z4cGrid, em: impl Fn(usize, usize, usize) -> ([f64; 3], [f64; 3]), step: usize, steps: usize, t: f64, dt: f64) {
+    fn record(
+        &mut self,
+        cfg: &PhaseCConfig,
+        g: &Z4cGrid,
+        em: impl Fn(usize, usize, usize) -> ([f64; 3], [f64; 3]),
+        psi4: &mut dyn FnMut(&SphereQuadrature) -> Vec<[f64; 2]>,
+        step: usize,
+        steps: usize,
+        t: f64,
+        dt: f64,
+    ) {
         let (n, h) = (g.n(), g.h());
-        let w = g.weyl_fields();
         let mut s = Sample { t, ..Sample::default() };
         let ddt = if step == 0 { 0.0 } else { dt };
         for k in 0..cfg.radii.len() {
-            let vals = sample_psi4(&w, n, h, &self.full[k].sphere);
+            let vals = psi4(&self.full[k].sphere);
             let (p, tq) = self.full[k].add(&vals, ddt);
-            let vals_caps = sample_psi4(&w, n, h, &self.caps[k].sphere);
+            let vals_caps = psi4(&self.caps[k].sphere);
             let (pc, tqc) = self.caps[k].add(&vals_caps, ddt);
             self.series_full[k].push(vals);
             self.series_caps[k].push(vals_caps);
@@ -307,6 +318,10 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
     let dt = 0.25 * h;
     let steps = (cfg.t_end / dt).round() as usize;
     let mut rec = Recorder::new(cfg);
+    // GPU: the evolution, the Weyl fields and their sphere samples run on the
+    // GPU; the state is copied back only on sample steps, for the slow
+    // observables. Spheres are registered in the Recorder's order and found
+    // again by address.
     let mut gz = cfg.gpu.then(|| {
         let nf = g.raw().len() / (n * n * n);
         let mut z = gpu::GpuZ4c::new(n, h, nf, g.raw()).expect("GPU evolution");
@@ -314,20 +329,45 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
         log("evolving on the GPU");
         z
     });
+    let mut sphere_ids: Vec<(*const SphereQuadrature, usize)> = Vec::new();
+    if let Some(z) = gz.as_mut() {
+        for sph in rec.full.iter().chain(rec.caps.iter()).map(|f| &f.sphere) {
+            let nodes: Vec<[f64; 3]> = sph.nodes.iter().map(|q| q.x).collect();
+            sphere_ids.push((sph as *const _, z.register_sphere(&nodes).expect("GPU sphere")));
+        }
+    }
     for step in 0..=steps {
         let t = step as f64 * dt;
+        let sample_step = step % cfg.sample_every == 0 || step == steps;
+        let w = match gz.as_mut() {
+            Some(z) => {
+                if sample_step && step > 0 {
+                    z.download_state(g.raw_mut()).expect("GPU download");
+                }
+                z.weyl().expect("GPU Weyl");
+                Vec::new()
+            }
+            None => g.weyl_fields(),
+        };
+        let mut psi4 = |sph: &SphereQuadrature| -> Vec<[f64; 2]> {
+            match gz.as_mut() {
+                Some(z) => {
+                    let id = sphere_ids.iter().find(|(p, _)| std::ptr::eq(*p, sph)).expect("unregistered sphere").1;
+                    let v = z.sample_sphere(id).expect("GPU sphere sample");
+                    sph.nodes.iter().zip(&v).map(|(q, c)| psi4_from_eb(&c[0..6].try_into().unwrap(), &c[6..12].try_into().unwrap(), q.x)).collect()
+                }
+                None => sample_psi4(&w, n, h, sph),
+            }
+        };
         let em = |ix, iy, iz| {
             let e = [0, 1, 2].map(|c| g.get(ix, iy, iz, Z_E + c));
             let b = [0, 1, 2].map(|c| g.get(ix, iy, iz, Z_B + c));
             (e, b)
         };
-        rec.record(cfg, &g, em, step, steps, t, dt);
+        rec.record(cfg, &g, em, &mut psi4, step, steps, t, dt);
         if step < steps {
             match gz.as_mut() {
-                Some(z) => {
-                    z.step_rk4(dt, &cfg.params, cfg.eps_ko).expect("GPU step");
-                    z.download_state(g.raw_mut()).expect("GPU download");
-                }
+                Some(z) => z.step_rk4(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
                 None => g.step_rk4(dt, &cfg.params, cfg.eps_ko),
             }
         }
@@ -423,7 +463,9 @@ pub fn run_linear(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult
             let b = [0, 1, 2].map(|c| lin.get(ix, iy, iz, OFF_B + c));
             (e, b)
         };
-        rec.record(cfg, &g, em, step, steps, t, dt);
+        let w = g.weyl_fields();
+        let mut psi4 = |sph: &SphereQuadrature| sample_psi4(&w, n, h, sph);
+        rec.record(cfg, &g, em, &mut psi4, step, steps, t, dt);
         if step < steps {
             linear_step_rk4(&mut lin, t, dt, &lcfg);
         }
