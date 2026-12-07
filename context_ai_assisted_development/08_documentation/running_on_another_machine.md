@@ -183,7 +183,8 @@ for p in $(ps -eo pid,args | grep "[e]xamples/phase_c" | awk '{print $1}'); do k
 **Machine-time protocol (7–11 December 2026):** iconia is shared. No simulations from
 15:00 to 20:00: stop everything before 15:00 and shut the machine down so Windows can be
 used; the user logs back into Linux at 20:00. From Saturday 12 December, 24/7 for 14
-days. Shutting down needs the user (`sudo`), since the SSH session has no sudo.
+days. Shut down over SSH with `ssh gpu sudo -n systemctl poweroff` (allowed without a
+password by `/etc/sudoers.d/<rule>`, which permits only that command).
 
 ## 6. Running Phase B (finished; for reference)
 
