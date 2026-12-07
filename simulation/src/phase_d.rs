@@ -17,7 +17,9 @@
 //!
 //! [`RunSpec::to_text`] writes every key, so writing, parsing and writing
 //! again gives the same text (test R1). [`run_spec`] runs the codes with
-//! checkpoints and writes the outputs (test R3).
+//! checkpoints and writes the outputs (test R3); a point whose output exists
+//! and has no checkpoint left is skipped, so a stopped scan restarts with the
+//! same command.
 
 use crate::phase_c::{run, run_linear, PhaseCConfig, PhaseCResult};
 use crate::pump::Polarisation;
@@ -268,7 +270,15 @@ pub fn run_spec(spec: &RunSpec, dir: &Path, name: &str, mut log: impl FnMut(&str
         .collect();
     for (job, linear) in jobs {
         let mut cfg = spec.cfg.clone();
-        cfg.checkpoint = Some(dir.join("checkpoints").join(format!("{job}.ckpt")));
+        let ckpt = dir.join("checkpoints").join(format!("{job}.ckpt"));
+        let mut prev = ckpt.clone().into_os_string();
+        prev.push(".prev");
+        // finished earlier: output written and no checkpoint left
+        if dir.join(format!("{job}.csv")).exists() && !ckpt.exists() && !std::path::Path::new(&prev).exists() {
+            log(&format!("== {job}: already done ({}), skipped", dir.join(format!("{job}.csv")).display()));
+            continue;
+        }
+        cfg.checkpoint = Some(ckpt);
         let start = std::time::Instant::now();
         log(&format!("== {job}: n = {}, h = {:.4}, {}", cfg.n(), cfg.spacing(), if linear { "linear code" } else if cfg.gpu { "nonlinear, GPU" } else { "nonlinear, CPU" }));
         let r = if linear { run_linear(&cfg, |l| log(&format!("   [{job}] {l}"))) } else { run(&cfg, |l| log(&format!("   [{job}] {l}"))) };
@@ -347,6 +357,10 @@ mod tests {
         assert!(dir.join("r3.run").exists() && dir.join("summary.csv").exists() && dir.join("ffi_summary.csv").exists());
         assert!(!dir.join("checkpoints/r3.ckpt").exists(), "checkpoint not removed after completion");
         assert!(!dir.join("checkpoints/r3.ckpt.prev").exists(), "previous checkpoint not removed after completion");
+        // a finished point is skipped when the file is run again
+        let mut lines = Vec::new();
+        run_spec(&spec, &dir, "r3", |l| lines.push(l.to_string())).unwrap();
+        assert!(lines.iter().filter(|l| l.contains("already done")).count() == 2, "{lines:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

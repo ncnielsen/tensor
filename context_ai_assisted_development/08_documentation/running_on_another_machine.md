@@ -247,8 +247,8 @@ estimates are in [gpu_machine_and_port.md](gpu_machine_and_port.md).
 
 Two processes on iconia, both resumable (checkpoints in `simulation/results/phase_d/checkpoints/`,
 each keeping a `.prev`). To restart after a stop, run the same commands from `~/git/tensor`.
-Finished points are skipped only if you leave them out of the list, so check
-`simulation/results/phase_d/*.csv` first.
+Finished points (output CSV present, no checkpoint left) are skipped, so the same command
+always continues where the scan stopped.
 
 ```bash
 R=simulation/runs/phase_d
