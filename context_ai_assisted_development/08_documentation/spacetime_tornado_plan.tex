@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.58: the ADM-mass rise is the outer boundary, not the gauge; Phase D box half-width 15)}
+\date{6 December 2026 (version 2.59: Gate C in the larger box: $\varepsilon$-linearity and $b$ unchanged; the $J_z$ offset depends on the boundary)}
 
 \begin{document}
 \maketitle
@@ -2273,6 +2273,40 @@ by about 1\%, comparable to the Gate C limits. Consequence for Phase D: half-wid
 with the extraction spheres where they are (the GPU makes the larger grid cheap: 8.5
 minutes to $t=8$ at $h=0.149$). The $J_z$ offset (iii) is retested there.
 
+\paragraph{Gate C in the larger box.} The fine set again ($h=0.149$) at half-width 15
+($n=203$): the three strengths on the GPU (20 minutes each), the linear partner on the CPU
+(1.7\,h). Caps, FFI at $\omega_0=1$, $R=8$ / $9$, half-width 11 $\to$ 15:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & half-width 11 & half-width 15 \\
+\midrule
+$a$, energy & $+3.6\%$ / $+3.2\%$ & $+2.5\%$ / $+1.9\%$ \\
+$b$, energy & $-2.4$ / $-2.7$ & $-2.3$ / $-2.5$ \\
+$a$, $J_z$ & $-4.7\%$ / $-3.2\%$ & $-8.2\%$ / $-5.9\%$ \\
+$b$, $J_z$ & $+14.7$ / $+13.4$ & $+14.8$ / $+13.6$ \\
+step ratios & 2.00--2.02 & 2.00--2.03 \\
+ADM drift to $t=4$ ($M$, $J$) & 2.5\%, 2.4\% & 0.06\%, 1.2\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+The nonlinear coefficients $b$ and the $\varepsilon$-linearity do not depend on the box. The
+offsets do, by about 1\% for the energy and 3\% for $J_z$: they contain a boundary part
+besides the discretisation error. For the energy both parts are small and the verdict
+stands. For $J_z$ the boundary part is comparable to the offset itself, which explains why
+its resolution sequence at half-width 11 did not extrapolate to zero: NewRad's error grows
+with resolution (previous paragraph). \textbf{Gate C summary:} the full code agrees with
+linear theory at $\varepsilon\to0$ for the radiated energy (to within 1\%), and the
+first nonlinear corrections are measured and robust against resolution and box size:
+$b_E\approx-2.3$ to $-3.6$ at $\omega_0=1$ (energy over the caps 0.5--0.7\% below linear theory at
+the baseline strength) and $b_J\approx+14$ (angular momentum about 3\% above). The $J_z$
+offset needs a larger box at $h=0.1$ (half-width 13 fits the GPU's 24\,GB) to be tested
+cleanly.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -2280,8 +2314,9 @@ minutes to $t=8$ at $h=0.149$). The $J_z$ offset (iii) is retested there.
         (Gate C).
   \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
         convergence order of the offsets and of $b$; Gate C verdict.
-  \item Before Phase D: Gate C's $J_z$ offset at half-width 15 (GPU), linear partner
-        included.
+  \item Optional: $J_z$ offset at $h=0.1$, half-width 13 (GPU; linear partner about 5\,h on
+        the CPU).
+  \item Phase D design on the GPU: half-width 15, $h=0.149$ (20 minutes per run).
   \item Phase D scans on the GPU (and remaining CPU cores).
   \item Analyse the runs against Gate C.
 

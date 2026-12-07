@@ -1,0 +1,75 @@
+== base_a0.042426_half15_gpu: n = 201, h = 0.1500, ε ≈ M/R (see log)
+   [base_a0.042426_half15_gpu] n = 201, h = 0.1500, CTT iterations 5, M_ADM(data) = 5.962055e-3
+   [base_a0.042426_half15_gpu] evolving on the GPU
+   [base_a0.042426_half15_gpu] step 0/640, t = 0.00, M = 5.967253e-3, J = 5.5437e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.042426_half15_gpu] step 50/640, t = 1.88, M = 5.967873e-3, J = 5.5440e-3, |Θ| = 7.54e-5, α_min = 0.994574
+   [base_a0.042426_half15_gpu] step 100/640, t = 3.75, M = 5.970573e-3, J = 5.6119e-3, |Θ| = 1.09e-4, α_min = 0.989957
+   [base_a0.042426_half15_gpu] step 150/640, t = 5.62, M = 6.004221e-3, J = 5.8176e-3, |Θ| = 1.20e-4, α_min = 0.992581
+   [base_a0.042426_half15_gpu] step 200/640, t = 7.50, M = 6.150672e-3, J = 6.0819e-3, |Θ| = 1.13e-4, α_min = 0.995519
+   [base_a0.042426_half15_gpu] step 250/640, t = 9.38, M = 6.088050e-3, J = 5.3239e-3, |Θ| = 1.02e-4, α_min = 0.996869
+   [base_a0.042426_half15_gpu] step 300/640, t = 11.25, M = 5.431175e-3, J = 5.1429e-3, |Θ| = 8.80e-5, α_min = 0.997584
+   [base_a0.042426_half15_gpu] step 350/640, t = 13.12, M = 2.565478e-3, J = 1.7044e-3, |Θ| = 5.96e-5, α_min = 0.997974
+   [base_a0.042426_half15_gpu] step 400/640, t = 15.00, M = 9.088787e-4, J = 7.3697e-4, |Θ| = 1.45e-5, α_min = 0.998271
+   [base_a0.042426_half15_gpu] step 450/640, t = 16.88, M = 7.276640e-5, J = 2.6016e-4, |Θ| = 5.67e-6, α_min = 0.998621
+   [base_a0.042426_half15_gpu] step 500/640, t = 18.75, M = -1.988433e-4, J = 4.8010e-5, |Θ| = 7.38e-6, α_min = 0.998937
+   [base_a0.042426_half15_gpu] step 550/640, t = 20.62, M = -2.536547e-4, J = -4.5105e-5, |Θ| = 9.33e-6, α_min = 0.999115
+   [base_a0.042426_half15_gpu] step 600/640, t = 22.50, M = -1.623105e-4, J = 2.4594e-4, |Θ| = 1.06e-5, α_min = 0.999244
+   [base_a0.042426_half15_gpu] R = 8: E_rad = 8.4653e-6, J_rad = 5.4267e-6; caps: E = 2.6453e-6, J = 2.1200e-6
+   [base_a0.042426_half15_gpu] R = 9: E_rad = 7.7406e-6, J_rad = 5.4520e-6; caps: E = 2.5891e-6, J = 2.2034e-6
+   [base_a0.042426_half15_gpu] FFI ω₀ = 0.5, R = 8: E = 3.7029e-6, J = 1.6033e-6; caps: E = 1.9221e-6, J = 6.7738e-7
+   [base_a0.042426_half15_gpu] FFI ω₀ = 0.5, R = 9: E = 3.7023e-6, J = 1.6654e-6; caps: E = 1.9768e-6, J = 7.3129e-7
+   [base_a0.042426_half15_gpu] FFI ω₀ = 1, R = 8: E = 3.1759e-6, J = 7.2158e-7; caps: E = 1.6947e-6, J = 2.9444e-7
+   [base_a0.042426_half15_gpu] FFI ω₀ = 1, R = 9: E = 3.1752e-6, J = 7.6962e-7; caps: E = 1.7418e-6, J = 3.3759e-7
+   [base_a0.042426_half15_gpu] FFI ω₀ = 2, R = 8: E = 2.2466e-6, J = 1.6853e-7; caps: E = 1.1611e-6, J = 8.5878e-8
+   [base_a0.042426_half15_gpu] FFI ω₀ = 2, R = 9: E = 2.2308e-6, J = 2.2115e-7; caps: E = 1.1922e-6, J = 1.1655e-7
+== base_a0.042426_half15_gpu done in 1213 s
+== base_a0.03_half15_gpu: n = 201, h = 0.1500, ε ≈ M/R (see log)
+   [base_a0.03_half15_gpu] n = 201, h = 0.1500, CTT iterations 5, M_ADM(data) = 2.982797e-3
+   [base_a0.03_half15_gpu] evolving on the GPU
+   [base_a0.03_half15_gpu] step 0/640, t = 0.00, M = 2.984097e-3, J = 2.7728e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.03_half15_gpu] step 50/640, t = 1.88, M = 2.984253e-3, J = 2.7729e-3, |Θ| = 3.84e-5, α_min = 0.997278
+   [base_a0.03_half15_gpu] step 100/640, t = 3.75, M = 2.985230e-3, J = 2.8052e-3, |Θ| = 5.59e-5, α_min = 0.994958
+   [base_a0.03_half15_gpu] step 150/640, t = 5.62, M = 3.001718e-3, J = 2.9069e-3, |Θ| = 6.14e-5, α_min = 0.996299
+   [base_a0.03_half15_gpu] step 200/640, t = 7.50, M = 3.075018e-3, J = 3.0487e-3, |Θ| = 5.78e-5, α_min = 0.997757
+   [base_a0.03_half15_gpu] step 250/640, t = 9.38, M = 3.045628e-3, J = 2.6358e-3, |Θ| = 5.17e-5, α_min = 0.998432
+   [base_a0.03_half15_gpu] step 300/640, t = 11.25, M = 2.703983e-3, J = 2.6462e-3, |Θ| = 4.47e-5, α_min = 0.998791
+   [base_a0.03_half15_gpu] step 350/640, t = 13.12, M = 1.287821e-3, J = 8.0277e-4, |Θ| = 3.00e-5, α_min = 0.998986
+   [base_a0.03_half15_gpu] step 400/640, t = 15.00, M = 4.698477e-4, J = 2.5835e-4, |Θ| = 6.97e-6, α_min = 0.999134
+   [base_a0.03_half15_gpu] step 450/640, t = 16.88, M = 3.499417e-5, J = 1.3664e-4, |Θ| = 2.87e-6, α_min = 0.999312
+   [base_a0.03_half15_gpu] step 500/640, t = 18.75, M = -9.999031e-5, J = 2.7976e-5, |Θ| = 3.72e-6, α_min = 0.999469
+   [base_a0.03_half15_gpu] step 550/640, t = 20.62, M = -1.274198e-4, J = 2.3421e-5, |Θ| = 4.68e-6, α_min = 0.999558
+   [base_a0.03_half15_gpu] step 600/640, t = 22.50, M = -7.837905e-5, J = 9.8493e-5, |Θ| = 5.34e-6, α_min = 0.999622
+   [base_a0.03_half15_gpu] R = 8: E_rad = 2.1164e-6, J_rad = 1.3485e-6; caps: E = 6.6428e-7, J = 5.3069e-7
+   [base_a0.03_half15_gpu] R = 9: E_rad = 1.9341e-6, J_rad = 1.3572e-6; caps: E = 6.4982e-7, J = 5.5158e-7
+   [base_a0.03_half15_gpu] FFI ω₀ = 0.5, R = 8: E = 9.2915e-7, J = 3.9841e-7; caps: E = 4.8137e-7, J = 1.6835e-7
+   [base_a0.03_half15_gpu] FFI ω₀ = 0.5, R = 9: E = 9.2862e-7, J = 4.1402e-7; caps: E = 4.9519e-7, J = 1.8182e-7
+   [base_a0.03_half15_gpu] FFI ω₀ = 1, R = 8: E = 7.9732e-7, J = 1.7805e-7; caps: E = 4.2462e-7, J = 7.2479e-8
+   [base_a0.03_half15_gpu] FFI ω₀ = 1, R = 9: E = 7.9683e-7, J = 1.9017e-7; caps: E = 4.3653e-7, J = 8.3227e-8
+   [base_a0.03_half15_gpu] FFI ω₀ = 2, R = 8: E = 5.6529e-7, J = 4.0574e-8; caps: E = 2.9141e-7, J = 2.0721e-8
+   [base_a0.03_half15_gpu] FFI ω₀ = 2, R = 9: E = 5.6097e-7, J = 5.3841e-8; caps: E = 2.9927e-7, J = 2.8384e-8
+== base_a0.03_half15_gpu done in 1151 s
+== base_a0.06_half15_gpu: n = 201, h = 0.1500, ε ≈ M/R (see log)
+   [base_a0.06_half15_gpu] n = 201, h = 0.1500, CTT iterations 6, M_ADM(data) = 1.191066e-2
+   [base_a0.06_half15_gpu] evolving on the GPU
+   [base_a0.06_half15_gpu] step 0/640, t = 0.00, M = 1.193141e-2, J = 1.1080e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.06_half15_gpu] step 50/640, t = 1.88, M = 1.193388e-2, J = 1.1082e-2, |Θ| = 1.46e-4, α_min = 0.989225
+   [base_a0.06_half15_gpu] step 100/640, t = 3.75, M = 1.194219e-2, J = 1.1230e-2, |Θ| = 2.10e-4, α_min = 0.980077
+   [base_a0.06_half15_gpu] step 150/640, t = 5.62, M = 1.201243e-2, J = 1.1650e-2, |Θ| = 2.29e-4, α_min = 0.985127
+   [base_a0.06_half15_gpu] step 200/640, t = 7.50, M = 1.230445e-2, J = 1.2103e-2, |Θ| = 2.17e-4, α_min = 0.991026
+   [base_a0.06_half15_gpu] step 250/640, t = 9.38, M = 1.216345e-2, J = 1.0894e-2, |Θ| = 1.96e-4, α_min = 0.993738
+   [base_a0.06_half15_gpu] step 300/640, t = 11.25, M = 1.092610e-2, J = 9.7836e-3, |Θ| = 1.71e-4, α_min = 0.995178
+   [base_a0.06_half15_gpu] step 350/640, t = 13.12, M = 5.058968e-3, J = 4.1752e-3, |Θ| = 1.18e-4, α_min = 0.995952
+   [base_a0.06_half15_gpu] step 400/640, t = 15.00, M = 1.654301e-3, J = 2.2242e-3, |Θ| = 3.13e-5, α_min = 0.996547
+   [base_a0.06_half15_gpu] step 450/640, t = 16.88, M = 1.587627e-4, J = 4.7598e-4, |Θ| = 1.11e-5, α_min = 0.997228
+   [base_a0.06_half15_gpu] step 500/640, t = 18.75, M = -3.939563e-4, J = 6.7144e-5, |Θ| = 1.45e-5, α_min = 0.997870
+   [base_a0.06_half15_gpu] step 550/640, t = 20.62, M = -5.023984e-4, J = -3.9491e-4, |Θ| = 1.85e-5, α_min = 0.998229
+   [base_a0.06_half15_gpu] step 600/640, t = 22.50, M = -3.469162e-4, J = 6.4488e-4, |Θ| = 2.11e-5, α_min = 0.998489
+   [base_a0.06_half15_gpu] R = 8: E_rad = 3.3896e-5, J_rad = 2.1980e-5; caps: E = 1.0492e-5, J = 8.4629e-6
+   [base_a0.06_half15_gpu] R = 9: E_rad = 3.1027e-5, J_rad = 2.2006e-5; caps: E = 1.0279e-5, J = 8.7941e-6
+   [base_a0.06_half15_gpu] FFI ω₀ = 0.5, R = 8: E = 1.4706e-5, J = 6.4941e-6; caps: E = 7.6617e-6, J = 2.7427e-6
+   [base_a0.06_half15_gpu] FFI ω₀ = 0.5, R = 9: E = 1.4716e-5, J = 6.7397e-6; caps: E = 7.8760e-6, J = 2.9585e-6
+   [base_a0.06_half15_gpu] FFI ω₀ = 1, R = 8: E = 1.2599e-5, J = 2.9618e-6; caps: E = 6.7492e-6, J = 1.2143e-6
+   [base_a0.06_half15_gpu] FFI ω₀ = 1, R = 9: E = 1.2606e-5, J = 3.1505e-6; caps: E = 6.9328e-6, J = 1.3879e-6
+   [base_a0.06_half15_gpu] FFI ω₀ = 2, R = 8: E = 8.8729e-6, J = 7.2300e-7; caps: E = 4.6088e-6, J = 3.6702e-7
+   [base_a0.06_half15_gpu] FFI ω₀ = 2, R = 9: E = 8.8211e-6, J = 9.3002e-7; caps: E = 4.7298e-6, J = 4.8984e-7
+== base_a0.06_half15_gpu done in 1185 s
