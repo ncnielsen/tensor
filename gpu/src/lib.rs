@@ -334,3 +334,188 @@ mod tests {
         assert!(s.is_finite());
     }
 }
+
+// ---------------------------------------------------------------------------
+// Module 2: the Z4c right-hand side
+// ---------------------------------------------------------------------------
+
+/// CUDA source of the Z4c right-hand side.
+pub const Z4C_SRC: &str = include_str!("z4c.cu");
+
+/// Width of the Sommerfeld band (as in `solver::z4c_grid`).
+pub const BAND: usize = 3;
+
+/// Point-major (`p * nf + f`, as in `Z4cGrid::raw`) → field-major (`f * npts + p`).
+pub fn to_field_major(data: &[f64], nf: usize) -> Vec<f64> {
+    let npts = data.len() / nf;
+    let mut out = vec![0.0; data.len()];
+    for p in 0..npts {
+        for f in 0..nf {
+            out[f * npts + p] = data[p * nf + f];
+        }
+    }
+    out
+}
+
+/// Field-major → point-major.
+pub fn to_point_major(data: &[f64], nf: usize) -> Vec<f64> {
+    let npts = data.len() / nf;
+    let mut out = vec![0.0; data.len()];
+    for p in 0..npts {
+        for f in 0..nf {
+            out[p * nf + f] = data[f * npts + p];
+        }
+    }
+    out
+}
+
+/// Z4c fields on the GPU and the right-hand-side kernel (interior points).
+pub struct GpuZ4c {
+    gpu: Gpu,
+    rhs_fn: CudaFunction,
+    n: usize,
+    h: f64,
+    nf: usize,
+    pub u: CudaSlice<f64>,
+    pub r: CudaSlice<f64>,
+}
+
+impl GpuZ4c {
+    /// Upload point-major data with `nf` fields per point (22: vacuum).
+    pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self, String> {
+        assert_eq!(point_major.len(), n * n * n * nf);
+        let gpu = Gpu::new()?;
+        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior"])?;
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let u = gpu.stream.clone_htod(&to_field_major(point_major, nf)).map_err(e)?;
+        let r = gpu.stream.alloc_zeros::<f64>(point_major.len()).map_err(e)?;
+        Ok(Self { rhs_fn: f[0].clone(), gpu, n, h, nf, u, r })
+    }
+
+    /// r = rhs(u) at interior points (band points are left as they are).
+    pub fn rhs(&mut self, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        let m = self.n - 2 * BAND;
+        let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
+        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
+        let mut b = self.gpu.stream.launch_builder(&self.rhs_fn);
+        b.arg(&self.u);
+        b.arg(&mut self.r);
+        b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
+        b.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+        b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
+        let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
+        unsafe { b.launch(cfg) }.map(|_| ()).map_err(|e| format!("{e:?}"))
+    }
+
+    /// The right-hand side, point-major.
+    pub fn download_rhs(&self) -> Result<Vec<f64>, String> {
+        let v = self.gpu.stream.clone_dtoh(&self.r).map_err(|e| format!("{e:?}"))?;
+        Ok(to_point_major(&v, self.nf))
+    }
+
+    pub fn synchronize(&self) -> Result<(), String> {
+        self.gpu.stream.synchronize().map_err(|e| format!("{e:?}"))
+    }
+}
+
+#[cfg(test)]
+mod z4c_tests {
+    use super::*;
+    use solver::z4c::{Z4C_FIELDS, Z4cParams};
+    use solver::z4c_grid::{Z4cBoundary, Z4cGrid};
+
+    /// A curved, non-stationary vacuum-like state with lapse, shift and every
+    /// field perturbed (constraints violated on purpose, so every term of
+    /// the equations contributes).
+    fn test_grid(n: usize, h: f64) -> Z4cGrid {
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| {
+            let f = (0.7 * x[0]).sin() * (0.4 * x[1]).cos() + 0.3 * (0.5 * x[2]).sin();
+            let gam = [1.0 + 0.2 * f, 0.05 * x[0].cos(), 0.03 * f, 1.1 - 0.1 * f, 0.04 * x[1].sin(), 0.9 + 0.15 * f * f];
+            let k = [0.1 * f, -0.02, 0.03 * x[2].cos(), 0.05, 0.01 * f, -0.07 * f];
+            let alpha = 1.0 - 0.1 * (0.3 * x[1]).cos() * f;
+            let beta = [0.05 * (0.6 * x[2]).sin(), -0.03 * f, 0.02 * (0.5 * x[0]).cos() - 0.01];
+            (gam, k, alpha, beta)
+        });
+        let st = Z4C_FIELDS;
+        let raw = g.raw_mut();
+        for p in 0..n * n * n {
+            for f in 0..st {
+                raw[p * st + f] += 1e-3 * ((p % 97) as f64 * 0.37 + f as f64 * 1.3).sin();
+            }
+        }
+        g
+    }
+
+    fn compare(n: usize, cpu: &[f64], gpu: &[f64]) -> (f64, f64, usize) {
+        let st = Z4C_FIELDS;
+        let (mut diff, mut scale, mut ndiff) = (0.0f64, 0.0f64, 0);
+        for ix in BAND..n - BAND {
+            for iy in BAND..n - BAND {
+                for iz in BAND..n - BAND {
+                    let p = (ix * n + iy) * n + iz;
+                    for f in 0..st {
+                        let (a, b) = (cpu[p * st + f], gpu[p * st + f]);
+                        scale = scale.max(a.abs());
+                        diff = diff.max((a - b).abs());
+                        if a != b {
+                            ndiff += 1;
+                        }
+                    }
+                }
+            }
+        }
+        (diff, scale, ndiff)
+    }
+
+    /// GP3: the GPU Z4c right-hand side equals the CPU's at every interior
+    /// point, for the production gauge and for harmonic slicing with frozen
+    /// shift and κ₂ ≠ 0.
+    #[test]
+    fn gpu_z4c_rhs_matches_cpu() {
+        if !gpu_available() {
+            println!("GP3 skipped: no CUDA device");
+            return;
+        }
+        let (n, h) = (25, 0.3);
+        let g = test_grid(n, h);
+        let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
+        let variants = [
+            ("1+log, Gamma-driver", Z4cParams::default(), 0.1),
+            ("harmonic, frozen shift", Z4cParams { kappa2: 0.3, harmonic: true, evolve_shift: false, ..Z4cParams::default() }, 0.0),
+            ("frozen lapse", Z4cParams { evolve_lapse: false, ..Z4cParams::default() }, 0.2),
+        ];
+        for (name, p, eps) in variants {
+            let cpu = g.rhs(&p, eps);
+            gz.rhs(&p, eps).unwrap();
+            let gpu = gz.download_rhs().unwrap();
+            let (diff, scale, ndiff) = compare(n, &cpu, &gpu);
+            println!("GP3 Z4c rhs ({name}), n = {n}: max |Δ| = {diff:.2e} (scale {scale:.2e}), {ndiff} values differ");
+            assert!(diff <= 1e-13 * scale, "{name}: GPU and CPU differ by {diff:.2e}");
+        }
+    }
+
+    /// GP4: speed of the Z4c right-hand side on the fine Phase C grid (n = 149).
+    #[test]
+    fn gpu_z4c_rhs_throughput() {
+        if !gpu_available() {
+            println!("GP4 skipped: no CUDA device");
+            return;
+        }
+        let (n, h) = (149, 0.1486);
+        let g = test_grid(n, h);
+        let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
+        let p = Z4cParams::default();
+        gz.rhs(&p, 0.1).unwrap();
+        gz.synchronize().unwrap();
+        let reps = 10;
+        let t = std::time::Instant::now();
+        for _ in 0..reps {
+            gz.rhs(&p, 0.1).unwrap();
+        }
+        gz.synchronize().unwrap();
+        let s = t.elapsed().as_secs_f64() / reps as f64;
+        let pts = (n - 2 * BAND).pow(3);
+        println!("GP4 GPU Z4c rhs, n = {n} ({:.2} M interior points): {:.1} ms per rhs, {:.1} ns per point", pts as f64 / 1e6, 1e3 * s, 1e9 * s / pts as f64);
+    }
+}

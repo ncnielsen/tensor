@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.51: GPU port module 1 (infrastructure): bitwise equal to the CPU)}
+\date{6 December 2026 (version 2.52: GPU port module 2 (Z4c right-hand side): bitwise equal to the CPU)}
 
 \begin{document}
 \maketitle
@@ -2146,6 +2146,21 @@ points the GPU and CPU states are bitwise identical. GP2: on $256^3$ points (16.
 an RK4 step takes 21\,ms, 0.32\,ns per point per right-hand side. The Z4c right-hand side is about a hundred times heavier
 per point; module 2 ports it.
 
+\paragraph{GPU port, module 2: the Z4c right-hand side.} The pointwise Z4c equations
+(\texttt{z4c\_rhs} with \texttt{ricci\_conformal}), the grid's 4th-order first and second
+derivatives, the upwind shift advection and the Kreiss--Oliger dissipation are one
+CUDA kernel (\texttt{gpu/src/z4c.cu}), one thread per interior point, translated line by
+line so that every floating-point operation happens in the CPU's order. Test GP3
+compares it with the CPU right-hand side on a curved state with lapse, shift and
+every field perturbed (constraints violated on purpose, so that all terms
+contribute), for three gauges (1+log with Gamma-driver; harmonic slicing with frozen
+shift and $\kappa_2\neq0$; frozen lapse): at all $19^3\times22$ interior values the GPU result
+is \emph{bitwise identical}. GP4: on the fine Phase C grid ($n=149$, 2.9\,M interior
+points) one right-hand side takes 40\,ms, 13.5\,ns per point, before any tuning (the
+kernel spills registers). An RK4 step would then take about 0.16\,s, against about
+2\,s on the gaming PC's 30 CPU threads and 28\,s on the laptop. Module 3 adds the
+Maxwell coupling and the boundary band.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -2153,8 +2168,7 @@ per point; module 2 ports it.
         (Gate C).
   \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
         convergence order of the offsets and of $b$; Gate C verdict.
-  \item CUDA port, module 2: the Z4c right-hand side as a kernel, compared with
-        \texttt{z4c\_rhs} point by point.
+  \item CUDA port, module 3: Maxwell coupling and the Sommerfeld/NewRad band on the GPU.
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing

@@ -93,6 +93,9 @@ committed, and the research plan (PDF) and website are updated.
    `cargo test --release -p gpu -- --nocapture --test-threads=1`.
 2. **Z4c right-hand side as a kernel**, matching `z4c::z4c_rhs` and the grid's
    stencils point by point.
+   **Done 7 December 2026** (`gpu/src/z4c.cu`, `GpuZ4c`): bitwise identical to
+   `Z4cGrid::rhs` at every interior point for three gauges (test GP3); 40 ms per
+   right-hand side on n = 149 (GP4), untuned.
 3. **Maxwell coupling and the boundary band** (Sommerfeld and NewRad).
 4. **Phase C driver on the GPU.** Diagnostics (Ψ₄ on spheres, ADM integrals, EM
    energy, fixed-frequency integration) stay on the CPU, on fields copied back every

@@ -252,7 +252,9 @@ impl Z4cGrid {
         }
     }
 
-    fn rhs(&self, params: &Z4cParams, eps_ko: f64) -> Vec<f64> {
+    /// The right-hand side of the evolution (point-major, like the data);
+    /// public as the reference for the GPU port.
+    pub fn rhs(&self, params: &Z4cParams, eps_ko: f64) -> Vec<f64> {
         let n = self.n;
         let interior = self.interior();
         let st = self.stride;
