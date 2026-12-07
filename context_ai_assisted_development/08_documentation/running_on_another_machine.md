@@ -242,3 +242,16 @@ python3 -I simulation/tools/phase_b_gateb.py      # Gate B evaluation
 
 Not used yet. The CUDA port of the Z4c evolution, the access set-up and the
 estimates are in [gpu_machine_and_port.md](gpu_machine_and_port.md).
+
+### Phase D ε ladder (started 7 Dec 2026, 23:10)
+
+Two processes on iconia, both resumable (checkpoints in `simulation/results/phase_d/checkpoints/`,
+each keeping a `.prev`). To restart after a stop, run the same commands from `~/git/tensor`.
+Finished points are skipped only if you leave them out of the list, so check
+`simulation/results/phase_d/*.csv` first.
+
+```bash
+R=simulation/runs/phase_d
+nohup env RAYON_NUM_THREADS=8 ./target-gpu/release/examples/phase_d $R/eps2e-3.run $R/eps1e-2.run $R/eps3e-2.run $R/eps1e-1.run $R/eps1e-3.run $R/eps1e-4.run $R/eps1e-6.run > simulation/results/phase_d/run_ladder_gpu.log 2>&1 &
+nohup env RAYON_NUM_THREADS=22 ./target-gpu/release/examples/phase_d $R/linear.run > simulation/results/phase_d/run_ladder_lin.log 2>&1 &
+```
