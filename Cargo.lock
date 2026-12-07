@@ -69,6 +69,8 @@ name = "gpu"
 version = "0.1.0"
 dependencies = [
  "cudarc",
+ "rayon",
+ "solver",
 ]
 
 [[package]]
@@ -129,6 +131,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 name = "simulation"
 version = "0.1.0"
 dependencies = [
+ "gpu",
  "rayon",
  "solver",
 ]

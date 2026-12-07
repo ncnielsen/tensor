@@ -7,7 +7,8 @@
 //! the optional prefix `lin_` for the same train in the linear code (Gate C).
 //! Further options: `_h<h>` (spacing), `_half<w>` (box half-width),
 //! `_te<t>` (end time), `_plainbc` (Sommerfeld without the NewRad
-//! correction), e.g. `lin_base_a0.042426_h0.3_half11_te4.5`.
+//! correction), `_gpu` (evolve on the GPU; nonlinear runs only), e.g.
+//! `lin_base_a0.042426_h0.3_half11_te4.5`.
 //!
 //! Each run writes `simulation/results/phase_c/<name>.csv` (time series) and
 //! appends one line to `simulation/results/phase_c/summary.csv`.
@@ -33,6 +34,8 @@ fn config(name: &str) -> PhaseCConfig {
             cfg.h = 0.2;
         } else if p == "plainbc" {
             cfg.radpower = None;
+        } else if p == "gpu" {
+            cfg.gpu = true;
         } else if let Some(v) = num("half") {
             cfg.half = v;
         } else if let Some(v) = num("te") {

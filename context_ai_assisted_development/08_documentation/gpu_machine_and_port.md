@@ -103,6 +103,15 @@ committed, and the research plan (PDF) and website are updated.
 4. **Phase C driver on the GPU.** Diagnostics (Ψ₄ on spheres, ADM integrals, EM
    energy, fixed-frequency integration) stay on the CPU, on fields copied back every
    `sample_every` steps. Acceptance: the coarse Gate C run reproduces the CPU results.
+   **Done 7 December 2026**: `GpuZ4c::step_rk4` (GP6 bitwise); Phase C run names take
+   `_gpu`. `phase_c_gpucheck` on the coarse grid: all 38 M values bitwise equal after 3
+   steps; GPU 0.097 s per step against CPU 3.7 s (8 threads). See
+   `simulation/results/phase_c/gpu_accept/`. Build the GPU driver on iconia into its
+   own target directory while CPU runs use `target/`:
+   `CARGO_TARGET_DIR=target-gpu cargo build --release -p simulation --example phase_c`.
+5. **Diagnostics on the GPU** (next): Weyl fields and the Ψ₄ sphere samples on the
+   GPU, so that only small arrays are copied back. The copy (0.2 s) and `weyl_fields`
+   (0.45 s) now cost seven times the GPU step.
 
 Then Phase D on the GPU: the scans are independent runs, so the Ryzen CPU and the
 laptop can take part of the queue at the same time.

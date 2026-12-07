@@ -1,0 +1,14 @@
+== base_a0.042426_coarse_te4_gpu: n = 111, h = 0.2000, ε ≈ M/R (see log)
+   [base_a0.042426_coarse_te4_gpu] n = 111, h = 0.2000, CTT iterations 5, M_ADM(data) = 5.961946e-3
+   [base_a0.042426_coarse_te4_gpu] evolving on the GPU
+   [base_a0.042426_coarse_te4_gpu] step 0/80, t = 0.00, M = 5.967230e-3, J = 5.5436e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [base_a0.042426_coarse_te4_gpu] step 50/80, t = 2.50, M = 6.001625e-3, J = 5.5299e-3, |Θ| = 1.88e-4, α_min = 0.993720
+   [base_a0.042426_coarse_te4_gpu] R = 8: E_rad = 6.0325e-8, J_rad = 5.5911e-8; caps: E = 6.7230e-9, J = 2.8579e-11
+   [base_a0.042426_coarse_te4_gpu] R = 9: E_rad = 1.9691e-8, J_rad = 5.0310e-9; caps: E = 2.6117e-9, J = 1.1778e-11
+   [base_a0.042426_coarse_te4_gpu] FFI ω₀ = 0.5, R = 8: E = 7.4659e-8, J = 2.4032e-8; caps: E = 5.1875e-9, J = 1.5372e-12
+   [base_a0.042426_coarse_te4_gpu] FFI ω₀ = 0.5, R = 9: E = 1.5696e-8, J = 4.5659e-10; caps: E = 2.0494e-9, J = 1.8359e-12
+   [base_a0.042426_coarse_te4_gpu] FFI ω₀ = 1, R = 8: E = 3.6381e-8, J = 2.3368e-8; caps: E = 1.3198e-9, J = 1.0845e-12
+   [base_a0.042426_coarse_te4_gpu] FFI ω₀ = 1, R = 9: E = 4.5058e-9, J = 3.6735e-10; caps: E = 5.2811e-10, J = 1.3881e-12
+   [base_a0.042426_coarse_te4_gpu] FFI ω₀ = 2, R = 8: E = 1.9339e-8, J = 1.1783e-8; caps: E = 3.4281e-10, J = 5.1699e-13
+   [base_a0.042426_coarse_te4_gpu] FFI ω₀ = 2, R = 9: E = 1.4601e-9, J = 1.7615e-10; caps: E = 1.4136e-10, J = 7.4508e-13
+== base_a0.042426_coarse_te4_gpu done in 107 s

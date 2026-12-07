@@ -1,0 +1,10 @@
+# GPU port acceptance (7 December 2026, iconia, RTX 4090)
+
+- `phase_c_gpucheck 0.2 3` (coarse Phase C grid, n = 111, 28 fields): after 3 RK4 steps
+  the GPU state equals the CPU state in all 38,293,668 values. Per step: CPU 3.7 s
+  (8 threads), GPU 0.097 s; copying the state back 0.20 s; `weyl_fields` on the CPU 0.45 s.
+- `base_a0.042426_coarse_te4_gpu` (this CSV, log): the Phase C driver evolving on the
+  GPU. Against the CPU run `../base_a0.042426_coarse.csv` up to t = 4: all power, energy,
+  mass and Θ columns identical; 14 cells differ in the last digits (jz_r1, adm_jz and
+  the cap torque, which cancels to 1e-14), already at t = 0 before any GPU step. Those
+  come from the CPU diagnostics' parallel sums (8 threads here), not from the evolution.

@@ -380,8 +380,13 @@ pub struct GpuZ4c {
     /// NewRad weights (r_int/r)^power at band points (None: plain Sommerfeld).
     radpower: Option<f64>,
     w: CudaSlice<f64>,
+    axpy_to: CudaFunction,
+    axpy_inplace: CudaFunction,
     pub u: CudaSlice<f64>,
     pub r: CudaSlice<f64>,
+    /// RK4 work arrays (allocated on the first step).
+    stage: Option<CudaSlice<f64>>,
+    acc: Option<CudaSlice<f64>>,
 }
 
 impl GpuZ4c {
@@ -389,12 +394,27 @@ impl GpuZ4c {
     pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * nf);
         let gpu = Gpu::new()?;
-        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior", "z4c_rhs_band"])?;
+        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let u = gpu.stream.clone_htod(&to_field_major(point_major, nf)).map_err(e)?;
         let r = gpu.stream.alloc_zeros::<f64>(point_major.len()).map_err(e)?;
         let w = gpu.stream.alloc_zeros::<f64>(n * n * n).map_err(e)?;
-        Ok(Self { rhs_fn: f[0].clone(), band_fn: f[1].clone(), gpu, n, h, nf, radpower: None, w, u, r })
+        Ok(Self {
+            rhs_fn: f[0].clone(),
+            band_fn: f[1].clone(),
+            axpy_to: f[2].clone(),
+            axpy_inplace: f[3].clone(),
+            gpu,
+            n,
+            h,
+            nf,
+            radpower: None,
+            w,
+            u,
+            r,
+            stage: None,
+            acc: None,
+        })
     }
 
     /// NewRad power for the band (None: plain Sommerfeld), as
@@ -425,13 +445,19 @@ impl GpuZ4c {
         Ok(())
     }
 
-    /// The full right-hand side: interior, then the boundary band.
+    /// The full right-hand side r = rhs(u): interior, then the boundary band.
     pub fn rhs(&mut self, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
-        self.rhs_interior(p, eps_ko)?;
+        self.rhs_of(false, p, eps_ko)
+    }
+
+    /// r = rhs(u), or rhs(stage) if `from_stage`.
+    fn rhs_of(&mut self, from_stage: bool, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        self.rhs_interior_of(from_stage, p, eps_ko)?;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let newrad = self.radpower.is_some() as i32;
+        let src = if from_stage { self.stage.as_ref().unwrap() } else { &self.u };
         let mut b = self.gpu.stream.launch_builder(&self.band_fn);
-        b.arg(&self.u);
+        b.arg(src);
         b.arg(&mut self.r);
         b.arg(&self.w);
         b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&newrad);
@@ -440,17 +466,68 @@ impl GpuZ4c {
 
     /// r = rhs(u) at interior points (band points are left as they are).
     pub fn rhs_interior(&mut self, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        self.rhs_interior_of(false, p, eps_ko)
+    }
+
+    fn rhs_interior_of(&mut self, from_stage: bool, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let m = self.n - 2 * BAND;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
+        let src = if from_stage { self.stage.as_ref().unwrap() } else { &self.u };
         let mut b = self.gpu.stream.launch_builder(&self.rhs_fn);
-        b.arg(&self.u);
+        b.arg(src);
         b.arg(&mut self.r);
         b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
         b.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
         b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
         let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
         unsafe { b.launch(cfg) }.map(|_| ()).map_err(|e| format!("{e:?}"))
+    }
+
+    /// One classical RK4 step, in the operations and order of
+    /// `Z4cGrid::step_rk4`: acc = k₁; stage = y + (dt/2)k₁; acc += 2k₂;
+    /// stage = y + (dt/2)k₂; acc += 2k₃; stage = y + dt·k₃; acc += k₄;
+    /// y += (dt/6)·acc.
+    pub fn step_rk4(&mut self, dt: f64, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        let len = self.n * self.n * self.n * self.nf;
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        if self.stage.is_none() {
+            self.stage = Some(self.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
+            self.acc = Some(self.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
+        }
+        let l = len as i64;
+        let cfg = blocks(len);
+        // k1
+        self.rhs_of(false, p, eps_ko)?;
+        self.gpu.stream.memcpy_dtod(&self.r, self.acc.as_mut().unwrap()).map_err(e)?;
+        for (c_stage, c_acc) in [(0.5 * dt, 2.0), (0.5 * dt, 2.0), (dt, 1.0)] {
+            // stage = y + c_stage·k (k = r from the previous rhs)
+            let mut b = self.gpu.stream.launch_builder(&self.axpy_to);
+            b.arg(&self.u).arg(&self.r).arg(self.stage.as_mut().unwrap()).arg(&c_stage).arg(&l);
+            unsafe { b.launch(cfg) }.map_err(e)?;
+            self.rhs_of(true, p, eps_ko)?;
+            let mut b = self.gpu.stream.launch_builder(&self.axpy_inplace);
+            b.arg(self.acc.as_mut().unwrap()).arg(&self.r).arg(&c_acc).arg(&l);
+            unsafe { b.launch(cfg) }.map_err(e)?;
+        }
+        let c = dt / 6.0;
+        let mut b = self.gpu.stream.launch_builder(&self.axpy_inplace);
+        b.arg(&mut self.u).arg(self.acc.as_ref().unwrap()).arg(&c).arg(&l);
+        unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
+    }
+
+    /// The evolved fields, point-major (as `Z4cGrid::raw`).
+    pub fn download_state(&self, out: &mut [f64]) -> Result<(), String> {
+        let v = self.gpu.stream.clone_dtoh(&self.u).map_err(|e| format!("{e:?}"))?;
+        let (nf, npts) = (self.nf, self.n * self.n * self.n);
+        assert_eq!(out.len(), v.len());
+        use rayon::prelude::*;
+        out.par_chunks_mut(nf).enumerate().for_each(|(p, row)| {
+            for (f, x) in row.iter_mut().enumerate() {
+                *x = v[f * npts + p];
+            }
+        });
+        Ok(())
     }
 
     /// The right-hand side, point-major.
@@ -585,6 +662,49 @@ mod z4c_tests {
             assert!(em > 1e-3, "EM terms not exercised");
             assert!(diff <= 1e-13 * scale, "GPU and CPU differ by {diff:.2e}");
         }
+    }
+
+    /// GP6: RK4 steps of the Einstein–Maxwell system with the NewRad band
+    /// on the GPU equal the CPU's `Z4cGrid::step_rk4`.
+    #[test]
+    fn gpu_rk4_matches_cpu() {
+        if !gpu_available() {
+            println!("GP6 skipped: no CUDA device");
+            return;
+        }
+        let (n, h) = (25, 0.3);
+        let base = test_grid(n, h);
+        let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
+        let st = Z4C_FIELDS + 6;
+        {
+            let (src, dst) = (base.raw(), g.raw_mut());
+            for p in 0..n * n * n {
+                dst[p * st..p * st + Z4C_FIELDS].copy_from_slice(&src[p * Z4C_FIELDS..(p + 1) * Z4C_FIELDS]);
+            }
+        }
+        g.fill_em(|x| {
+            let env = (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / 4.0).exp();
+            ([0.3 * env * x[1], -0.2 * env * x[0] + 0.05, 0.1 * env], [0.1 * env * x[2], 0.2 * env, -0.25 * env * x[0] * x[1]])
+        });
+        g.set_radpower(Some(4.0));
+        let mut gz = GpuZ4c::new(n, h, st, g.raw()).unwrap();
+        gz.set_radpower(Some(4.0)).unwrap();
+        let (p, dt, steps) = (Z4cParams::default(), 0.25 * h, 10);
+        for _ in 0..steps {
+            g.step_rk4(dt, &p, 0.05);
+            gz.step_rk4(dt, &p, 0.05).unwrap();
+        }
+        let mut out = vec![0.0; g.raw().len()];
+        gz.download_state(&mut out).unwrap();
+        let (mut diff, mut ndiff) = (0.0f64, 0);
+        for (a, b) in g.raw().iter().zip(&out) {
+            diff = diff.max((a - b).abs());
+            if a != b {
+                ndiff += 1;
+            }
+        }
+        println!("GP6 RK4, Einstein–Maxwell + NewRad, n = {n}, {steps} steps: max |Δ| = {diff:.2e}, {ndiff} of {} values differ", out.len());
+        assert!(diff < 1e-12, "GPU and CPU differ by {diff:.2e}");
     }
 
     /// GP4: speed of the Z4c right-hand side on the fine Phase C grid (n = 149).

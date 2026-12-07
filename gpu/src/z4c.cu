@@ -563,3 +563,16 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
         r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, h, asym, speed) + k * w[p];
     }
 }
+
+// ---- RK4 helpers (same operations as Z4cGrid::step_rk4) ----
+// out = y + c·k
+extern "C" __global__ void axpy_to(const double* __restrict__ y, const double* __restrict__ k,
+                                   double* __restrict__ out, double c, long len) {
+    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < len) out[i] = y[i] + c * k[i];
+}
+// acc += c·k   (c = 1 is exact: 1·k = k)
+extern "C" __global__ void axpy_inplace(double* __restrict__ acc, const double* __restrict__ k, double c, long len) {
+    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < len) acc[i] = acc[i] + c * k[i];
+}

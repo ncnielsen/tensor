@@ -43,6 +43,9 @@ pub struct PhaseCConfig {
     pub radpower: Option<f64>,
     /// Record a sample every this many steps.
     pub sample_every: usize,
+    /// Evolve on the GPU (crate `gpu`; diagnostics stay on the CPU, on the
+    /// fields copied back after every step). Bitwise the same as the CPU.
+    pub gpu: bool,
 }
 
 impl PhaseCConfig {
@@ -64,6 +67,7 @@ impl PhaseCConfig {
             params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true },
             radpower: Some(4.0),
             sample_every: 4,
+            gpu: false,
         }
     }
 
@@ -303,6 +307,13 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
     let dt = 0.25 * h;
     let steps = (cfg.t_end / dt).round() as usize;
     let mut rec = Recorder::new(cfg);
+    let mut gz = cfg.gpu.then(|| {
+        let nf = g.raw().len() / (n * n * n);
+        let mut z = gpu::GpuZ4c::new(n, h, nf, g.raw()).expect("GPU evolution");
+        z.set_radpower(cfg.radpower).expect("GPU NewRad weights");
+        log("evolving on the GPU");
+        z
+    });
     for step in 0..=steps {
         let t = step as f64 * dt;
         let em = |ix, iy, iz| {
@@ -312,7 +323,13 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
         };
         rec.record(cfg, &g, em, step, steps, t, dt);
         if step < steps {
-            g.step_rk4(dt, &cfg.params, cfg.eps_ko);
+            match gz.as_mut() {
+                Some(z) => {
+                    z.step_rk4(dt, &cfg.params, cfg.eps_ko).expect("GPU step");
+                    z.download_state(g.raw_mut()).expect("GPU download");
+                }
+                None => g.step_rk4(dt, &cfg.params, cfg.eps_ko),
+            }
         }
         if step % 50 == 0 {
             log(&rec.log_line(step, steps, t));

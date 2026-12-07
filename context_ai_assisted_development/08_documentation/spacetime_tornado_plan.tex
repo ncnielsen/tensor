@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.53: GPU port module 3 (Maxwell, boundary band): bitwise equal to the CPU)}
+\date{6 December 2026 (version 2.54: GPU port module 4 (RK4, Phase C driver): the production grid evolves bitwise identically, 38$\times$ faster per step)}
 
 \begin{document}
 \maketitle
@@ -2171,6 +2171,22 @@ GP5 (Einstein--Maxwell state with a non-trivial field, all 28 fields at all $25^
 points, interior and band): with both boundary variants, \emph{none} of the 437\,500
 values differs from the CPU's. Module 4 puts RK4 and the Phase C driver around it.
 
+\paragraph{GPU port, module 4: RK4 and the Phase C driver.} The RK4 step runs on the
+GPU with the CPU's operations in the CPU's order (GP6: ten Einstein--Maxwell steps with
+the NewRad band, bitwise equal). The Phase C driver takes the option \texttt{gpu}: the
+fields evolve on the GPU and are copied back after every step for the diagnostics,
+which stay on the CPU. Acceptance on the real coarse Phase C grid ($n=111$, 28 fields,
+CTT initial data; \texttt{phase\_c\_gpucheck}): after three RK4 steps \emph{all}
+38\,293\,668 values agree bit for bit. Per step the GPU needs 0.097\,s, the CPU 3.7\,s
+on 8 threads (38$\times$). A Phase C run to $t=4$ on the GPU reproduces the CPU run's
+energy, power, mass and $\Theta$ columns exactly; 14 cells differ in the last digits
+(inner $J_z$, $J_\mathrm{ADM}$ and a cap torque that cancels to $10^{-14}$), already at
+$t=0$, before any GPU step: those come from the parallel sums of the CPU diagnostics
+with a different thread count. Now the diagnostics dominate: copying the state back
+(0.20\,s) and the Weyl fields on the CPU (0.45\,s) cost seven times the GPU step.
+Module 5 moves the Weyl fields to the GPU and copies back only what the
+diagnostics read.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -2178,8 +2194,8 @@ values differs from the CPU's. Module 4 puts RK4 and the Phase C driver around i
         (Gate C).
   \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
         convergence order of the offsets and of $b$; Gate C verdict.
-  \item CUDA port, module 4: RK4 on the GPU and the Phase C driver (diagnostics on the
-        CPU); acceptance: the coarse Gate C run reproduces the CPU results.
+  \item CUDA port, module 5: Weyl fields on the GPU, copy back only the diagnostics'
+        inputs; then Phase D on the GPU.
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing

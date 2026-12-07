@@ -5,4 +5,5 @@ edition = "2024"
 
 [dependencies]
 solver = { path = "../solver" }
+gpu = { path = "../gpu" }
 rayon = "1"
