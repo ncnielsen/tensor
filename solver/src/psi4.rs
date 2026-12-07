@@ -172,6 +172,39 @@ pub struct Psi4Flux {
 }
 
 impl Psi4Flux {
+    /// The accumulator state as a flat list (for run checkpoints): has-prev
+    /// flag, prev, ∫Ψ₄, ∬Ψ₄ (2 per node each), last (power, torque), E, J.
+    pub fn checkpoint_state(&self) -> Vec<f64> {
+        let mut v = vec![self.prev.is_some() as u8 as f64];
+        if let Some(p) = &self.prev {
+            v.extend(p.iter().flatten());
+        }
+        v.extend(self.int1.iter().flatten());
+        v.extend(self.int2.iter().flatten());
+        v.extend([self.last.0, self.last.1, self.energy, self.angular_momentum]);
+        v
+    }
+
+    /// Restore what [`Self::checkpoint_state`] wrote.
+    pub fn restore_state(&mut self, v: &[f64]) {
+        let n = self.int1.len();
+        let pairs = |s: &[f64]| -> Vec<[f64; 2]> { s.chunks(2).map(|c| [c[0], c[1]]).collect() };
+        let mut o = 1;
+        self.prev = if v[0] != 0.0 {
+            o += 2 * n;
+            Some(pairs(&v[1..1 + 2 * n]))
+        } else {
+            None
+        };
+        self.int1 = pairs(&v[o..o + 2 * n]);
+        self.int2 = pairs(&v[o + 2 * n..o + 4 * n]);
+        let t = &v[o + 4 * n..];
+        assert_eq!(t.len(), 4, "Psi4Flux checkpoint length");
+        self.last = (t[0], t[1]);
+        self.energy = t[2];
+        self.angular_momentum = t[3];
+    }
+
     pub fn new(sphere: crate::sphere::SphereQuadrature) -> Self {
         let n = sphere.nodes.len();
         Self { sphere, prev: None, int1: vec![[0.0; 2]; n], int2: vec![[0.0; 2]; n], last: (0.0, 0.0), energy: 0.0, angular_momentum: 0.0 }

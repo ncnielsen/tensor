@@ -11,6 +11,11 @@
 //! (α and β frozen), `_frozenshift` (β frozen), e.g.
 //! `lin_base_a0.042426_h0.3_half11_te4.5`.
 //!
+//! Runs are resumable: every 15 minutes the state is saved to
+//! `simulation/results/phase_c/checkpoints/<name>.ckpt`; starting the same name
+//! again continues from there (the file is removed when the run completes).
+//! `PHASE_C_CHECKPOINT_MINUTES` changes the interval.
+//!
 //! Each run writes `simulation/results/phase_c/<name>.csv` (time series) and
 //! appends one line to `simulation/results/phase_c/summary.csv`.
 
@@ -59,7 +64,12 @@ fn main() -> std::io::Result<()> {
     let dir = "simulation/results/phase_c";
     fs::create_dir_all(dir)?;
     for name in std::env::args().skip(1) {
-        let cfg = config(&name);
+        let mut cfg = config(&name);
+        // resumable: a stopped run continues from here when started again
+        cfg.checkpoint = Some(format!("{dir}/checkpoints/{name}.ckpt").into());
+        if let Some(m) = std::env::var("PHASE_C_CHECKPOINT_MINUTES").ok().and_then(|v| v.parse().ok()) {
+            cfg.checkpoint_minutes = m;
+        }
         let start = Instant::now();
         println!("== {name}: n = {}, h = {:.4}, ε ≈ M/R (see log)", cfg.n(), cfg.spacing());
         let r = if name.starts_with("lin_") {

@@ -41,6 +41,10 @@ pub struct PhaseCConfig {
     /// NewRad power for the Sommerfeld band of both the Z4c and the linear
     /// grid (None: plain condition).
     pub radpower: Option<f64>,
+    /// Checkpoint file: if it exists the run resumes from it; it is
+    /// rewritten every `checkpoint_minutes` of wall time and removed at the end.
+    pub checkpoint: Option<std::path::PathBuf>,
+    pub checkpoint_minutes: f64,
     /// Record a sample every this many steps.
     pub sample_every: usize,
     /// Evolve on the GPU (crate `gpu`; diagnostics stay on the CPU, on the
@@ -68,6 +72,8 @@ impl PhaseCConfig {
             radpower: Some(4.0),
             sample_every: 4,
             gpu: false,
+            checkpoint: None,
+            checkpoint_minutes: 15.0,
         }
     }
 
@@ -309,15 +315,176 @@ impl Recorder {
     }
 }
 
+impl Recorder {
+    /// Everything recorded so far, as a flat list (for checkpoints).
+    fn state(&self) -> Vec<f64> {
+        let mut v = Vec::new();
+        let vec = |v: &mut Vec<f64>, x: &[f64]| {
+            v.push(x.len() as f64);
+            v.extend_from_slice(x);
+        };
+        for f in self.full.iter().chain(&self.caps) {
+            vec(&mut v, &f.checkpoint_state());
+        }
+        v.push(self.samples.len() as f64);
+        for s in &self.samples {
+            v.extend([s.t, s.adm_mass, s.adm_jz, s.theta_rms, s.alpha_min, s.em_energy]);
+            for x in [&s.inner_jz, &s.power, &s.torque, &s.power_caps, &s.torque_caps] {
+                vec(&mut v, x);
+            }
+        }
+        for series in self.series_full.iter().chain(&self.series_caps) {
+            v.push(series.len() as f64);
+            for step in series {
+                let flat: Vec<f64> = step.iter().flatten().copied().collect();
+                vec(&mut v, &flat);
+            }
+        }
+        v.push(self.dt);
+        v
+    }
+
+    /// Restore what [`Self::state`] wrote (into a Recorder made for the same config).
+    fn restore(&mut self, v: &[f64]) {
+        let mut o = 0;
+        let mut take = |k: usize| -> &[f64] {
+            let s = &v[o..o + k];
+            o += k;
+            s
+        };
+        fn vec_of(take: &mut dyn FnMut(usize) -> Vec<f64>) -> Vec<f64> {
+            let k = take(1)[0] as usize;
+            take(k)
+        }
+        let mut tk = |k: usize| take(k).to_vec();
+        for f in self.full.iter_mut().chain(self.caps.iter_mut()) {
+            f.restore_state(&vec_of(&mut tk));
+        }
+        let ns = tk(1)[0] as usize;
+        self.samples = (0..ns)
+            .map(|_| {
+                let h = tk(6);
+                Sample {
+                    t: h[0],
+                    adm_mass: h[1],
+                    adm_jz: h[2],
+                    theta_rms: h[3],
+                    alpha_min: h[4],
+                    em_energy: h[5],
+                    inner_jz: vec_of(&mut tk),
+                    power: vec_of(&mut tk),
+                    torque: vec_of(&mut tk),
+                    power_caps: vec_of(&mut tk),
+                    torque_caps: vec_of(&mut tk),
+                }
+            })
+            .collect();
+        for series in self.series_full.iter_mut().chain(self.series_caps.iter_mut()) {
+            let len = tk(1)[0] as usize;
+            *series = (0..len).map(|_| vec_of(&mut tk).chunks(2).map(|c| [c[0], c[1]]).collect()).collect();
+        }
+        self.dt = tk(1)[0];
+        let rest = tk(0);
+        assert!(rest.is_empty());
+        drop(tk);
+        assert_eq!(o, v.len(), "Recorder checkpoint length");
+    }
+}
+
+/// A run's state on disk: the grid after `next_step − 1` steps and the
+/// recorder. Little-endian f64 throughout; written to `<path>.tmp` and renamed,
+/// so a run killed while writing keeps the previous checkpoint.
+struct Checkpoint {
+    steps: usize,
+    next_step: usize,
+    initial_mass: f64,
+    ctt_iterations: usize,
+    recorder: Vec<f64>,
+    data: Vec<f64>,
+}
+
+const CHECKPOINT_MAGIC: f64 = 7.0723e7;
+
+impl Checkpoint {
+    fn write(&self, path: &std::path::Path) -> std::io::Result<()> {
+        use std::io::Write;
+        let tmp = path.with_extension("tmp");
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let mut f = std::io::BufWriter::with_capacity(1 << 24, std::fs::File::create(&tmp)?);
+        let head = [
+            CHECKPOINT_MAGIC,
+            self.steps as f64,
+            self.next_step as f64,
+            self.initial_mass,
+            self.ctt_iterations as f64,
+            self.recorder.len() as f64,
+            self.data.len() as f64,
+        ];
+        for x in head.iter().chain(&self.recorder).chain(&self.data) {
+            f.write_all(&x.to_le_bytes())?;
+        }
+        f.into_inner().map_err(|e| e.into_error())?.sync_all()?;
+        std::fs::rename(&tmp, path)
+    }
+
+    fn read(path: &std::path::Path) -> std::io::Result<Self> {
+        let bytes = std::fs::read(path)?;
+        let v: Vec<f64> = bytes.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
+        let bad = |m: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{}: {m}", path.display()));
+        if v.len() < 7 || v[0] != CHECKPOINT_MAGIC {
+            return Err(bad("not a Phase C checkpoint"));
+        }
+        let (nr, nd) = (v[5] as usize, v[6] as usize);
+        if v.len() != 7 + nr + nd {
+            return Err(bad("truncated"));
+        }
+        Ok(Self {
+            steps: v[1] as usize,
+            next_step: v[2] as usize,
+            initial_mass: v[3],
+            ctt_iterations: v[4] as usize,
+            recorder: v[7..7 + nr].to_vec(),
+            data: v[7 + nr..].to_vec(),
+        })
+    }
+}
+
 /// Execute a run. `log` receives progress lines.
-pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
-    let (mut g, initial_mass, ctt_iterations) = initial_grid(cfg);
+pub fn run(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
+    run_until(cfg, log, None).expect("run halted")
+}
+
+/// [`run`], resuming from `cfg.checkpoint` if that file exists. With
+/// `halt_at = Some(k)` the run writes a checkpoint after step k and returns
+/// None (for tests of the resume path).
+pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Option<PhaseCResult> {
+    let resume = cfg.checkpoint.as_ref().filter(|p| p.exists()).map(|p| Checkpoint::read(p).expect("read checkpoint"));
+    let (mut g, initial_mass, ctt_iterations) = match &resume {
+        Some(ck) => {
+            let mut g = Z4cGrid::new_with_maxwell(cfg.n(), cfg.spacing(), Z4cBoundary::Sommerfeld);
+            g.set_radpower(cfg.radpower);
+            assert_eq!(g.raw().len(), ck.data.len(), "checkpoint grid size");
+            g.raw_mut().copy_from_slice(&ck.data);
+            (g, ck.initial_mass, ck.ctt_iterations)
+        }
+        None => initial_grid(cfg),
+    };
     let n = g.n();
     let h = g.h();
     log(&format!("n = {n}, h = {h:.4}, CTT iterations {ctt_iterations}, M_ADM(data) = {initial_mass:.6e}"));
     let dt = 0.25 * h;
     let steps = (cfg.t_end / dt).round() as usize;
     let mut rec = Recorder::new(cfg);
+    let mut first = 0;
+    if let Some(ck) = &resume {
+        assert_eq!(ck.steps, steps, "checkpoint from a different run");
+        rec.restore(&ck.recorder);
+        first = ck.next_step;
+        log(&format!("resumed from checkpoint at step {first}/{steps}"));
+    }
+    let mut last_save = std::time::Instant::now();
     // GPU: the evolution, the Weyl fields and their sphere samples run on the
     // GPU; the state is copied back only on sample steps, for the slow
     // observables. Spheres are registered in the Recorder's order and found
@@ -336,7 +503,7 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
             sphere_ids.push((sph as *const _, z.register_sphere(&nodes).expect("GPU sphere")));
         }
     }
-    for step in 0..=steps {
+    for step in first..=steps {
         let t = step as f64 * dt;
         let sample_step = step % cfg.sample_every == 0 || step == steps;
         let w = match gz.as_mut() {
@@ -370,12 +537,30 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
                 Some(z) => z.step_rk4(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
                 None => g.step_rk4(dt, &cfg.params, cfg.eps_ko),
             }
+            let halt = halt_at == Some(step + 1);
+            if let Some(path) = &cfg.checkpoint
+                && (halt || last_save.elapsed().as_secs_f64() > 60.0 * cfg.checkpoint_minutes)
+            {
+                if let Some(z) = gz.as_ref() {
+                    z.download_state(g.raw_mut()).expect("GPU download");
+                }
+                let ck = Checkpoint { steps, next_step: step + 1, initial_mass, ctt_iterations, recorder: rec.state(), data: g.raw().to_vec() };
+                ck.write(path).expect("write checkpoint");
+                log(&format!("checkpoint at step {}", step + 1));
+                last_save = std::time::Instant::now();
+            }
+            if halt {
+                return None;
+            }
         }
         if step % 50 == 0 {
             log(&rec.log_line(step, steps, t));
         }
     }
-    rec.finish(initial_mass, ctt_iterations, n, steps)
+    if let Some(path) = &cfg.checkpoint {
+        let _ = std::fs::remove_file(path);
+    }
+    Some(rec.finish(initial_mass, ctt_iterations, n, steps))
 }
 
 /// The same train in the linear code (Gate C comparison): Maxwell plus
@@ -385,7 +570,12 @@ pub fn run(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
 /// with h_μν = h̄_μν − ½η_μν h̄, so that Ψ₄ (gauge invariant at first order) and
 /// the ADM integrals are measured exactly as in the nonlinear run. Θ is
 /// reported as 0; α_min is 1 − ½ max h_00.
-pub fn run_linear(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult {
+pub fn run_linear(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
+    run_linear_until(cfg, log, None).expect("run halted")
+}
+
+/// [`run_linear`] with checkpoints, as [`run_until`].
+pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Option<PhaseCResult> {
     use solver::linear::{
         linear_step_rk4, set_consistent_gravity_data, sym_index, GravitySource, LinearBoundary, LinearConfig, LinearGrid,
         LIN_FIELDS, OFF_B, OFF_E, OFF_H, OFF_P,
@@ -394,13 +584,30 @@ pub fn run_linear(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult
     let h = cfg.spacing();
     let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
     lin.set_radpower(cfg.radpower);
-    cfg.protocol.fill_linear_grid(&mut lin);
-    let residual = set_consistent_gravity_data(&mut lin, 0.0, GravitySource::Electromagnetic);
-    log(&format!("linear: n = {n}, h = {h:.4}, consistent data (Poisson residual {residual:.1e})"));
+    let resume = cfg.checkpoint.as_ref().filter(|p| p.exists()).map(|p| Checkpoint::read(p).expect("read checkpoint"));
+    match &resume {
+        Some(ck) => {
+            assert_eq!(lin.raw().len(), ck.data.len(), "checkpoint grid size");
+            lin.raw_mut().copy_from_slice(&ck.data);
+        }
+        None => {
+            cfg.protocol.fill_linear_grid(&mut lin);
+            let residual = set_consistent_gravity_data(&mut lin, 0.0, GravitySource::Electromagnetic);
+            log(&format!("linear: n = {n}, h = {h:.4}, consistent data (Poisson residual {residual:.1e})"));
+        }
+    }
     let lcfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko: cfg.eps_ko };
     let dt = 0.25 * h;
     let steps = (cfg.t_end / dt).round() as usize;
     let mut rec = Recorder::new(cfg);
+    let mut first = 0;
+    if let Some(ck) = &resume {
+        assert_eq!(ck.steps, steps, "checkpoint from a different run");
+        rec.restore(&ck.recorder);
+        first = ck.next_step;
+        log(&format!("resumed from checkpoint at step {first}/{steps}"));
+    }
+    let mut last_save = std::time::Instant::now();
     let to_adm = |lin: &LinearGrid| -> Z4cGrid {
         let raw = lin.raw();
         let npts = n * n * n;
@@ -455,7 +662,7 @@ pub fn run_linear(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult
         });
         g
     };
-    for step in 0..=steps {
+    for step in first..=steps {
         let t = step as f64 * dt;
         let g = to_adm(&lin);
         let em = |ix, iy, iz| {
@@ -468,13 +675,28 @@ pub fn run_linear(cfg: &PhaseCConfig, mut log: impl FnMut(&str)) -> PhaseCResult
         rec.record(cfg, &g, em, &mut psi4, step, steps, t, dt);
         if step < steps {
             linear_step_rk4(&mut lin, t, dt, &lcfg);
+            let halt = halt_at == Some(step + 1);
+            if let Some(path) = &cfg.checkpoint
+                && (halt || last_save.elapsed().as_secs_f64() > 60.0 * cfg.checkpoint_minutes)
+            {
+                let ck = Checkpoint { steps, next_step: step + 1, initial_mass: 0.0, ctt_iterations: 0, recorder: rec.state(), data: lin.raw().to_vec() };
+                ck.write(path).expect("write checkpoint");
+                log(&format!("checkpoint at step {}", step + 1));
+                last_save = std::time::Instant::now();
+            }
+            if halt {
+                return None;
+            }
         }
         if step % 50 == 0 {
             log(&rec.log_line(step, steps, t));
         }
     }
+    if let Some(path) = &cfg.checkpoint {
+        let _ = std::fs::remove_file(path);
+    }
     let initial_mass = rec.samples[0].adm_mass;
-    rec.finish(initial_mass, 0, n, steps)
+    Some(rec.finish(initial_mass, 0, n, steps))
 }
 
 #[cfg(test)]
@@ -514,5 +736,46 @@ mod tests {
             fl.adm_mass, fl.adm_jz, fl.adm_mass / first.adm_mass - 1.0, fl.adm_jz / first.adm_jz - 1.0);
         assert!((fl.adm_mass / first.adm_mass - 1.0).abs() < 0.02, "linear vs nonlinear mass");
         assert!((fl.adm_jz / first.adm_jz - 1.0).abs() < 0.02, "linear vs nonlinear J_z");
+    }
+
+    /// A run stopped after a checkpoint and resumed gives the same result as
+    /// an uninterrupted run (nonlinear and linear).
+    #[test]
+    fn checkpoint_resume_matches_straight_run() {
+        let mut cfg = PhaseCConfig::baseline(0.05);
+        cfg.h = 0.4;
+        cfg.half = 10.0;
+        cfg.t_end = 1.0;
+        cfg.radii = vec![8.0];
+        cfg.n_theta = 8;
+        cfg.adm_radius = 8.5;
+        cfg.inner_radii = vec![2.0];
+        let dir = std::env::temp_dir().join(format!("phase_c_ckpt_test_{}", std::process::id()));
+        for linear in [false, true] {
+            // one thread: the parallel sums (CTT solver, diagnostics) are then
+            // deterministic, so resumed and straight runs must agree bit for bit
+            let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+            let go = |cfg: &PhaseCConfig, halt| pool.install(|| if linear { run_linear_until(cfg, |_| (), halt) } else { run_until(cfg, |_| (), halt) });
+            let straight = go(&cfg, None).unwrap();
+            let mut c2 = cfg.clone();
+            c2.checkpoint = Some(dir.join(if linear { "lin.ckpt" } else { "nl.ckpt" }));
+            assert!(go(&c2, Some(4)).is_none());
+            assert!(c2.checkpoint.as_ref().unwrap().exists());
+            let resumed = go(&c2, None).unwrap();
+            assert!(!c2.checkpoint.as_ref().unwrap().exists(), "checkpoint not removed");
+            assert_eq!(straight.samples.len(), resumed.samples.len());
+            for (a, b) in straight.samples.iter().zip(&resumed.samples) {
+                assert_eq!(a.t, b.t);
+                assert_eq!(a.power, b.power);
+                assert_eq!(a.power_caps, b.power_caps);
+                assert_eq!(a.torque, b.torque);
+                assert_eq!(a.torque_caps, b.torque_caps);
+                assert_eq!([a.adm_mass, a.adm_jz, a.em_energy, a.theta_rms, a.alpha_min], [b.adm_mass, b.adm_jz, b.em_energy, b.theta_rms, b.alpha_min]);
+                assert_eq!(a.inner_jz, b.inner_jz);
+            }
+            assert_eq!(straight.ffi, resumed.ffi, "FFI results differ");
+            println!("checkpoint resume ({}): {} samples, all values and FFI results bitwise identical", if linear { "linear" } else { "nonlinear" }, straight.samples.len());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

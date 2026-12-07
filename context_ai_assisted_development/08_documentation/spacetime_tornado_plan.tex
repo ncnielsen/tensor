@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.59: Gate C in the larger box: $\varepsilon$-linearity and $b$ unchanged; the $J_z$ offset depends on the boundary)}
+\date{6 December 2026 (version 2.60: resumable runs (checkpoints), bitwise identical to uninterrupted runs)}
 
 \begin{document}
 \maketitle
@@ -2306,6 +2306,16 @@ $b_E\approx-2.3$ to $-3.6$ at $\omega_0=1$ (energy over the caps 0.5--0.7\% belo
 the baseline strength) and $b_J\approx+14$ (angular momentum about 3\% above). The $J_z$
 offset needs a larger box at $h=0.1$ (half-width 13 fits the GPU's 24\,GB) to be tested
 cleanly.
+
+\paragraph{Resumable runs.} The gaming PC is shared, so runs must stop and continue.
+Every Phase C run (nonlinear on CPU or GPU, linear) now writes its full state, the grid
+and everything recorded so far (the $\Psi_4$ series and accumulators, the samples),
+every 15 minutes, atomically (to a temporary file, then renamed). Started again under
+the same name, it continues from there; a resumed run also skips the initial-data
+solve. Test: a run stopped after a checkpoint and resumed gives bitwise the same
+samples and FFI results as an uninterrupted run, nonlinear and linear (on one thread,
+where the parallel sums are deterministic); on the GPU, killed and resumed, every $\Psi_4$
+power column matches.
 
 \subsection{Recommended next steps}
 

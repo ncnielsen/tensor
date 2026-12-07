@@ -163,6 +163,28 @@ without argument (coarse grid).
 
 Memory: a fine-grid nonlinear run (n = 149) uses about 4–5 GB.
 
+**GPU and resuming (since 7 December 2026).** Add `_gpu` to a nonlinear name to evolve on
+the RTX 4090 (build with `CARGO_TARGET_DIR=target-gpu cargo build --release -p simulation
+--example phase_c` and run `./target-gpu/release/examples/phase_c`). Other options:
+`_frozen`, `_frozenshift` (gauge tests). Every run saves its state every 15 minutes to
+`simulation/results/phase_c/checkpoints/<name>.ckpt` (interval:
+`PHASE_C_CHECKPOINT_MINUTES`). A run can therefore be stopped at any time (`kill`) and
+started again with the **same command and name**: it continues from the last save, losing
+at most 15 minutes, and deletes the file when it completes. Checkpoints are large (a
+nonlinear n = 261 grid is about 4 GB) and are not committed.
+
+Stop all runs (for example before someone else needs the machine):
+
+```bash
+ps -eo pid,args | grep "[e]xamples/phase_c"        # list
+for p in $(ps -eo pid,args | grep "[e]xamples/phase_c" | awk '{print $1}'); do kill $p; done
+```
+
+**Machine-time protocol (7–11 December 2026):** iconia is shared. No simulations from
+15:00 to 20:00: stop everything before 15:00 and shut the machine down so Windows can be
+used; the user logs back into Linux at 20:00. From Saturday 12 December, 24/7 for 14
+days. Shutting down needs the user (`sudo`), since the SSH session has no sudo.
+
 ## 6. Running Phase B (finished; for reference)
 
 Runs write to `simulation/results/phase_b/` (one CSV time series per run, a
