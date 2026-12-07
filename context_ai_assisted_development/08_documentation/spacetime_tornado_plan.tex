@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.56: GPU port complete: a fine Phase C run in 6.5 minutes instead of 42, identical results)}
+\date{6 December 2026 (version 2.57: Gate C at three resolutions: passed for the radiated energy; $J_z$ offset and ADM-mass drift open)}
 
 \begin{document}
 \maketitle
@@ -2209,6 +2209,57 @@ sample steps take about half the time. The port is complete for Phase C and D; f
 tuning (register pressure of the right-hand side, diagnostics on the GPU) can follow
 when the scans need it.
 
+\paragraph{Gate C at three resolutions.} The third set ($h=0.1$, $n=221$) ran on the
+gaming PC: the central strength and the linear run on the CPU (3.4 and 3.1\,h), the two
+other strengths on the GPU (33 and 35 minutes each, bitwise the same evolution). Offsets
+$a$ and nonlinear coefficients $b$ of $X_\mathrm{nl}/X_\mathrm{lin}-1=a+b\varepsilon$ on the polar
+caps (FFI), for $h=0.2$, 0.149, 0.1; order $p$ from the three values and the
+Richardson limit $h\to0$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & $h=0.2$ & $0.149$ & $0.1$ & $p$ & $h\to0$ \\
+\midrule
+$a$: $E$, $\omega_0=1$, $R=8$ & $+6.5\%$ & $+3.6\%$ & $+1.6\%$ & 2.0 & $-0.2\%$ \\
+$a$: $E$, $\omega_0=1$, $R=9$ & $+5.5\%$ & $+3.2\%$ & $+1.8\%$ & 2.4 & $+0.9\%$ \\
+$a$: $E$, $\omega_0=2$, $R=8$ & $+7.8\%$ & $+4.5\%$ & $+1.8\%$ & 1.4 & $-1.8\%$ \\
+$a$: $E$, $\omega_0=2$, $R=9$ & $+6.3\%$ & $+3.6\%$ & $+1.7\%$ & 1.9 & $-0.1\%$ \\
+$a$: $J_z$, $\omega_0=1$, $R=8$ & $-13.7\%$ & $-4.7\%$ & $+2.5\%$ & 1.5 & $+12\%$ \\
+$a$: $J_z$, $\omega_0=1$, $R=9$ & $-10.1\%$ & $-3.2\%$ & $+1.7\%$ & 1.9 & $+6\%$ \\
+\midrule
+$b$: $E$, $\omega_0=1$, $R=8$ / $9$ & $-1.2$ / $-1.4$ & $-2.4$ / $-2.7$ & $-2.9$ / $-3.3$ & 3.7 / 3.0 & $-3.0$ / $-3.6$ \\
+$b$: $E$, $\omega_0=2$, $R=8$ / $9$ & $-3.3$ / $-3.4$ & $-4.2$ / $-4.4$ & $-4.7$ / $-5.1$ & 2.9 / 2.0 & $-4.9$ / $-5.6$ \\
+$b$: $J_z$, $\omega_0=1$, $R=8$ / $9$ & $+25$ / $+22$ & $+15$ / $+13$ & $+15$ / $+14$ & -- & $\approx+15$ / $+14$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+(i) $\varepsilon$-linearity holds at every resolution: step ratios 1.91--2.09 in all bands.
+(ii) \textbf{Radiated energy:} the offset between the codes is discretisation error,
+converging at about second order (measured $p=2.0$ and 2.4 at $\omega_0=1$, 1.4--1.9 at
+$\omega_0=2$) to zero within 1\% ($-0.2\%$, $+0.9\%$; $-1.8\%$, $-0.1\%$). The nonlinear
+coefficient converges too, faster than second order: $b\approx-3.0$ to $-3.6$ at
+$\omega_0=1$ and $-5$ at $\omega_0=2$. At the baseline strength ($\varepsilon\approx0.002$) full
+general relativity radiates 0.6--1.1\% less energy over the caps than linear theory
+predicts, depending on the band. \textbf{Gate C is passed for the radiated energy.}
+(iii) \textbf{Angular momentum:} $b\approx+15$ is stable at the two finer resolutions, but
+the offset changes sign and does not extrapolate to zero ($+6$ to $+12\%$). The linear
+reference itself changes by 30\% between the resolutions (caps $J_z$ at $\omega_0=1$,
+$R=8$: $2.6\times10^{-7}$ to $3.3\times10^{-7}$), so the small $J_z$ flux over the caps is not yet
+resolved well enough to test the offset; this stays open. (iv) \textbf{ADM mass:} its rise
+before the packets leave grows with resolution (peak $+1.5\%$, $+1.9\%$, $+3.9\%$; the
+same fraction at every strength, so a first-order effect, absent in the linear code,
+$-0.5\%$). A likely cause is the 1+log/Gamma-driver gauge pulse crossing the finite
+sphere $R=9.5$, where the ADM integral is not gauge invariant, and being damped less at
+finer resolution; not yet verified. It does not enter $\Psi_4$. (v) With less numerical
+dissipation the EM energy inside $R=9.5$ now \emph{rises} by $t=4$ ($0.2\%$, $0.5\%$, $1.2\%$
+for the three strengths, proportional to $\varepsilon$), while the linear run loses
+0.1\%: a nonlinear effect of the field's own gravity on the flat-measure energy, earlier
+hidden by the coarse grids' 3\% loss.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -2216,6 +2267,8 @@ when the scans need it.
         (Gate C).
   \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
         convergence order of the offsets and of $b$; Gate C verdict.
+  \item Before Phase D: the ADM-mass rise (test with frozen gauge on the GPU) and the
+        $J_z$ offset (larger caps or $R$, finer grid on the GPU).
   \item Phase D scans on the GPU (and remaining CPU cores).
   \item Analyse the runs against Gate C.
 
