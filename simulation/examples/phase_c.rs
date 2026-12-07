@@ -21,7 +21,6 @@
 
 use simulation::phase_c::{run, run_linear, PhaseCConfig};
 use std::fs;
-use std::io::Write;
 use std::time::Instant;
 
 fn config(name: &str) -> PhaseCConfig {
@@ -77,66 +76,7 @@ fn main() -> std::io::Result<()> {
         } else {
             run(&cfg, |l| println!("   [{name}] {l}"))
         };
-        let mut f = fs::File::create(format!("{dir}/{name}.csv"))?;
-        let mut head = String::from("t,adm_mass,adm_jz,theta_rms,alpha_min,em_energy");
-        for r_in in &cfg.inner_radii {
-            head += &format!(",jz_r{r_in}");
-        }
-        for rad in &cfg.radii {
-            head += &format!(",P_R{rad},T_R{rad},Pcap_R{rad},Tcap_R{rad}");
-        }
-        writeln!(f, "{head}")?;
-        for s in &r.samples {
-            let mut line = format!("{},{:.10e},{:.10e},{:.6e},{:.10},{:.10e}", s.t, s.adm_mass, s.adm_jz, s.theta_rms, s.alpha_min, s.em_energy);
-            for j in &s.inner_jz {
-                line += &format!(",{j:.10e}");
-            }
-            for k in 0..cfg.radii.len() {
-                line += &format!(",{:.6e},{:.6e},{:.6e},{:.6e}", s.power[k], s.torque[k], s.power_caps[k], s.torque_caps[k]);
-            }
-            writeln!(f, "{line}")?;
-        }
-        let summary = format!("{dir}/summary.csv");
-        let new = !std::path::Path::new(&summary).exists();
-        let mut sf = fs::OpenOptions::new().create(true).append(true).open(&summary)?;
-        if new {
-            writeln!(sf, "name,n,h,amplitude,M_ctt,radius,E_rad,J_rad,E_caps,J_caps,seconds")?;
-        }
-        for k in 0..cfg.radii.len() {
-            writeln!(
-                sf,
-                "{name},{},{:.4},{},{:.8e},{},{:.6e},{:.6e},{:.6e},{:.6e},{:.0}",
-                r.n,
-                cfg.spacing(),
-                cfg.protocol.amplitude,
-                r.initial_mass,
-                cfg.radii[k],
-                r.energy[k],
-                r.angular_momentum[k],
-                r.energy_caps[k],
-                r.angular_momentum_caps[k],
-                start.elapsed().as_secs_f64()
-            )?;
-            println!(
-                "   [{name}] R = {}: E_rad = {:.4e}, J_rad = {:.4e}; caps: E = {:.4e}, J = {:.4e}",
-                cfg.radii[k], r.energy[k], r.angular_momentum[k], r.energy_caps[k], r.angular_momentum_caps[k]
-            );
-        }
-        let ffi_path = format!("{dir}/ffi_summary.csv");
-        let new = !std::path::Path::new(&ffi_path).exists();
-        let mut ff = fs::OpenOptions::new().create(true).append(true).open(&ffi_path)?;
-        if new {
-            writeln!(ff, "name,omega0,radius,E_ffi,J_ffi,E_caps_ffi,J_caps_ffi")?;
-        }
-        for (w0, per_radius) in &r.ffi {
-            for (k, v) in per_radius.iter().enumerate() {
-                writeln!(ff, "{name},{w0},{},{:.6e},{:.6e},{:.6e},{:.6e}", cfg.radii[k], v[0], v[1], v[2], v[3])?;
-                println!(
-                    "   [{name}] FFI ω₀ = {w0}, R = {}: E = {:.4e}, J = {:.4e}; caps: E = {:.4e}, J = {:.4e}",
-                    cfg.radii[k], v[0], v[1], v[2], v[3]
-                );
-            }
-        }
+        simulation::phase_d::write_outputs(std::path::Path::new(dir), &name, &cfg, &r, start.elapsed().as_secs_f64(), |l| println!("   [{name}] {l}"))?;
         println!("== {name} done in {:.0} s", start.elapsed().as_secs_f64());
     }
     Ok(())

@@ -102,6 +102,11 @@ pub struct Sample {
     /// EM energy (1/8π)∫(E² + B²) inside the ADM sphere, flat measure: what
     /// the grid dissipates shows up here (energy budget D6).
     pub em_energy: f64,
+    /// EM angular momentum L_z = ∫(x × (E × B)/4π)_z dV (flat measure) inside
+    /// each inner radius, then inside the ADM radius. At first order the
+    /// quasi-local J_z on a sphere equals the EM L_z inside it, so the storage
+    /// of hypothesis H3 is S(r, t) = J_z(r) − L_z(r).
+    pub em_jz: Vec<f64>,
     /// Per extraction radius: (power, torque) on the full sphere and on the caps.
     pub power: Vec<f64>,
     pub torque: Vec<f64>,
@@ -181,6 +186,9 @@ const FFI_TAPER: f64 = 0.1;
 
 /// Ψ₄ fluxes and the slow observables, shared by the nonlinear and the linear run.
 struct Recorder {
+    /// Measure the EM angular momentum with the evolved metric (nonlinear
+    /// run) instead of the flat one (linear run).
+    curved_em: bool,
     full: Vec<Psi4Flux>,
     caps: Vec<Psi4Flux>,
     samples: Vec<Sample>,
@@ -191,8 +199,9 @@ struct Recorder {
 }
 
 impl Recorder {
-    fn new(cfg: &PhaseCConfig) -> Self {
+    fn new(cfg: &PhaseCConfig, curved_em: bool) -> Self {
         Self {
+            curved_em,
             full: cfg.radii.iter().map(|&r| Psi4Flux::new(SphereQuadrature::new(r, cfg.n_theta))).collect(),
             caps: cfg.radii.iter().map(|&r| Psi4Flux::new(SphereQuadrature::new(r, cfg.n_theta).polar_caps(cfg.cap_cos))).collect(),
             samples: Vec::new(),
@@ -239,15 +248,35 @@ impl Recorder {
             s.adm_jz = g.adm_angular_momentum_z(cfg.adm_radius, cfg.n_theta);
             s.inner_jz = cfg.inner_radii.iter().map(|&r| g.adm_angular_momentum_z(r, cfg.n_theta)).collect();
             let (mut sum, mut cnt, mut amin, mut u) = (0.0, 0usize, f64::INFINITY, 0.0);
+            let radii_l: Vec<f64> = cfg.inner_radii.iter().copied().chain([cfg.adm_radius]).collect();
+            let mut lz = vec![0.0; radii_l.len()];
             for ix in 0..n {
                 for iy in 0..n {
                     for iz in 0..n {
                         let x = g.point(ix, iy, iz);
-                        if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > cfg.adm_radius * cfg.adm_radius {
+                        let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+                        if r2 > cfg.adm_radius * cfg.adm_radius {
                             continue;
                         }
                         let (e, b) = em(ix, iy, iz);
                         u += (e.iter().map(|v| v * v).sum::<f64>() + b.iter().map(|v| v * v).sum::<f64>()) * h * h * h / (8.0 * std::f64::consts::PI);
+                        // φ^i S_i √γ d³x, φ = (−y, x, 0), with the momentum density
+                        // S_i = √γ ε_ijk E^j B^k / 4π (solver::maxwell::em_matter) and
+                        // √γ = χ^(−3/2) in the nonlinear run; flat (E × B / 4π) in the linear run
+                        let dl = if self.curved_em {
+                            let chi = g.get(ix, iy, iz, solver::z4c::Z_CHI);
+                            let gamma: [f64; 6] = std::array::from_fn(|c| g.get(ix, iy, iz, solver::z4c::Z_GT + c) / chi);
+                            let (_, s_i, _, _) = solver::maxwell::em_matter(&e, &b, &gamma);
+                            (x[0] * s_i[1] - x[1] * s_i[0]) * chi.powf(-1.5) * h * h * h
+                        } else {
+                            let (sx, sy) = (e[1] * b[2] - e[2] * b[1], e[2] * b[0] - e[0] * b[2]);
+                            (x[0] * sy - x[1] * sx) * h * h * h / (4.0 * std::f64::consts::PI)
+                        };
+                        for (k, r) in radii_l.iter().enumerate() {
+                            if r2 <= r * r {
+                                lz[k] += dl;
+                            }
+                        }
                         let th = g.get(ix, iy, iz, Z_THETA);
                         sum += th * th;
                         cnt += 1;
@@ -258,6 +287,7 @@ impl Recorder {
             s.theta_rms = (sum / cnt as f64).sqrt();
             s.alpha_min = amin;
             s.em_energy = u;
+            s.em_jz = lz;
             self.samples.push(s);
         }
     }
@@ -329,7 +359,7 @@ impl Recorder {
         v.push(self.samples.len() as f64);
         for s in &self.samples {
             v.extend([s.t, s.adm_mass, s.adm_jz, s.theta_rms, s.alpha_min, s.em_energy]);
-            for x in [&s.inner_jz, &s.power, &s.torque, &s.power_caps, &s.torque_caps] {
+            for x in [&s.inner_jz, &s.power, &s.torque, &s.power_caps, &s.torque_caps, &s.em_jz] {
                 vec(&mut v, x);
             }
         }
@@ -376,6 +406,7 @@ impl Recorder {
                     torque: vec_of(&mut tk),
                     power_caps: vec_of(&mut tk),
                     torque_caps: vec_of(&mut tk),
+                    em_jz: vec_of(&mut tk),
                 }
             })
             .collect();
@@ -403,7 +434,8 @@ struct Checkpoint {
     data: Vec<f64>,
 }
 
-const CHECKPOINT_MAGIC: f64 = 7.0723e7;
+/// Version 2 (8 Dec 2026): samples carry `em_jz`. Version-1 files are refused.
+const CHECKPOINT_MAGIC: f64 = 7.0723e7 + 2.0;
 
 impl Checkpoint {
     fn write(&self, path: &std::path::Path) -> std::io::Result<()> {
@@ -476,7 +508,7 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
     log(&format!("n = {n}, h = {h:.4}, CTT iterations {ctt_iterations}, M_ADM(data) = {initial_mass:.6e}"));
     let dt = 0.25 * h;
     let steps = (cfg.t_end / dt).round() as usize;
-    let mut rec = Recorder::new(cfg);
+    let mut rec = Recorder::new(cfg, true);
     let mut first = 0;
     if let Some(ck) = &resume {
         assert_eq!(ck.steps, steps, "checkpoint from a different run");
@@ -599,7 +631,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
     let lcfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko: cfg.eps_ko };
     let dt = 0.25 * h;
     let steps = (cfg.t_end / dt).round() as usize;
-    let mut rec = Recorder::new(cfg);
+    let mut rec = Recorder::new(cfg, false);
     let mut first = 0;
     if let Some(ck) = &resume {
         assert_eq!(ck.steps, steps, "checkpoint from a different run");
@@ -772,6 +804,7 @@ mod tests {
                 assert_eq!(a.torque_caps, b.torque_caps);
                 assert_eq!([a.adm_mass, a.adm_jz, a.em_energy, a.theta_rms, a.alpha_min], [b.adm_mass, b.adm_jz, b.em_energy, b.theta_rms, b.alpha_min]);
                 assert_eq!(a.inner_jz, b.inner_jz);
+                assert_eq!(a.em_jz, b.em_jz);
             }
             assert_eq!(straight.ffi, resumed.ffi, "FFI results differ");
             println!("checkpoint resume ({}): {} samples, all values and FFI results bitwise identical", if linear { "linear" } else { "nonlinear" }, straight.samples.len());

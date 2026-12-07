@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.60: resumable runs (checkpoints), bitwise identical to uninterrupted runs)}
+\date{6 December 2026 (version 2.61: M9, the Phase D runner: run files, storage observable $\mathcal S(r,t)$, tests R1--R3)}
 
 \begin{document}
 \maketitle
@@ -2317,6 +2317,33 @@ samples and FFI results as an uninterrupted run, nonlinear and linear (on one th
 where the parallel sums are deterministic); on the GPU, killed and resumed, every $\Psi_4$
 power column matches.
 
+\paragraph{M9: the Phase D runner.} A scan point is now a \emph{run file}
+(\texttt{simulation/runs/phase\_d/*.run}): one \texttt{key = value} per line for the
+protocol (emitters, ring radius, impact parameter, cycles, interval, wavelength, width,
+amplitude, polarisation), the grid and gauge, the diagnostics, the codes to run
+(nonlinear on the GPU, linear partner) and the checkpoint interval; unknown keys are
+errors, the amplitude must be given, missing keys keep the baseline. The program
+\texttt{phase\_d} runs each file end to end, resumable, and writes the time series,
+the summaries and a copy of the run file. Tests: R1 (write, parse, write gives the same
+28 keys), R2 (checkpoint restart bitwise, previous paragraph), R3 (a short scan point
+with both codes from a run file, output complete and finite).
+
+\emph{Storage observable.} The samples now carry the EM angular momentum inside each
+inner sphere and the ADM sphere, $L_z(r)=\int_{|x|<r}\phi^iS_i\sqrt\gamma\,\dd^3x$ with
+$S_i=\sqrt\gamma\,\epsilon_{ijk}E^jB^k/4\pi$ in the nonlinear run (flat in the linear run),
+and the storage $\mathcal S(r,t)=J_z(r)-L_z(r)$ of the falsification criteria, which is
+zero at first order. Two lessons from the checks at $t=0$ ($h=0.2$): (i) with the flat
+measure the nonlinear $\mathcal S(9.5)$ was $1.6\%$ of $J$, an $O(\varepsilon)$ artefact that
+would have looked like storage; with the curved measure the nonlinear $L_z(9.5)$ equals
+the linear one to ten digits, and $\mathcal S(9.5)=-3.5\times10^{-6}=-0.3\,\varepsilon J$ is the
+genuine second-order difference in the constraint-solved data. (ii) The total $L_z$ equals
+$J_\mathrm{ADM}$ to 0.04\% (linear run), but on the inner spheres $\mathcal S$ has a numerical floor,
+the same in both codes: $1.4\times10^{-8}$ at $r=1$, $8\times10^{-7}$ at $r=2$ (with 24 rings; 8
+rings give five times more) and $6\times10^{-5}$ at $r=3$, where the sharp cut-off of the
+volume sum runs through the packets. Storage is therefore measured inside the ring
+($r\le2$), with $n_\theta\ge24$; the floors set the resolution limit of $\Delta(\varepsilon)$ and are
+part of the convergence study.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -2326,7 +2353,9 @@ power column matches.
         convergence order of the offsets and of $b$; Gate C verdict.
   \item Optional: $J_z$ offset at $h=0.1$, half-width 13 (GPU; linear partner about 5\,h on
         the CPU).
-  \item Phase D design on the GPU: half-width 15, $h=0.149$ (20 minutes per run).
+  \item Phase D scan design: run files for the $\varepsilon$ ladder (Gate A list) of the baseline
+        protocol, half-width 15, $h=0.149$ on the GPU (20 minutes per run), storage floors
+        at three resolutions.
   \item Phase D scans on the GPU (and remaining CPU cores).
   \item Analyse the runs against Gate C.
 

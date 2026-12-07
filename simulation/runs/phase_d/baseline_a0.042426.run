@@ -1,0 +1,12 @@
+# Phase D baseline scan point: the Gate C protocol at ε ≈ 2·10⁻³ (M_ctt/3),
+# in the larger box (half-width 15, so the ADM sphere sees no boundary signal
+# before t ≈ 5.5), with 24 Gauss–Legendre rings (the storage S(r) = J_z − L_z on
+# the inner spheres needs them: with 8 rings S(2) at t = 0 is 5× larger).
+amplitude = 0.042426
+h = 0.1486
+half = 15
+t_end = 24
+n_theta = 24
+inner_radii = 1, 2
+codes = nonlinear, linear
+gpu = true
