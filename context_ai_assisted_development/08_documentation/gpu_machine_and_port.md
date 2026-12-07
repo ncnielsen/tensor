@@ -115,6 +115,9 @@ committed, and the research plan (PDF) and website are updated.
    **Done 7 December 2026**: `GpuZ4c::weyl`, `register_sphere`, `sample_sphere`
    (GP7 bitwise); the state comes back only on sample steps. Coarse run to t = 4:
    107 s → 41 s.
+   **Production size**: the fine run (n = 149, t_end = 24) takes 388 s on the GPU against
+   2538 s on 30 CPU threads; Ψ₄ and FFI results identical, ADM sums equal to 4e-11.
+   Use `_gpu` for all nonlinear Phase C/D runs from now on.
 
 Then Phase D on the GPU: the scans are independent runs, so the Ryzen CPU and the
 laptop can take part of the queue at the same time.

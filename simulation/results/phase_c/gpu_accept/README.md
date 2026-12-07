@@ -14,3 +14,9 @@
   differ only in jz_r1, adm_jz and the cap torques (Tcap_R8/R9, which cancel to 1e-14),
   the same columns that differ between two GPU runs: parallel sums on the CPU.
   Test GP7: Weyl fields and sphere interpolation bitwise equal to the CPU.
+- Fine grid, full run (`base_a0.042426_gpu.csv`, `run_gpu_fine.log`; n = 149, t_end = 24,
+  646 steps): 388 s on the GPU (8 CPU threads for the diagnostics) against 2538 s for the
+  CPU run `../base_a0.042426.csv` on 30 threads (6.5×), while the h = 0.1 CPU run used the
+  other cores. All Ψ₄ power columns and all FFI energies and angular momenta are
+  identical. Differences only in the CPU-summed diagnostics: adm_mass ≤ 4e-11 relative,
+  adm_jz ≤ 4e-9, jz_r1/jz_r2 ≤ 3e-8, cap torques ≤ 2e-6 (they cancel to ~1e-14).

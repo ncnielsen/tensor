@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.55: GPU port module 5 (Weyl fields and $\Psi_4$ sampling on the GPU): Phase C runs 2.6$\times$ faster again)}
+\date{6 December 2026 (version 2.56: GPU port complete: a fine Phase C run in 6.5 minutes instead of 42, identical results)}
 
 \begin{document}
 \maketitle
@@ -2198,6 +2198,17 @@ bitwise equal to the CPU's. The coarse Phase C run to $t=4$ takes 41\,s instead 
 quantities summed in parallel on the CPU (inner $J_z$, $J_\mathrm{ADM}$, cap torques),
 which differ equally between two GPU runs.
 
+\paragraph{GPU port at production size.} The fine Gate C run ($n=149$, $t_\mathrm{end}=24$,
+646 steps, \texttt{base\_a0.042426\_gpu}) takes 388\,s on the GPU, against 2538\,s for the
+same run on 30 CPU threads of the same machine (6.5$\times$) and about 5 hours on the laptop.
+Every $\Psi_4$ power column and every FFI energy and angular momentum is identical to the
+CPU run; only the quantities summed in parallel on the CPU differ in their last digits
+($M_\mathrm{ADM}$ by at most $4\times10^{-11}$ relative, $J_\mathrm{ADM}$ by $4\times10^{-9}$).
+The step itself is no longer the limit: the diagnostics on the CPU and the copies on
+sample steps take about half the time. The port is complete for Phase C and D; further
+tuning (register pressure of the right-hand side, diagnostics on the GPU) can follow
+when the scans need it.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
@@ -2205,8 +2216,7 @@ which differ equally between two GPU runs.
         (Gate C).
   \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
         convergence order of the offsets and of $b$; Gate C verdict.
-  \item Fine-grid Phase C run on the GPU against the CPU run (timing at production size),
-        then Phase D on the GPU.
+  \item Phase D scans on the GPU (and remaining CPU cores).
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing
