@@ -10,7 +10,7 @@ running the current CPU code on that machine, see
 | Machine | OS | CPU | RAM | GPU | Role |
 |---|---|---|---|---|---|
 | Development laptop | Debian 13 (testing) | Intel i7-1185G7, 4 cores / 8 threads | 31 GB | none used | development; runs with `RAYON_NUM_THREADS=7` (that is 4 physical cores) |
-| Gaming PC | **Ubuntu 25.10** (native) | AMD Ryzen 9 7950X3D, 16 cores / 32 threads | 128 GB DDR5 | **RTX 4090**, 24 GB | production runs: CPU now, GPU after the port |
+| Gaming PC | **Ubuntu 26.04 LTS** (native, since 7 Dec 2026) | AMD Ryzen 9 7950X3D, 16 cores / 32 threads | 128 GB DDR5 | **RTX 4090**, 24 GB | production runs: CPU now, GPU after the port |
 | ASUS Zenbook A16 (considered, not chosen) | Windows 11 | Snapdragon X2 Elite Extreme, 18 cores (ARM64) | 24/48 GB | Adreno (no use) | would need WSL2 on ARM64 and an Enzyme-free build |
 
 What the timings on the laptop are (Phase C, NewRad boundary, t_end = 24, 7 threads):
@@ -51,8 +51,10 @@ nvidia-smi                                   # must show the RTX 4090 and the dr
 sudo apt install nvidia-cuda-toolkit build-essential pkg-config git rsync curl
 ```
 
-Ubuntu's own `nvidia-cuda-toolkit` package is used because NVIDIA's repository may lag
-behind Ubuntu 25.10.
+On Ubuntu 26.04 LTS either Ubuntu's `nvidia-cuda-toolkit` package or NVIDIA's own CUDA
+repository works. (The machine ran 25.10 until 7 December 2026, which was already out
+of support; 26.04 LTS also has glibc 2.43 like the development laptop, which matters if
+the hand-built Enzyme toolchain is copied over.)
 
 On the development laptop:
 

@@ -1,8 +1,8 @@
 # Running the simulations on another machine
 
 Written for the gaming PC (AMD Ryzen 9 7950X3D, 16 cores / 32 threads, 128 GB DDR5,
-RTX 4090), which runs **Ubuntu 25.10** natively (so §1's WSL2 notes do not apply to
-it). The code runs on the CPU only for now; the GPU port is planned in
+RTX 4090), which runs **Ubuntu 26.04 LTS** natively since 7 December 2026 (so §1's
+WSL2 notes do not apply to it). The code runs on the CPU only for now; the GPU port is planned in
 [gpu_machine_and_port.md](gpu_machine_and_port.md). Expect Phase B runs to
 take roughly a third to a half of the time they take on the development machine.
 
@@ -90,9 +90,57 @@ Check that everything works (takes several minutes):
 cargo test --release --workspace
 ```
 
-All tests must pass (161 at the time of writing).
+All tests must pass (172 at the time of writing: 66 tensor-core, 94 solver,
+12 simulation).
 
-## 5. Running Phase B
+## 5. Current work: Phase C (start here)
+
+Phase B is finished (Gate B passed on 6 December 2026); do not rerun it. The current
+work is Phase C (Gate C: the full Einstein–Maxwell code against the linear code).
+Always start from the latest code:
+
+```bash
+cd ~/git/tensor && git pull
+cargo build --release -p simulation --examples
+```
+
+### 5a. Speed check (about a minute)
+
+```bash
+RAYON_NUM_THREADS=30 ./target/release/examples/phase_c_timing 0.2
+```
+
+It prints the constraint-solve time, two RK4 steps, the pointwise right-hand side and
+the diagnostics. Reference: the development laptop needs about 17 s per RK4 step at
+h = 0.2 (n = 111) with 7 threads. Report the output back to the development session.
+
+### 5b. Phase C runs
+
+Run names: `base_a<A>` (baseline protocol at field amplitude A) with optional suffixes
+`_coarse` (h = 0.2 instead of 0.15), `_h<h>`, `_half<w>` (box half-width), `_te<t>`
+(end time, default 24), `_plainbc` (no NewRad correction), and the prefix `lin_` for
+the same run in the linear code. The Gate C set uses A = 0.03, 0.042426, 0.06.
+
+The fine-grid runs at the outer strengths (the development laptop does A = 0.042426):
+
+```bash
+cd ~/git/tensor
+RAYON_NUM_THREADS=30 nohup nice -n 10 ./target/release/examples/phase_c base_a0.03 base_a0.06 \
+    > simulation/results/phase_c/run_gpu_pc.log 2>&1 &
+tail -f simulation/results/phase_c/run_gpu_pc.log    # a progress line every 50 steps
+```
+
+Each run writes `simulation/results/phase_c/<name>.csv` (time series) and appends to
+`summary.csv` (time-domain fluxes) and `ffi_summary.csv` (fixed-frequency fluxes).
+The development laptop appends to the same two files, so **do not commit them from
+this machine**: copy the run CSVs and the log back (rsync, scp or USB), and merge the
+lines of `summary.csv` and `ffi_summary.csv` into the laptop's copies there. Evaluate
+on the laptop with `python3 -I simulation/tools/phase_c_gatec.py ""` (fine grid) or
+without argument (coarse grid).
+
+Memory: a fine-grid nonlinear run (n = 149) uses about 4–5 GB.
+
+## 6. Running Phase B (finished; for reference)
 
 Runs write to `simulation/results/phase_b/` (one CSV time series per run, a
 `_rad.csv` with the wave-zone radiation, and a line in `summary.csv`). Run names are
@@ -117,7 +165,7 @@ tail -f simulation/results/phase_b/run.log      # progress every 100 steps
 - **Memory:** a standard Phase B run uses about 3 GB; the RK4 step keeps four copies
   of the grid (44 fields per point). 128 GB allows grids up to about 450³.
 
-## 6. Bringing results back
+## 7. Bringing Phase B results back
 
 Either commit and push from the other machine:
 
@@ -134,7 +182,7 @@ python3 -I simulation/tools/phase_b_report.py     # all runs
 python3 -I simulation/tools/phase_b_gateb.py      # Gate B evaluation
 ```
 
-## 7. Hardware checks
+## 8. Hardware checks
 
 - **Memory speed:** with four DDR5 sticks, AM5 boards often drop from 5600 to
   3600–4800 MT/s. Stencil codes are limited by memory bandwidth, so check what the
@@ -144,7 +192,7 @@ python3 -I simulation/tools/phase_b_gateb.py      # Gate B evaluation
 - **Timing reference:** on the development machine a baseline Phase B run takes
   about 45 minutes on 7 threads.
 
-## 8. The GPU
+## 9. The GPU
 
 Not used yet. The CUDA port of the Z4c evolution, the access set-up and the
 estimates are in [gpu_machine_and_port.md](gpu_machine_and_port.md).

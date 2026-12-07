@@ -6,4 +6,4 @@ Formal LaTeX documents, each with its compiled PDF next to it.
 
 Build: `latexmk -pdf spacetime_tornado_plan.tex && latexmk -c spacetime_tornado_plan.tex`
 - [running_on_another_machine.md](running_on_another_machine.md) — how to run the simulations on another (Linux/WSL2) machine: copying the Enzyme toolchain, build flags (keep `-Zautodiff=Enable` when setting RUSTFLAGS), threads, sharing with games, bringing results back
-- [gpu_machine_and_port.md](gpu_machine_and_port.md) — the compute machines (laptop, gaming PC with RTX 4090 on Ubuntu 25.10), why the 4090 is worth a CUDA port (bandwidth, FP64 limits, VRAM), SSH access set-up, and the module-by-module port plan
+- [gpu_machine_and_port.md](gpu_machine_and_port.md) — the compute machines (laptop, gaming PC with RTX 4090 on Ubuntu 26.04 LTS), why the 4090 is worth a CUDA port (bandwidth, FP64 limits, VRAM), SSH access set-up, and the module-by-module port plan
