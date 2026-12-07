@@ -424,7 +424,9 @@ impl Recorder {
 
 /// A run's state on disk: the grid after `next_step − 1` steps and the
 /// recorder. Little-endian f64 throughout; written to `<path>.tmp` and renamed,
-/// so a run killed while writing keeps the previous checkpoint.
+/// so a run killed while writing keeps the previous checkpoint. [`Checkpoint::save`]
+/// also keeps the one before as `<path>.prev` and refuses a non-finite state;
+/// [`Checkpoint::load`] falls back to `.prev` if the latest is damaged.
 struct Checkpoint {
     steps: usize,
     next_step: usize,
@@ -461,6 +463,52 @@ impl Checkpoint {
         std::fs::rename(&tmp, path)
     }
 
+    fn prev_path(path: &std::path::Path) -> std::path::PathBuf {
+        let mut p = path.as_os_str().to_owned();
+        p.push(".prev");
+        p.into()
+    }
+
+    /// Write a new checkpoint, keeping the previous one as `<path>.prev`.
+    /// A state with NaN or Inf is refused (the existing checkpoints stay):
+    /// a blown-up run must never overwrite its last good state.
+    fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        if !self.data.iter().chain(&self.recorder).all(|x| x.is_finite()) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("state not finite before step {}: checkpoint refused, {} and its .prev kept", self.next_step, path.display()),
+            ));
+        }
+        if path.exists() {
+            std::fs::rename(path, Self::prev_path(path))?;
+        }
+        self.write(path)
+    }
+
+    /// The latest readable checkpoint: `<path>`, else `<path>.prev`; None if neither exists.
+    fn load(path: &std::path::Path, log: &mut impl FnMut(&str)) -> Option<Self> {
+        let prev = Self::prev_path(path);
+        if path.exists() {
+            match Self::read(path) {
+                Ok(ck) => return Some(ck),
+                Err(e) if prev.exists() => log(&format!("checkpoint unreadable ({e}); falling back to {}", prev.display())),
+                Err(e) => panic!("read checkpoint: {e}"),
+            }
+        }
+        if prev.exists() {
+            let ck = Self::read(&prev).expect("read previous checkpoint");
+            log(&format!("resuming from the previous checkpoint (step {})", ck.next_step));
+            return Some(ck);
+        }
+        None
+    }
+
+    /// Remove `<path>` and `<path>.prev` (the run is complete).
+    fn remove(path: &std::path::Path) {
+        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(Self::prev_path(path));
+    }
+
     fn read(path: &std::path::Path) -> std::io::Result<Self> {
         let bytes = std::fs::read(path)?;
         let v: Vec<f64> = bytes.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
@@ -492,7 +540,7 @@ pub fn run(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
 /// `halt_at = Some(k)` the run writes a checkpoint after step k and returns
 /// None (for tests of the resume path).
 pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Option<PhaseCResult> {
-    let resume = cfg.checkpoint.as_ref().filter(|p| p.exists()).map(|p| Checkpoint::read(p).expect("read checkpoint"));
+    let resume = cfg.checkpoint.as_ref().and_then(|p| Checkpoint::load(p, &mut log));
     let (mut g, initial_mass, ctt_iterations) = match &resume {
         Some(ck) => {
             let mut g = Z4cGrid::new_with_maxwell(cfg.n(), cfg.spacing(), Z4cBoundary::Sommerfeld);
@@ -577,7 +625,7 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
                     z.download_state(g.raw_mut()).expect("GPU download");
                 }
                 let ck = Checkpoint { steps, next_step: step + 1, initial_mass, ctt_iterations, recorder: rec.state(), data: g.raw().to_vec() };
-                ck.write(path).expect("write checkpoint");
+                ck.save(path).expect("write checkpoint");
                 log(&format!("checkpoint at step {}", step + 1));
                 last_save = std::time::Instant::now();
             }
@@ -590,7 +638,7 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
         }
     }
     if let Some(path) = &cfg.checkpoint {
-        let _ = std::fs::remove_file(path);
+        Checkpoint::remove(path);
     }
     Some(rec.finish(initial_mass, ctt_iterations, n, steps))
 }
@@ -616,7 +664,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
     let h = cfg.spacing();
     let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
     lin.set_radpower(cfg.radpower);
-    let resume = cfg.checkpoint.as_ref().filter(|p| p.exists()).map(|p| Checkpoint::read(p).expect("read checkpoint"));
+    let resume = cfg.checkpoint.as_ref().and_then(|p| Checkpoint::load(p, &mut log));
     match &resume {
         Some(ck) => {
             assert_eq!(lin.raw().len(), ck.data.len(), "checkpoint grid size");
@@ -712,7 +760,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
                 && (halt || last_save.elapsed().as_secs_f64() > 60.0 * cfg.checkpoint_minutes)
             {
                 let ck = Checkpoint { steps, next_step: step + 1, initial_mass: 0.0, ctt_iterations: 0, recorder: rec.state(), data: lin.raw().to_vec() };
-                ck.write(path).expect("write checkpoint");
+                ck.save(path).expect("write checkpoint");
                 log(&format!("checkpoint at step {}", step + 1));
                 last_save = std::time::Instant::now();
             }
@@ -725,7 +773,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
         }
     }
     if let Some(path) = &cfg.checkpoint {
-        let _ = std::fs::remove_file(path);
+        Checkpoint::remove(path);
     }
     let initial_mass = rec.samples[0].adm_mass;
     Some(rec.finish(initial_mass, 0, n, steps))
@@ -734,6 +782,36 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Rotation and guards: save keeps the previous checkpoint, refuses NaN,
+    /// and load falls back to `.prev` when the latest file is damaged.
+    #[test]
+    fn checkpoint_rotation_and_guards() {
+        let dir = std::env::temp_dir().join(format!("ckpt_rot_{}", std::process::id()));
+        let path = dir.join("run.ckpt");
+        let ck = |k: usize, x: f64| Checkpoint { steps: 10, next_step: k, initial_mass: 1.0, ctt_iterations: 0, recorder: vec![0.5], data: vec![x; 4] };
+        let mut log = |l: &str| println!("{l}");
+        assert!(Checkpoint::load(&path, &mut log).is_none());
+        ck(3, 1.0).save(&path).unwrap();
+        ck(6, 2.0).save(&path).unwrap();
+        assert_eq!(Checkpoint::read(&path).unwrap().next_step, 6);
+        assert_eq!(Checkpoint::read(&Checkpoint::prev_path(&path)).unwrap().next_step, 3);
+        // a blown-up state is refused and both good files stay
+        let err = ck(9, f64::NAN).save(&path).unwrap_err();
+        assert!(err.to_string().contains("not finite"));
+        assert_eq!(Checkpoint::load(&path, &mut log).unwrap().next_step, 6);
+        assert_eq!(Checkpoint::read(&Checkpoint::prev_path(&path)).unwrap().next_step, 3);
+        // a damaged latest file: resume from .prev
+        std::fs::write(&path, [0u8; 20]).unwrap();
+        let back = Checkpoint::load(&path, &mut log).unwrap();
+        assert_eq!((back.next_step, back.data[0]), (3, 1.0));
+        // killed between the two renames: only .prev exists
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(Checkpoint::load(&path, &mut log).unwrap().next_step, 3);
+        Checkpoint::remove(&path);
+        assert!(!path.exists() && !Checkpoint::prev_path(&path).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Smoke test on a coarse, small grid: the CTT data for the baseline train
     /// at weak amplitude evolve without NaNs, the ADM mass matches the CTT

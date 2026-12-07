@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.61: M9, the Phase D runner: run files, storage observable $\mathcal S(r,t)$, tests R1--R3)}
+\date{6 December 2026 (version 2.62: checkpoints keep the previous state and refuse NaN)}
 
 \begin{document}
 \maketitle
@@ -2326,7 +2326,10 @@ errors, the amplitude must be given, missing keys keep the baseline. The program
 \texttt{phase\_d} runs each file end to end, resumable, and writes the time series,
 the summaries and a copy of the run file. Tests: R1 (write, parse, write gives the same
 28 keys), R2 (checkpoint restart bitwise, previous paragraph), R3 (a short scan point
-with both codes from a run file, output complete and finite).
+with both codes from a run file, output complete and finite). Long runs are protected twice: each new checkpoint
+keeps the one before it (\texttt{.prev}, so two files of up to 3.7\,GB per running job),
+a state with NaN or Inf is never written, and a resume falls back to the previous file if
+the latest is damaged.
 
 \emph{Storage observable.} The samples now carry the EM angular momentum inside each
 inner sphere and the ADM sphere, $L_z(r)=\int_{|x|<r}\phi^iS_i\sqrt\gamma\,\dd^3x$ with

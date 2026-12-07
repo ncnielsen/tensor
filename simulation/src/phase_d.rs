@@ -346,6 +346,7 @@ mod tests {
         }
         assert!(dir.join("r3.run").exists() && dir.join("summary.csv").exists() && dir.join("ffi_summary.csv").exists());
         assert!(!dir.join("checkpoints/r3.ckpt").exists(), "checkpoint not removed after completion");
+        assert!(!dir.join("checkpoints/r3.ckpt.prev").exists(), "previous checkpoint not removed after completion");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
