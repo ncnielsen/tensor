@@ -1,0 +1,49 @@
+== lin_base_a0.042426_h0.1_half13: n = 261, h = 0.1000, ε ≈ M/R (see log)
+   [lin_base_a0.042426_h0.1_half13] linear: n = 261, h = 0.1000, consistent data (Poisson residual 9.9e-13)
+   [lin_base_a0.042426_h0.1_half13] step 0/960, t = 0.00, M = 5.968905e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.996449
+   [lin_base_a0.042426_h0.1_half13] step 50/960, t = 1.25, M = 5.968912e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.991969
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 52
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 94
+   [lin_base_a0.042426_h0.1_half13] step 100/960, t = 2.50, M = 5.968920e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.990752
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 146
+   [lin_base_a0.042426_h0.1_half13] step 150/960, t = 3.75, M = 5.966646e-3, J = 5.5327e-3, |Θ| = 0.00e0, α_min = 0.985820
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 198
+   [lin_base_a0.042426_h0.1_half13] step 200/960, t = 5.00, M = 5.952946e-3, J = 5.5395e-3, |Θ| = 0.00e0, α_min = 0.985091
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 250
+   [lin_base_a0.042426_h0.1_half13] step 250/960, t = 6.25, M = 5.962742e-3, J = 5.4802e-3, |Θ| = 0.00e0, α_min = 0.989725
+   [lin_base_a0.042426_h0.1_half13] step 300/960, t = 7.50, M = 5.985387e-3, J = 5.7387e-3, |Θ| = 0.00e0, α_min = 0.992213
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 302
+   [lin_base_a0.042426_h0.1_half13] step 350/960, t = 8.75, M = 5.991791e-3, J = 5.6938e-3, |Θ| = 0.00e0, α_min = 0.993728
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 354
+   [lin_base_a0.042426_h0.1_half13] step 400/960, t = 10.00, M = 5.942744e-3, J = 5.4192e-3, |Θ| = 0.00e0, α_min = 0.994646
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 406
+   [lin_base_a0.042426_h0.1_half13] step 450/960, t = 11.25, M = 5.619641e-3, J = 8.2029e-3, |Θ| = 0.00e0, α_min = 0.995129
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 458
+   [lin_base_a0.042426_h0.1_half13] step 500/960, t = 12.50, M = 3.800435e-3, J = 9.0644e-3, |Θ| = 0.00e0, α_min = 0.995507
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 510
+   [lin_base_a0.042426_h0.1_half13] step 550/960, t = 13.75, M = 1.689790e-3, J = -3.9617e-3, |Θ| = 0.00e0, α_min = 0.995851
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 562
+   [lin_base_a0.042426_h0.1_half13] step 600/960, t = 15.00, M = 3.822729e-4, J = 9.4790e-5, |Θ| = 0.00e0, α_min = 0.996402
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 614
+   [lin_base_a0.042426_h0.1_half13] step 650/960, t = 16.25, M = 1.230890e-4, J = -6.8395e-5, |Θ| = 0.00e0, α_min = 0.997958
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 666
+   [lin_base_a0.042426_h0.1_half13] step 700/960, t = 17.50, M = 7.984062e-5, J = 9.1455e-6, |Θ| = 0.00e0, α_min = 0.998591
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 718
+   [lin_base_a0.042426_h0.1_half13] step 750/960, t = 18.75, M = 5.373420e-5, J = 2.1855e-4, |Θ| = 0.00e0, α_min = 0.998855
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 770
+   [lin_base_a0.042426_h0.1_half13] step 800/960, t = 20.00, M = 2.288191e-5, J = 4.4300e-4, |Θ| = 0.00e0, α_min = 0.999032
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 822
+   [lin_base_a0.042426_h0.1_half13] step 850/960, t = 21.25, M = 3.622340e-5, J = -9.8786e-4, |Θ| = 0.00e0, α_min = 0.999135
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 874
+   [lin_base_a0.042426_h0.1_half13] step 900/960, t = 22.50, M = 3.690951e-5, J = -1.9943e-3, |Θ| = 0.00e0, α_min = 0.999191
+   [lin_base_a0.042426_h0.1_half13] checkpoint at step 926
+   [lin_base_a0.042426_h0.1_half13] step 950/960, t = 23.75, M = 5.654073e-5, J = -1.6763e-3, |Θ| = 0.00e0, α_min = 0.999248
+   [lin_base_a0.042426_h0.1_half13] R = 8: E_rad = 8.8788e-6, J_rad = 3.9477e-6; caps: E = 2.7940e-6, J = 1.4932e-6
+   [lin_base_a0.042426_h0.1_half13] R = 9: E_rad = 8.1667e-6, J_rad = 4.1720e-6; caps: E = 2.7489e-6, J = 1.6478e-6
+   [lin_base_a0.042426_h0.1_half13] FFI ω₀ = 0.5, R = 8: E = 3.7597e-6, J = 1.6597e-6; caps: E = 2.0560e-6, J = 7.0157e-7
+   [lin_base_a0.042426_h0.1_half13] FFI ω₀ = 0.5, R = 9: E = 3.8271e-6, J = 1.7251e-6; caps: E = 2.1229e-6, J = 7.5538e-7
+   [lin_base_a0.042426_h0.1_half13] FFI ω₀ = 1, R = 8: E = 3.1851e-6, J = 8.0630e-7; caps: E = 1.8133e-6, J = 3.3368e-7
+   [lin_base_a0.042426_h0.1_half13] FFI ω₀ = 1, R = 9: E = 3.2465e-6, J = 8.4712e-7; caps: E = 1.8694e-6, J = 3.7459e-7
+   [lin_base_a0.042426_h0.1_half13] FFI ω₀ = 2, R = 8: E = 2.1644e-6, J = 2.1161e-7; caps: E = 1.2298e-6, J = 9.4866e-8
+   [lin_base_a0.042426_h0.1_half13] FFI ω₀ = 2, R = 9: E = 2.2064e-6, J = 2.5915e-7; caps: E = 1.2685e-6, J = 1.2518e-7
+== lin_base_a0.042426_h0.1_half13 done in 17303 s

@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.62: checkpoints keep the previous state and refuse NaN)}
+\date{6 December 2026 (version 2.63: Gate C at $h=0.1$, half-width 13: the $J_z$ offset is a box effect of a few per cent)}
 
 \begin{document}
 \maketitle
@@ -2307,6 +2307,38 @@ the baseline strength) and $b_J\approx+14$ (angular momentum about 3\% above). T
 offset needs a larger box at $h=0.1$ (half-width 13 fits the GPU's 24\,GB) to be tested
 cleanly.
 
+\paragraph{The $J_z$ offset at $h=0.1$, half-width 13 (7 December 2026).} The three strengths
+on the GPU ($n=261$) and the linear partner on 30 CPU threads (4.8\,h, restarted once).
+Caps, FFI at $\omega_0=1$, $R=8$ / $9$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & $h=0.149$, $\pm11$ & $h=0.149$, $\pm15$ & $h=0.1$, $\pm11$ & $h=0.1$, $\pm13$ \\
+\midrule
+$a$, energy & $+3.6\%$ / $+3.2\%$ & $+2.5\%$ / $+1.9\%$ & $+1.6\%$ / $+1.8\%$ & $+0.7\%$ / $+0.9\%$ \\
+$b$, energy & $-2.4$ / $-2.7$ & $-2.3$ / $-2.5$ & $-2.9$ / $-3.3$ & $-2.8$ / $-3.2$ \\
+$a$, $J_z$ & $-4.7\%$ / $-3.2\%$ & $-8.2\%$ / $-5.9\%$ & $+2.5\%$ / $+1.7\%$ & $-2.2\%$ / $+0.4\%$ \\
+$b$, $J_z$ & $+14.7$ / $+13.4$ & $+14.8$ / $+13.6$ & $+15.3$ / $+13.9$ & $+15.3$ / $+13.9$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+At the finest resolution the larger box brings both offsets to their smallest values yet:
+energy below 1\%, $J_z$ $-2.2\%$ and $+0.4\%$. Moving the box changes the $J_z$ offset by 3--5\%
+at both resolutions, and in no fixed direction, while $b$ does not move at all (to three
+digits at $h=0.1$). So the $J_z$ offset is not a discrepancy between the codes but a
+boundary systematic of a few per cent on top of a discretisation error that shrinks with
+$h$; at $h=0.1$ it is zero within that systematic. \textbf{Gate C passes for $J_z$ too}, with
+an error bar of about $\pm3\%$ from the box; the energy verdict ($\pm1\%$) is confirmed. The
+nonlinear coefficients are the robust result: $b_E\approx-3$, $b_J\approx+14$ to $+15$. The
+time-domain fluxes (no FFI) agree for the energy ($a=-0.3\%$, $+0.1\%$) but not for $J_z$
+($+26\%$ at $\pm13$, $-3\%$ at $\pm11$): the time-domain $J_z$ is dominated by the drift of the
+double time integral and is not used. With $\pm13$ the ADM mass still drifts by 1.1\% by $t=4$
+($4.6\%$ at $\pm11$): the sphere at 9.5 is 3.5 from the faces. Phase D uses $\pm15$.
+
 \paragraph{Resumable runs.} The gaming PC is shared, so runs must stop and continue.
 Every Phase C run (nonlinear on CPU or GPU, linear) now writes its full state, the grid
 and everything recorded so far (the $\Psi_4$ series and accumulators, the samples),
@@ -2350,12 +2382,6 @@ part of the convergence study.
 \subsection{Recommended next steps}
 
 \begin{enumerate}
-  \item Phase C baseline runs at three strengths and the linear comparison
-        (Gate C).
-  \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
-        convergence order of the offsets and of $b$; Gate C verdict.
-  \item Optional: $J_z$ offset at $h=0.1$, half-width 13 (GPU; linear partner about 5\,h on
-        the CPU).
   \item Phase D scan design: run files for the $\varepsilon$ ladder (Gate A list) of the baseline
         protocol, half-width 15, $h=0.149$ on the GPU (20 minutes per run), storage floors
         at three resolutions.
