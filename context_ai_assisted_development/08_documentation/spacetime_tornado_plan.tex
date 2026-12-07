@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.49: second compute machine (12$\times$ faster on the CPU); fine Gate C runs there)}
+\date{6 December 2026 (version 2.50: Gate C at two resolutions: offsets shrink, $\varepsilon$-linearity exact)}
 
 \begin{document}
 \maketitle
@@ -2097,13 +2097,51 @@ runs at $A=0.03$ and 0.06 run there now, about 40 minutes each. The RTX 4090 is 
 target of the CUDA port before Phase D
 (\texttt{08\_documentation/gpu\_machine\_and\_port.md}).
 
+\paragraph{Gate C at two resolutions.} The fine set ($h=0.149$, $n=149$; all three
+strengths and the linear partner) ran on the gaming PC in 42 and 36 minutes per
+run. The $\varepsilon\to0$ offsets $a$ between the codes, coarse $\to$ fine:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Observable (caps, FFI) & $R=8$ & $R=9$ \\
+\midrule
+$E$, $\omega_0=1$ (main) & $+6.5\%\to+3.6\%$ & $+5.5\%\to+3.2\%$ \\
+$E$, $\omega_0=2$ (check) & $+7.8\%\to+4.5\%$ & $+6.3\%\to+3.6\%$ \\
+$E$, $\omega_0=0.5$ & $+6.4\%\to+3.9\%$ & $+6.0\%\to+4.1\%$ \\
+$J_z$, $\omega_0=1$ & $-13.7\%\to-4.7\%$ & $-10.1\%\to-3.2\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+(i) In the clean observables the offsets shrink with resolution, as
+discretisation error must. The cap energy falls by a factor 1.7--1.85 for a
+refinement of 1.35, about second order; $J_z$ falls faster. If the order is 2,
+Richardson extrapolation gives $-0.1\%$ and $+0.2\%$ for the main observable,
+consistent with zero. With two resolutions the order is assumed, not measured. (ii) On the
+full sphere the offset barely moves ($+11.8\%\to+10.3\%$ at $\omega_0=1$), as expected
+once the packets cross the sphere. (iii) $\varepsilon$-linearity is exact at the fine
+resolution: step ratios 1.95--2.09 in every band. (iv) The nonlinear coefficient
+is not converged: for the cap energy at $\omega_0=1$, $b$ moves from $-1.3$ to $-2.5$, for
+$J_z$ from $+24$ to $+14$. Its sign and order of magnitude are stable. (v) EM
+energy lost by $t=4$: 0.3--0.75\%, five to nine times less than on the coarse grid.
+(vi) ADM $M$ and $J_z$ drift by up to 2.5\% before $t=4$, the same fraction at every
+strength. This is the remaining (resolution-independent) boundary error at
+half-width 11, a first-order effect. A third resolution ($h=0.1$, $n=221$, about
+3.5\,h per run on the gaming PC) is running. It will measure the order of convergence
+of $a$ and $b$, and decide Gate C.
+
 \subsection{Recommended next steps}
 
 \begin{enumerate}
   \item Phase C baseline runs at three strengths and the linear comparison
         (Gate C).
-  \item Rerun the Gate C set ($t_\mathrm{end}=24$, NewRad, FFI; about 13 hours) and
-        evaluate it on the caps at $\omega_0=1$ and 2.
+  \item Third resolution $h=0.1$ (running on the gaming PC, about 14 hours):
+        convergence order of the offsets and of $b$; Gate C verdict.
+  \item CUDA port of the Z4c evolution for Phase D
+        (\texttt{gpu\_machine\_and\_port.md}).
   \item Analyse the runs against Gate C.
 
   \item Stop work on the prescribed-potential source and geodesic slicing
