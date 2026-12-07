@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.63: Gate C at $h=0.1$, half-width 13: the $J_z$ offset is a box effect of a few per cent)}
+\date{6 December 2026 (version 2.64: Phase D ladder analysis ($\Delta(\varepsilon)$, storage beyond linear theory, H3 test))}
 
 \begin{document}
 \maketitle
@@ -2378,6 +2378,32 @@ rings give five times more) and $6\times10^{-5}$ at $r=3$, where the sharp cut-o
 volume sum runs through the packets. Storage is therefore measured inside the ring
 ($r\le2$), with $n_\theta\ge24$; the floors set the resolution limit of $\Delta(\varepsilon)$ and are
 part of the convergence study.
+
+\paragraph{Phase D analysis (8 December 2026).} \texttt{simulation/tools/phase\_d\_ladder.py}
+evaluates an $\varepsilon$ ladder of one protocol against its single linear partner (linear
+results scale exactly as $A^2$ and $A^4$, so one linear run serves every $\varepsilon$).
+(1) \emph{Radiation:} $\Delta(\varepsilon)=X_\mathrm{nl}/X_\mathrm{lin}-1$ for energy and $J_z$ through the caps
+and full spheres, fitted as $a+b\varepsilon$ over $\varepsilon\le10^{-2}$; the larger $\varepsilon$ show any excess
+over that trend in units of $b\varepsilon$, the signature of a threshold (H4).
+(2) \emph{Storage:} the plan's $\Delta=(\mathcal S-\varepsilon\mathcal S_1)/(\varepsilon\mathcal S_1)$ is ill-posed, because
+$\mathcal S_1$ vanishes at first order (only the numerical floor remains). The tool uses
+$\sigma(r,t)=\mathcal S/J_0$ (nonlinear) $-\,\mathcal S/J_0$ (linear), with $J_0$ the train's angular momentum.
+The mini ladder below showed that $\sigma$ is dominated by the difference between the two
+codes' numerics, the same at every $\varepsilon$; the weakest run ($\varepsilon\le10^{-4}$) measures it, and
+the \emph{storage beyond linear theory} is $\nu(\varepsilon)=\sigma(\varepsilon)-\sigma(\varepsilon_\mathrm{ref})$, second order if
+$\nu\propto\varepsilon$. Pumping of the sphere $r$ ends at the last closest approach plus
+$\sqrt{r^2-b^2}+3\sigma_\mathrm{packet}$; storage \emph{persists} if the mean $|\nu|$ one light-crossing time
+($2R$) later exceeds three times the floor (late $|\sigma(\varepsilon_\mathrm{ref})|$) and 10\% of its peak during
+pumping. (3) \emph{Verdict} per the falsification criteria, provisional until three
+resolutions and two boxes agree (X2).
+
+\emph{Mini ladder} (laptop, $h=0.39$, half-width 11, to $t=18$; tool check only):
+$\varepsilon=10^{-6}$, $2\times10^{-3}$, $3\times10^{-2}$. The storage beyond linear theory during pumping is
+second order: peak $\nu/\varepsilon=0.058$, $0.060$ at $r=1$ and $0.91$, $0.76$ at $r=2$. One crossing time
+after pumping it has fallen to $1$--$2\%$ of that peak and below the floor: no persistence.
+On this grid the radiation offsets $a$ are 20--35\%, so only the tool is tested here.
+The production ladder ($\varepsilon=10^{-6}\ldots10^{-1}$, half-width 15, $h=0.149$; 21 minutes per
+strength on the GPU) runs on the gaming PC.
 
 \subsection{Recommended next steps}
 
