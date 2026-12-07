@@ -63,7 +63,9 @@ ssh-copy-id <user>@<host>                    # uses ~/.ssh/id_ed25519
 ```
 
 and a `Host gpu` entry in `~/.ssh/config` (host name or IP and user name to be filled
-in). The existing `Host iconia` entry is a different machine unless stated otherwise.
+in). Done on 7 December 2026: `Host iconia gpu`, <lan-address>, user `ncn`; the
+CPU build gives results bitwise identical to the laptop's and runs about 12× faster
+(see the other document, §5a). The CUDA toolkit (`nvcc`) is not installed yet.
 
 Without sudo, the session then installs, in the user account:
 

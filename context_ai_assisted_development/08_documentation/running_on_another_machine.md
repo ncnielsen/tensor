@@ -111,10 +111,31 @@ RAYON_NUM_THREADS=30 ./target/release/examples/phase_c_timing 0.2
 ```
 
 It prints the constraint-solve time, two RK4 steps, the pointwise right-hand side and
-the diagnostics. Reference: the development laptop needs about 17 s per RK4 step at
-h = 0.2 (n = 111) with 7 threads. Report the output back to the development session.
+the diagnostics. Measured on 7 December 2026 at h = 0.2 (n = 111):
 
-### 5b. Phase C runs
+| Machine | threads | RK4 step | constraint solve | checksum |
+|---|---|---|---|---|
+| gaming PC (iconia, 7950X3D) | 30 | 1.3 s | 20 s | 6.83724997722296603e6 |
+| development laptop (i7-1185G7) | 7 | about 17 s | about 60 s | — |
+| development laptop | 1 | 66 s | 222 s | 6.83724997722296603e6 |
+
+The checksums agree to all digits: with the copied toolchain both x86-64 machines give
+bitwise identical results, so runs from either can be mixed.
+
+### 5b. Access from the development session
+
+The development laptop logs in with its SSH key (`ssh gpu` or `ssh iconia`, user
+`ncn`, <lan-address>; entry in the laptop's `~/.ssh/config`). Start long runs so
+that the SSH command returns at once and the run survives the session:
+
+```bash
+ssh gpu 'cd ~/git/tensor && RAYON_NUM_THREADS=30 setsid nohup nice -n 10 \
+    ./target/release/examples/phase_c <names> > simulation/results/phase_c/<log> 2>&1 < /dev/null &'
+```
+
+(Without `setsid` the SSH command waits for the remote job.)
+
+### 5c. Phase C runs
 
 Run names: `base_a<A>` (baseline protocol at field amplitude A) with optional suffixes
 `_coarse` (h = 0.2 instead of 0.15), `_h<h>`, `_half<w>` (box half-width), `_te<t>`

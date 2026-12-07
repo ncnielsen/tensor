@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.48: Gate C rerun, coarse grid: $\varepsilon$-linearity in every band)}
+\date{6 December 2026 (version 2.49: second compute machine (12$\times$ faster on the CPU); fine Gate C runs there)}
 
 \begin{document}
 \maketitle
@@ -2087,6 +2087,15 @@ angular momentum being radiated slowly, so relative differences are amplified.
 $-13\%$ for $J_z$. Gate C requires them to be discretisation error, shrinking with
 resolution: the fine pair decides it. (iv) Both codes lose the same EM energy to the
 grid (2.5--2.8\% by $t=4$). ADM $M$ and $J_z$ hold to 1.5\% and 2.7\% up to $t=4$.
+
+\paragraph{A second machine.} The gaming PC (AMD Ryzen 9 7950X3D, 16 cores, 128\,GB,
+RTX 4090; Ubuntu 26.04 LTS) is reachable from the development session over SSH. On its
+CPU alone a coarse Phase C RK4 step takes 1.3\,s with 30 threads, against about 17\,s on
+the laptop with 7, about 12$\times$ faster; with the same copied toolchain its results
+are bitwise identical to the laptop's (equal checksums to all digits). The fine Gate C
+runs at $A=0.03$ and 0.06 run there now, about 40 minutes each. The RTX 4090 is the
+target of the CUDA port before Phase D
+(\texttt{08\_documentation/gpu\_machine\_and\_port.md}).
 
 \subsection{Recommended next steps}
 
