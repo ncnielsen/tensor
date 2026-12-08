@@ -276,7 +276,7 @@ grows with K) and its linear partner on the GPU. The script waits for the confir
 ladders, and is resumable:
 
 ```bash
-nohup simulation/runs/phase_d/queue_cycles.sh > simulation/results/phase_d/run_cycles.log 2>&1 &
+nohup simulation/runs/phase_d/queue_cycles.sh >> simulation/results/phase_d/run_cycles.log 2>&1 &
 ```
 
 A failing point (e.g. the strongest K = 3 run) is logged as FAILED and the queue goes on.

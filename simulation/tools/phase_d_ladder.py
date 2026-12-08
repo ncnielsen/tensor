@@ -257,10 +257,13 @@ def main():
         table.append(row)
     # growth over turns (H3: storage must keep growing over successive cycles)
     if cycles > 1 and ref is not None:
-        print(f"   growth over the {cycles} turns: peak |nu|/eps while each turn's packets cross the sphere")
+        print(f"   growth over the {cycles} turns: peak |nu|/eps in consecutive pattern periods (one per turn)")
         for r in inner:
-            reach = math.sqrt(max(float(r) ** 2 - b_imp * b_imp, 0.0)) + 3 * width
-            turns = [((k * emitters) * interval + ca - reach, ((k + 1) * emitters - 1) * interval + ca + reach) for k in range(cycles)]
+            # consecutive, non-overlapping windows of one pattern period each,
+            # centred on the mean closest-approach time of the turn's shots
+            period = emitters * interval
+            mid = [(k * emitters + 0.5 * (emitters - 1)) * interval + ca for k in range(cycles)]
+            turns = [(m - 0.5 * period, m + 0.5 * period) for m in mid]
             print(f"   r = {r}: turn windows " + ", ".join(f"[{a:.1f}, {b:.1f}]" for a, b in turns))
             for p, row in zip(pts, table):
                 if p is ref:
