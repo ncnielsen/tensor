@@ -23,3 +23,31 @@ Result (provisional: one resolution, one box):
   ε ≤ 2e-3; smaller at larger ε); one crossing time after pumping |ν| ≤ 0.3 % of its
   peak and below the floor (5e-5, 1e-3) at every ε. H3 refuted for this protocol at
   this resolution and box.
+
+## Confirmation: three resolutions and the box test X2 (8 Dec 2026)
+
+Sets `c_` (h = 0.2, ±15), `x_` (h = 0.2, ±22.5) and `f_` (h = 0.12, ±15; h = 0.1 at ±15 does
+not fit the 24 GB GPU), each ε ≈ 1e-6, 1e-3, 1e-2, 3e-2, 0.095 plus the linear partner on
+the GPU. Evaluate with `phase_d_ladder.py simulation/results/phase_d/ <c|x|f>_eps <c|x|f>_linear`.
+
+| | h = 0.2 | h = 0.2, ±22.5 | h = 0.149 | h = 0.12 |
+|---|---|---|---|---|
+| a, caps energy R8 / R9 | +5.1 / +3.9 % | +5.1 / +3.8 % | +2.5 / +1.9 % | +1.2 / +0.9 % |
+| b, caps energy | −1.0 / −1.2 | | −2.2 / −2.5 | −2.6 / −2.9 |
+| a, caps J_z | −7.9 / −6.7 % | −7.8 / −6.6 % | −2.7 / −2.4 % | −1.4 / −1.3 % |
+| b, caps J_z | +16 / +15 | | +9.5 / +9.5 | +10.3 / +9.9 |
+| peak ν/ε, r = 2 (ε = 1e-3) | −3.3 | −3.2 | −1.7 | −1.1 |
+| late ν/ε, r = 2 (all ε) | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 | ≤ 0.002 |
+| floor r = 2 (late, ε = 1e-6) | 1.1e-3 | 2.0e-5 | 1.0e-3 | 9.7e-4 |
+
+- Box test X2: moving the boundary out by 1.5 changes the radiation offsets by ≤ 0.25 % and the
+  storage peak by 5 %, and lowers the storage floor 50-fold (the old floor was the boundary).
+  Nothing persists against the lower floor either.
+- Radiation: the offsets shrink with resolution (2nd–3rd order); b converges (energy ≈ −3,
+  J_z ≈ +10). No threshold at any resolution: at ε = 0.095 the energy is within 0.02 bε of
+  the line at h = 0.12; J_z falls below it (saturation).
+- Storage: the transient peak shrinks with resolution (Richardson: about −0.1 ε at r = 2 in
+  the continuum, i.e. mostly discretisation error); one crossing time after pumping it is
+  gone at every ε, resolution and box.
+
+**Verdict: H3 is refuted for the baseline protocol (K = 1, linear polarisation).**
