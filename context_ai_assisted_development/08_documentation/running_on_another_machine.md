@@ -267,3 +267,18 @@ nohup env RAYON_NUM_THREADS=16 ./target-gpu/release/examples/phase_d $R/c_linear
 ```
 
 Evaluate each set with `python3 -I simulation/tools/phase_d_ladder.py simulation/results/phase_d/ <c|x|f>_eps <c|x|f>_linear`.
+
+### Phase D queue 2: cycles and polarisation (queued 8 Dec 2026)
+
+K = 3 (±18 box, t_end 30) and K = 2 (t_end 27) with linear polarisation, then K = 1 with
+circular+ and circular− polarisation; each with ε ≈ 1e-6 … 0.1 per packet (the total ε
+grows with K) and its linear partner on the GPU. The script waits for the confirmation
+ladders, and is resumable:
+
+```bash
+nohup simulation/runs/phase_d/queue_cycles.sh > simulation/results/phase_d/run_cycles.log 2>&1 &
+```
+
+A failing point (e.g. the strongest K = 3 run) is logged as FAILED and the queue goes on.
+Evaluate with `phase_d_ladder.py simulation/results/phase_d/ k3_eps k3_linear` (and k2, cp1, cm1);
+for K > 1 it also prints the storage peak per turn (growth over cycles).

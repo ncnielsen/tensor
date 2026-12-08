@@ -1,0 +1,11 @@
+# Phase D K = 2 turns, linear polarisation: linear partner of the epsilon ladder (linear results scale exactly with A², one run serves every eps)
+amplitude = 0.042426
+h = 0.1486
+half = 15
+t_end = 27
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = linear
+cycles = 2
+adm_radius = 13.5

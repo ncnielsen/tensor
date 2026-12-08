@@ -1,0 +1,11 @@
+# Phase D K = 3 turns (overlapping: N dt = 3 < 2R = 6), linear polarisation: epsilon ladder, baseline protocol: eps = M/R ≈ 1e-2 (M ∝ A², A = 0.042426 gives M_ctt = 5.967e-3, eps = 1.99e-3)
+amplitude = 0.0951271
+h = 0.1486
+half = 18
+t_end = 30
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = nonlinear
+cycles = 3
+adm_radius = 15

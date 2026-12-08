@@ -120,7 +120,10 @@ def main():
     ring = float(lin_spec["ring_radius"])
     b_imp = float(lin_spec["impact_parameter"])
     a_lin = float(lin_spec["amplitude"])
-    shots = int(lin_spec["emitters"]) * int(lin_spec["cycles"])
+    emitters, cycles = int(lin_spec["emitters"]), int(lin_spec["cycles"])
+    shots = emitters * cycles
+    interval = float(lin_spec["interval"])
+    ca = ring * math.sqrt(1 - (b_imp / ring) ** 2)
     t_last_ca = (shots - 1) * float(lin_spec["interval"]) + ring * math.sqrt(1 - (b_imp / ring) ** 2)
     width = float(lin_spec["width"])
     t_end = float(lin_spec["t_end"])
@@ -252,6 +255,26 @@ def main():
             row.update({f"nu_peak_r{r}": peak, f"nu_late_r{r}": mean, f"floor_r{r}": fl, f"persists_r{r}": int(pers)})
         print(line)
         table.append(row)
+    # growth over turns (H3: storage must keep growing over successive cycles)
+    if cycles > 1 and ref is not None:
+        print(f"   growth over the {cycles} turns: peak |nu|/eps while each turn's packets cross the sphere")
+        for r in inner:
+            reach = math.sqrt(max(float(r) ** 2 - b_imp * b_imp, 0.0)) + 3 * width
+            turns = [((k * emitters) * interval + ca - reach, ((k + 1) * emitters - 1) * interval + ca + reach) for k in range(cycles)]
+            print(f"   r = {r}: turn windows " + ", ".join(f"[{a:.1f}, {b:.1f}]" for a, b in turns))
+            for p, row in zip(pts, table):
+                if p is ref:
+                    continue
+                ts, vs = sig[(p["name"], r)]
+                rt, rv = sig[(ref["name"], r)]
+                rmap = dict(zip(rt, rv))
+                nu = [(t, v - rmap[t]) for t, v in zip(ts, vs) if t in rmap]
+                peaks = [max((abs(v) for t, v in nu if a <= t <= b), default=float("nan")) / p["eps"] for a, b in turns]
+                for k, pk in enumerate(peaks):
+                    row[f"turn{k + 1}_peak_r{r}"] = pk
+                grow = peaks[-1] / peaks[0] if peaks[0] > 0 else float("nan")
+                row[f"turn_growth_r{r}"] = grow
+                print(f"      eps {p['eps']:9.2e}: " + "  ".join(f"turn {k + 1} {pk:.3f}" for k, pk in enumerate(peaks)) + f"   last/first {grow:.2f}")
     if table:
         keys = list(dict.fromkeys(k for row in table for k in row))
         with open(DIR + f"ladder_{PREFIX}.csv", "w", newline="") as f:

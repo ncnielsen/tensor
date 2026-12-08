@@ -1,0 +1,11 @@
+# Phase D K = 3 turns (overlapping: N dt = 3 < 2R = 6), linear polarisation: linear partner of the epsilon ladder (linear results scale exactly with A², one run serves every eps)
+amplitude = 0.042426
+h = 0.1486
+half = 18
+t_end = 30
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = linear
+cycles = 3
+adm_radius = 15
