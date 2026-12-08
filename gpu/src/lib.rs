@@ -845,3 +845,297 @@ mod z4c_tests {
         println!("GP4 GPU Z4c rhs, n = {n} ({:.2} M interior points): {:.1} ms per rhs, {:.1} ns per point", pts as f64 / 1e6, 1e3 * s, 1e9 * s / pts as f64);
     }
 }
+
+// ---------------------------------------------------------------------------
+// Module 6: the linear code (Phase C/D linear partner)
+// ---------------------------------------------------------------------------
+
+/// CUDA source of the linear code (compiled together with [`Z4C_SRC`]).
+pub const LINEAR_SRC: &str = include_str!("linear.cu");
+
+/// Fields per point of `solver::linear::LinearGrid`.
+pub const LIN_NF: usize = 26;
+
+/// The linear code on the GPU: `solver::linear::linear_step_rk4` (Sommerfeld
+/// or NewRad band, EM source, no current), and the map of its metric to Z4c
+/// variables (as `phase_c::run_linear_until`), held in [`Self::z`], whose Weyl
+/// and sphere kernels then give Ψ₄. The evolution is bitwise equal to the CPU;
+/// the Z4c image differs only through `pow` in χ = det(γ)^(−1/3) (CUDA's and
+/// the CPU's libm), at round-off.
+pub struct GpuLinear {
+    /// The Z4c image of the linear metric (22 fields): Weyl fields and spheres.
+    pub z: GpuZ4c,
+    rhs_fn: CudaFunction,
+    band_fn: CudaFunction,
+    to_z4c_fn: CudaFunction,
+    inv_fn: CudaFunction,
+    gam_fn: CudaFunction,
+    n: usize,
+    h: f64,
+    newrad: bool,
+    pub u: CudaSlice<f64>,
+    r: CudaSlice<f64>,
+    stage: Option<CudaSlice<f64>>,
+    acc: Option<CudaSlice<f64>>,
+    inv: Option<CudaSlice<f64>>,
+}
+
+impl GpuLinear {
+    /// Upload a point-major `LinearGrid::raw` (26 fields per point).
+    pub fn new(n: usize, h: f64, point_major: &[f64]) -> Result<Self, String> {
+        assert_eq!(point_major.len(), n * n * n * LIN_NF);
+        let z = GpuZ4c::new(n, h, solver::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * solver::z4c::Z4C_FIELDS])?;
+        let src = format!("{Z4C_SRC}\n{LINEAR_SRC}");
+        let f = z.gpu.load(&src, &["lin_rhs_interior", "lin_rhs_band", "lin_to_z4c", "gt_inverse", "gamma_tilde"])?;
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let u = z.gpu.stream.clone_htod(&to_field_major(point_major, LIN_NF)).map_err(e)?;
+        let r = z.gpu.stream.alloc_zeros::<f64>(point_major.len()).map_err(e)?;
+        Ok(Self {
+            rhs_fn: f[0].clone(),
+            band_fn: f[1].clone(),
+            to_z4c_fn: f[2].clone(),
+            inv_fn: f[3].clone(),
+            gam_fn: f[4].clone(),
+            z,
+            n,
+            h,
+            newrad: false,
+            u,
+            r,
+            stage: None,
+            acc: None,
+            inv: None,
+        })
+    }
+
+    /// NewRad power for the band (None: plain Sommerfeld), as `LinearGrid::set_radpower`.
+    pub fn set_radpower(&mut self, power: Option<f64>) -> Result<(), String> {
+        self.newrad = power.is_some();
+        // same weights (r_int/r)^power at the band points as the Z4c grid
+        self.z.set_radpower(power)
+    }
+
+    /// r = rhs(u) or rhs(stage): interior, then the band.
+    fn rhs_of(&mut self, from_stage: bool, eps_ko: f64) -> Result<(), String> {
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let (n, band) = (self.n as i32, BAND as i32);
+        let m = self.n - 2 * BAND;
+        let src = if from_stage { self.stage.as_ref().unwrap() } else { &self.u };
+        let mut b = self.z.gpu.stream.launch_builder(&self.rhs_fn);
+        b.arg(src).arg(&mut self.r).arg(&n).arg(&band).arg(&self.h).arg(&eps_ko);
+        let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
+        unsafe { b.launch(cfg) }.map_err(e)?;
+        let newrad = self.newrad as i32;
+        let mut b = self.z.gpu.stream.launch_builder(&self.band_fn);
+        b.arg(src).arg(&mut self.r).arg(&self.z.w).arg(&n).arg(&band).arg(&self.h).arg(&newrad);
+        unsafe { b.launch(blocks(self.n * self.n * self.n)) }.map(|_| ()).map_err(e)
+    }
+
+    /// The right-hand side of the current state, point-major (for tests).
+    pub fn rhs(&mut self, eps_ko: f64) -> Result<Vec<f64>, String> {
+        self.rhs_of(false, eps_ko)?;
+        let v = self.z.gpu.stream.clone_dtoh(&self.r).map_err(|e| format!("{e:?}"))?;
+        Ok(to_point_major(&v, LIN_NF))
+    }
+
+    /// One RK4 step in the operations and order of `linear_step_rk4`
+    /// (k₁ + 2k₂ + 2k₃ + k₄ accumulated left to right, y += dt/6 · sum).
+    pub fn step_rk4(&mut self, dt: f64, eps_ko: f64) -> Result<(), String> {
+        let len = self.n * self.n * self.n * LIN_NF;
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        if self.stage.is_none() {
+            self.stage = Some(self.z.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
+            self.acc = Some(self.z.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
+        }
+        let l = len as i64;
+        let cfg = blocks(len);
+        self.rhs_of(false, eps_ko)?;
+        self.z.gpu.stream.memcpy_dtod(&self.r, self.acc.as_mut().unwrap()).map_err(e)?;
+        for (c_stage, c_acc) in [(0.5 * dt, 2.0), (0.5 * dt, 2.0), (dt, 1.0)] {
+            let mut b = self.z.gpu.stream.launch_builder(&self.z.axpy_to);
+            b.arg(&self.u).arg(&self.r).arg(self.stage.as_mut().unwrap()).arg(&c_stage).arg(&l);
+            unsafe { b.launch(cfg) }.map_err(e)?;
+            self.rhs_of(true, eps_ko)?;
+            let mut b = self.z.gpu.stream.launch_builder(&self.z.axpy_inplace);
+            b.arg(self.acc.as_mut().unwrap()).arg(&self.r).arg(&c_acc).arg(&l);
+            unsafe { b.launch(cfg) }.map_err(e)?;
+        }
+        let c = dt / 6.0;
+        let mut b = self.z.gpu.stream.launch_builder(&self.z.axpy_inplace);
+        b.arg(&mut self.u).arg(self.acc.as_ref().unwrap()).arg(&c).arg(&l);
+        unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
+    }
+
+    /// Fill [`Self::z`] with the Z4c image of the current linear state
+    /// (γ_ij = δ_ij + h_ij, K_ij = −½(∂_t h_ij − ∂_i h_0j − ∂_j h_0i),
+    /// α = 1 − ½h_00, β = 0; then Γ̃^i = −∂_j γ̃^ij).
+    pub fn to_z4c(&mut self) -> Result<(), String> {
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let npts = self.n * self.n * self.n;
+        if self.inv.is_none() {
+            self.inv = Some(self.z.gpu.stream.alloc_zeros::<f64>(6 * npts).map_err(e)?);
+        }
+        let n = self.n as i32;
+        let mut b = self.z.gpu.stream.launch_builder(&self.to_z4c_fn);
+        b.arg(&self.u).arg(&mut self.z.u).arg(&n).arg(&self.h);
+        unsafe { b.launch(blocks(npts)) }.map_err(e)?;
+        let mut b = self.z.gpu.stream.launch_builder(&self.inv_fn);
+        b.arg(&self.z.u).arg(self.inv.as_mut().unwrap()).arg(&n);
+        unsafe { b.launch(blocks(npts)) }.map_err(e)?;
+        let m = self.n - 4;
+        let mut b = self.z.gpu.stream.launch_builder(&self.gam_fn);
+        b.arg(&mut self.z.u).arg(self.inv.as_ref().unwrap()).arg(&n).arg(&self.h);
+        let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
+        unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
+    }
+
+    /// The linear fields, point-major (as `LinearGrid::raw`).
+    pub fn download_state(&self, out: &mut [f64]) -> Result<(), String> {
+        let v = self.z.gpu.stream.clone_dtoh(&self.u).map_err(|e| format!("{e:?}"))?;
+        assert_eq!(out.len(), v.len());
+        let npts = self.n * self.n * self.n;
+        use rayon::prelude::*;
+        out.par_chunks_mut(LIN_NF).enumerate().for_each(|(p, row)| {
+            for (f, x) in row.iter_mut().enumerate() {
+                *x = v[f * npts + p];
+            }
+        });
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod linear_tests {
+    use super::*;
+    use solver::linear::{linear_rhs, linear_step_rk4, GravitySource, LinearBoundary, LinearConfig, LinearGrid, LIN_FIELDS};
+
+    /// Smooth, non-trivial fields everywhere (every term contributes).
+    fn test_grid(n: usize, h: f64) -> LinearGrid {
+        let mut g = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
+        g.fill(|x| {
+            let mut v = [0.0; LIN_FIELDS];
+            for (f, o) in v.iter_mut().enumerate() {
+                let k = 0.3 + 0.05 * f as f64;
+                *o = 0.02 * (k * x[0] + 0.7 * f as f64).sin() * (0.5 * k * x[1]).cos() * (-0.02 * (x[2] - 0.3 * f as f64).powi(2)).exp();
+            }
+            v
+        });
+        g
+    }
+
+    fn count_diff(a: &[f64], b: &[f64]) -> (usize, f64, f64) {
+        let (mut nd, mut d, mut s) = (0, 0.0f64, 0.0f64);
+        for (x, y) in a.iter().zip(b) {
+            s = s.max(x.abs());
+            d = d.max((x - y).abs());
+            if x != y {
+                nd += 1;
+            }
+        }
+        (nd, d, s)
+    }
+
+    /// GP8: the linear code on the GPU equals `linear_rhs` (plain and NewRad
+    /// band) and `linear_step_rk4` bit for bit; the Z4c image and its Weyl
+    /// fields equal the CPU path (`to_adm` of `run_linear_until`, then
+    /// `weyl_fields`) to round-off.
+    #[test]
+    fn gpu_linear_matches_cpu() {
+        if !gpu_available() {
+            println!("GP8 skipped: no CUDA device");
+            return;
+        }
+        let (n, h, eps_ko) = (27, 0.3, 0.1);
+        let cfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko };
+        for radpower in [None, Some(4.0)] {
+            let mut g = test_grid(n, h);
+            g.set_radpower(radpower);
+            let mut gl = GpuLinear::new(n, h, g.raw()).unwrap();
+            gl.set_radpower(radpower).unwrap();
+            let (nd, d, s) = count_diff(&linear_rhs(&g, 0.0, &cfg), &gl.rhs(eps_ko).unwrap());
+            println!("GP8 rhs ({radpower:?}): {nd} of {} values differ, max |Δ| = {d:.1e} (scale {s:.1e})", g.raw().len());
+            assert_eq!(nd, 0);
+            for step in 0..3 {
+                linear_step_rk4(&mut g, step as f64 * 0.075, 0.075, &cfg);
+                gl.step_rk4(0.075, eps_ko).unwrap();
+            }
+            let mut back = vec![0.0; g.raw().len()];
+            gl.download_state(&mut back).unwrap();
+            let (nd, d, _) = count_diff(g.raw(), &back);
+            println!("GP8 RK4 ({radpower:?}), 3 steps: {nd} values differ, max |Δ| = {d:.1e}");
+            assert_eq!(nd, 0);
+        }
+        // Z4c image and Weyl fields vs the CPU path of run_linear_until
+        let g = test_grid(n, h);
+        let zc = cpu_z4c_image(&g);
+        let mut gl = GpuLinear::new(n, h, g.raw()).unwrap();
+        gl.to_z4c().unwrap();
+        let mut zg = vec![0.0; zc.raw().len()];
+        gl.z.download_state(&mut zg).unwrap();
+        let (nd, d, s) = count_diff(zc.raw(), &zg);
+        println!("GP8 Z4c image: {nd} of {} values differ, max |Δ| = {d:.1e} (scale {s:.1e})", zg.len());
+        assert!(d <= 1e-14 * s);
+        gl.z.weyl().unwrap();
+        let wg = gl.z.download_weyl().unwrap();
+        let wc = zc.weyl_fields();
+        let (nd, d, s) = count_diff(&wc, &wg);
+        println!("GP8 Weyl: {nd} of {} values differ, max |Δ| = {d:.1e} (scale {s:.1e})", wc.len());
+        assert!(s > 0.0 && d <= 1e-10 * s);
+    }
+
+    /// The CPU map of `phase_c::run_linear_until` (copied, as that closure is private).
+    fn cpu_z4c_image(lin: &LinearGrid) -> solver::z4c_grid::Z4cGrid {
+        use solver::linear::{sym_index, OFF_H, OFF_P};
+        let (n, h) = (lin.n(), lin.h());
+        let raw = lin.raw();
+        let lower = |p: usize, off: usize| -> [f64; 10] {
+            let hb = &raw[p * LIN_FIELDS + off..p * LIN_FIELDS + off + 10];
+            let tr = -hb[sym_index(0, 0)] + hb[sym_index(1, 1)] + hb[sym_index(2, 2)] + hb[sym_index(3, 3)];
+            let mut out = [0.0; 10];
+            for mu in 0..4 {
+                for nu in mu..4 {
+                    let eta = if mu != nu { 0.0 } else if mu == 0 { -1.0 } else { 1.0 };
+                    out[sym_index(mu, nu)] = hb[sym_index(mu, nu)] - 0.5 * eta * tr;
+                }
+            }
+            out
+        };
+        let npts = n * n * n;
+        let hh: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_H)).collect();
+        let hd: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_P)).collect();
+        let idx = |x: [f64; 3]| {
+            let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
+            (i(x[0]) * n + i(x[1])) * n + i(x[2])
+        };
+        let d_h0 = |p: usize, i: usize, j: usize| -> f64 {
+            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+            let c = [ix, iy, iz][i];
+            let at = |s: isize| {
+                let mut q = [ix as isize, iy as isize, iz as isize];
+                q[i] += s;
+                hh[((q[0] as usize) * n + q[1] as usize) * n + q[2] as usize][sym_index(0, j + 1)]
+            };
+            if c >= 2 && c + 2 < n {
+                (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * h)
+            } else if c >= 1 && c + 1 < n {
+                (at(1) - at(-1)) / (2.0 * h)
+            } else {
+                0.0
+            }
+        };
+        let mut g = solver::z4c_grid::Z4cGrid::new(n, h, solver::z4c_grid::Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| {
+            let p = idx(x);
+            let mut gam = [0.0; 6];
+            let mut k = [0.0; 6];
+            for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
+                let delta = if i == j { 1.0 } else { 0.0 };
+                gam[c] = delta + hh[p][sym_index(i + 1, j + 1)];
+                k[c] = -0.5 * (hd[p][sym_index(i + 1, j + 1)] - d_h0(p, i, j) - d_h0(p, j, i));
+            }
+            let alpha = 1.0 - 0.5 * hh[p][sym_index(0, 0)];
+            (gam, k, alpha, [0.0; 3])
+        });
+        g
+    }
+}

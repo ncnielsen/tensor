@@ -119,6 +119,13 @@ committed, and the research plan (PDF) and website are updated.
    2538 s on 30 CPU threads; Ψ₄ and FFI results identical, ADM sums equal to 4e-11.
    Use `_gpu` for all nonlinear Phase C/D runs from now on.
 
+6. **The linear code on the GPU** (Phase C/D linear partner, 8 December 2026):
+   `gpu::GpuLinear` (`gpu/src/linear.cu`). Test GP8: right-hand side and RK4 bitwise equal
+   to `solver::linear`; the Z4c image of the linear metric equal to one unit in the last
+   place (`pow` differs between CUDA and glibc), Weyl fields to 1e-12. Production
+   (n = 203, t = 24): 693 s against 7297 s on 22 CPU threads. Use `gpu = true` in the
+   linear run file; the linear runner then needs no CPU threads beyond the diagnostics.
+
 Then Phase D on the GPU: the scans are independent runs, so the Ryzen CPU and the
 laptop can take part of the queue at the same time.
 

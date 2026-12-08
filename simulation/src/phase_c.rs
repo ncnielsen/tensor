@@ -742,23 +742,89 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
         });
         g
     };
+    // GPU: the linear evolution, its Z4c image, the Weyl fields and the
+    // sphere samples run on the GPU; the linear state and the image come back
+    // only on sample steps (for L_z, the EM energy and the ADM integrals) and
+    // for checkpoints.
+    let mut gl = cfg.gpu.then(|| {
+        let mut gl = gpu::GpuLinear::new(n, h, lin.raw()).expect("GPU linear evolution");
+        gl.set_radpower(cfg.radpower).expect("GPU NewRad weights");
+        log("linear code on the GPU");
+        gl
+    });
+    let mut sphere_ids: Vec<(*const SphereQuadrature, usize)> = Vec::new();
+    if let Some(gl) = gl.as_mut() {
+        for sph in rec.full.iter().chain(rec.caps.iter()).map(|f| &f.sphere) {
+            let nodes: Vec<[f64; 3]> = sph.nodes.iter().map(|q| q.x).collect();
+            sphere_ids.push((sph as *const _, gl.z.register_sphere(&nodes).expect("GPU sphere")));
+        }
+    }
+    let mut g_gpu = gl.as_ref().map(|_| Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld));
+    // wall time per part of the step (logged with the progress line)
+    let mut prof = [0.0f64; 4];
+    let mut prof_steps = 0usize;
     for step in first..=steps {
         let t = step as f64 * dt;
-        let g = to_adm(&lin);
+        let sample_step = step % cfg.sample_every == 0 || step == steps;
+        let clock = std::time::Instant::now();
+        let g_cpu;
+        let g: &Z4cGrid = match (gl.as_mut(), g_gpu.as_mut()) {
+            (Some(gl), Some(gg)) => {
+                gl.to_z4c().expect("GPU Z4c image");
+                if sample_step {
+                    gl.download_state(lin.raw_mut()).expect("GPU download");
+                    gl.z.download_state(gg.raw_mut()).expect("GPU download");
+                }
+                gg
+            }
+            _ => {
+                g_cpu = to_adm(&lin);
+                &g_cpu
+            }
+        };
+        prof[0] += clock.elapsed().as_secs_f64();
         let em = |ix, iy, iz| {
             let e = [0, 1, 2].map(|c| lin.get(ix, iy, iz, OFF_E + c));
             let b = [0, 1, 2].map(|c| lin.get(ix, iy, iz, OFF_B + c));
             (e, b)
         };
-        let w = g.weyl_fields();
-        let mut psi4 = |sph: &SphereQuadrature| sample_psi4(&w, n, h, sph);
-        rec.record(cfg, &g, em, &mut psi4, step, steps, t, dt);
+        let clock = std::time::Instant::now();
+        let w = match gl.as_mut() {
+            Some(gl) => {
+                gl.z.weyl().expect("GPU Weyl");
+                Vec::new()
+            }
+            None => g.weyl_fields(),
+        };
+        prof[1] += clock.elapsed().as_secs_f64();
+        let clock = std::time::Instant::now();
+        let mut psi4 = |sph: &SphereQuadrature| -> Vec<[f64; 2]> {
+            match gl.as_mut() {
+                Some(gl) => {
+                    let id = sphere_ids.iter().find(|(p, _)| std::ptr::eq(*p, sph)).expect("unregistered sphere").1;
+                    let v = gl.z.sample_sphere(id).expect("GPU sphere sample");
+                    sph.nodes.iter().zip(&v).map(|(q, c)| psi4_from_eb(&c[0..6].try_into().unwrap(), &c[6..12].try_into().unwrap(), q.x)).collect()
+                }
+                None => sample_psi4(&w, n, h, sph),
+            }
+        };
+        rec.record(cfg, g, em, &mut psi4, step, steps, t, dt);
+        prof[2] += clock.elapsed().as_secs_f64();
+        prof_steps += 1;
         if step < steps {
-            linear_step_rk4(&mut lin, t, dt, &lcfg);
+            let clock = std::time::Instant::now();
+            match gl.as_mut() {
+                Some(gl) => gl.step_rk4(dt, cfg.eps_ko).expect("GPU linear step"),
+                None => linear_step_rk4(&mut lin, t, dt, &lcfg),
+            }
+            prof[3] += clock.elapsed().as_secs_f64();
             let halt = halt_at == Some(step + 1);
             if let Some(path) = &cfg.checkpoint
                 && (halt || last_save.elapsed().as_secs_f64() > 60.0 * cfg.checkpoint_minutes)
             {
+                if let Some(gl) = gl.as_ref() {
+                    gl.download_state(lin.raw_mut()).expect("GPU download");
+                }
                 let ck = Checkpoint { steps, next_step: step + 1, initial_mass: 0.0, ctt_iterations: 0, recorder: rec.state(), data: lin.raw().to_vec() };
                 ck.save(path).expect("write checkpoint");
                 log(&format!("checkpoint at step {}", step + 1));
@@ -770,6 +836,8 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
         }
         if step % 50 == 0 {
             log(&rec.log_line(step, steps, t));
+            let per = |x: f64| x / prof_steps.max(1) as f64;
+            log(&format!("time per step: metric {:.2} s, Weyl {:.2} s, diagnostics {:.2} s, RK4 {:.2} s", per(prof[0]), per(prof[1]), per(prof[2]), per(prof[3])));
         }
     }
     if let Some(path) = &cfg.checkpoint {
