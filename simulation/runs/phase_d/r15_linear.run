@@ -1,0 +1,12 @@
+# Phase D pump rate 1/2 (dt = 1.5: one turn N dt = 6 = 2R, the ring's light-crossing time), K = 2: linear partner of the epsilon ladder (linear results scale exactly with A², one run serves every eps)
+amplitude = 0.042426
+h = 0.1486
+half = 19
+t_end = 30
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = linear
+interval = 1.5
+cycles = 2
+adm_radius = 16.5

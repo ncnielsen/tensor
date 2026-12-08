@@ -282,3 +282,8 @@ nohup simulation/runs/phase_d/queue_cycles.sh >> simulation/results/phase_d/run_
 A failing point (e.g. the strongest K = 3 run) is logged as FAILED and the queue goes on.
 Evaluate with `phase_d_ladder.py simulation/results/phase_d/ k3_eps k3_linear` (and k2, cp1, cm1);
 for K > 1 it also prints the storage peak per turn (growth over cycles).
+
+Added 8 Dec 2026 (end of the same queue): pump-rate ladders `r15_*` (Δt = 1.5, one turn = 2R,
+K = 2, h = 0.149, ±19) and `r05_*` (Δt = 0.5, K = 3, h = 0.11, ±14; the radiated wavelength
+N·Δt/2 = 1 needs the finer grid). Faster rates (Δt ≤ 0.375) need h ≤ 0.075 and do not fit the
+24 GB GPU.

@@ -1,0 +1,12 @@
+# Phase D pump rate 3/2 (dt = 0.5, one turn = 2; GW wavelength 1.0 needs h = 0.11), K = 3: linear partner of the epsilon ladder (linear results scale exactly with A², one run serves every eps)
+amplitude = 0.042426
+h = 0.11
+half = 14
+t_end = 26
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = linear
+interval = 0.5
+cycles = 3
+adm_radius = 12
