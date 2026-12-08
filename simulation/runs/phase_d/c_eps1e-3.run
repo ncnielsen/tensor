@@ -1,0 +1,9 @@
+# Phase D confirmation ladder (coarse resolution), baseline protocol: eps = M/R ≈ 1e-3 (M ∝ A², A = 0.042426 gives M_ctt = 5.967e-3, eps = 1.99e-3)
+amplitude = 0.0300818
+h = 0.2
+half = 15
+t_end = 24
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = nonlinear

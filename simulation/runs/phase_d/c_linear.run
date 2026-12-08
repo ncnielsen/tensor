@@ -1,0 +1,9 @@
+# Phase D linear partner (coarse resolution) of the epsilon ladder (linear results scale exactly with A², one run serves every eps)
+amplitude = 0.042426
+h = 0.2
+half = 15
+t_end = 24
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = linear

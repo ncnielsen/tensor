@@ -255,3 +255,15 @@ R=simulation/runs/phase_d
 nohup env RAYON_NUM_THREADS=8 ./target-gpu/release/examples/phase_d $R/eps2e-3.run $R/eps1e-2.run $R/eps3e-2.run $R/eps1e-1.run $R/eps1e-3.run $R/eps1e-4.run $R/eps1e-6.run > simulation/results/phase_d/run_ladder_gpu.log 2>&1 &
 nohup env RAYON_NUM_THREADS=22 ./target-gpu/release/examples/phase_d $R/linear.run > simulation/results/phase_d/run_ladder_lin.log 2>&1 &
 ```
+
+### Phase D confirmation ladders (started 8 Dec 2026, 05:45)
+
+Coarse (h = 0.2, ±15), box test X2 (h = 0.2, ±22.5) and fine (h = 0.12, ±15), each with its
+linear partner on the GPU. One process, resumable with the same command:
+
+```bash
+R=simulation/runs/phase_d
+nohup env RAYON_NUM_THREADS=16 ./target-gpu/release/examples/phase_d $R/c_linear.run $R/c_eps1e-6.run $R/c_eps1e-3.run $R/c_eps1e-2.run $R/c_eps3e-2.run $R/c_eps1e-1.run $R/x_linear.run $R/x_eps1e-6.run $R/x_eps1e-3.run $R/x_eps1e-2.run $R/x_eps3e-2.run $R/x_eps1e-1.run $R/f_linear.run $R/f_eps1e-6.run $R/f_eps1e-3.run $R/f_eps1e-2.run $R/f_eps3e-2.run $R/f_eps1e-1.run > simulation/results/phase_d/run_confirm.log 2>&1 &
+```
+
+Evaluate each set with `python3 -I simulation/tools/phase_d_ladder.py simulation/results/phase_d/ <c|x|f>_eps <c|x|f>_linear`.
