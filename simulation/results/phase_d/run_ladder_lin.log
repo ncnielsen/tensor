@@ -1,0 +1,31 @@
+== lin_linear: n = 203, h = 0.1485, linear code
+   [lin_linear] linear: n = 203, h = 0.1485, consistent data (Poisson residual 9.9e-13)
+   [lin_linear] step 0/646, t = 0.00, M = 5.968907e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.996463
+   [lin_linear] step 50/646, t = 1.86, M = 5.968907e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.991572
+   [lin_linear] checkpoint at step 87
+   [lin_linear] step 100/646, t = 3.71, M = 5.968845e-3, J = 5.5458e-3, |Θ| = 0.00e0, α_min = 0.987379
+   [lin_linear] step 150/646, t = 5.57, M = 5.980071e-3, J = 5.6963e-3, |Θ| = 0.00e0, α_min = 0.988336
+   [lin_linear] checkpoint at step 166
+   [lin_linear] step 200/646, t = 7.43, M = 6.025342e-3, J = 5.9249e-3, |Θ| = 0.00e0, α_min = 0.992720
+   [lin_linear] checkpoint at step 248
+   [lin_linear] step 250/646, t = 9.28, M = 5.954518e-3, J = 5.7966e-3, |Θ| = 0.00e0, α_min = 0.994547
+   [lin_linear] step 300/646, t = 11.14, M = 5.239511e-3, J = 5.3029e-3, |Θ| = 0.00e0, α_min = 0.995699
+   [lin_linear] checkpoint at step 338
+   [lin_linear] step 350/646, t = 13.00, M = 2.581543e-3, J = 3.8322e-3, |Θ| = 0.00e0, α_min = 0.996317
+   [lin_linear] step 400/646, t = 14.85, M = 1.064962e-3, J = 6.4064e-4, |Θ| = 0.00e0, α_min = 0.996814
+   [lin_linear] checkpoint at step 404
+   [lin_linear] step 450/646, t = 16.71, M = 4.060853e-4, J = 6.7289e-5, |Θ| = 0.00e0, α_min = 0.998100
+   [lin_linear] checkpoint at step 497
+   [lin_linear] step 500/646, t = 18.56, M = 1.704114e-4, J = 7.0691e-6, |Θ| = 0.00e0, α_min = 0.998752
+   [lin_linear] step 550/646, t = 20.42, M = 1.029735e-4, J = -7.6650e-5, |Θ| = 0.00e0, α_min = 0.999025
+   [lin_linear] checkpoint at step 582
+   [lin_linear] step 600/646, t = 22.28, M = 6.642567e-5, J = 1.3594e-4, |Θ| = 0.00e0, α_min = 0.999196
+   [lin_linear] R = 8: E_rad = 9.3180e-6, J_rad = 5.0921e-6; caps: E = 2.6369e-6, J = 1.9109e-6
+   [lin_linear] R = 9: E_rad = 8.3846e-6, J_rad = 5.0463e-6; caps: E = 2.5800e-6, J = 1.9295e-6
+   [lin_linear] FFI ω₀ = 0.5, R = 8: E = 3.4747e-6, J = 2.1664e-6; caps: E = 1.8471e-6, J = 7.6776e-7
+   [lin_linear] FFI ω₀ = 0.5, R = 9: E = 3.5261e-6, J = 2.1618e-6; caps: E = 1.9147e-6, J = 8.0290e-7
+   [lin_linear] FFI ω₀ = 1, R = 8: E = 2.9121e-6, J = 1.2065e-6; caps: E = 1.6199e-6, J = 3.7344e-7
+   [lin_linear] FFI ω₀ = 1, R = 9: E = 2.9670e-6, J = 1.2096e-6; caps: E = 1.6791e-6, J = 4.0656e-7
+   [lin_linear] FFI ω₀ = 2, R = 8: E = 1.9699e-6, J = 6.2920e-7; caps: E = 1.0962e-6, J = 1.5069e-7
+   [lin_linear] FFI ω₀ = 2, R = 9: E = 2.0113e-6, J = 6.4503e-7; caps: E = 1.1385e-6, J = 1.7682e-7
+== lin_linear done in 7297 s
