@@ -1,0 +1,32 @@
+# protocol
+emitters = 4
+ring_radius = 3
+impact_parameter = 1
+cycles = 3
+interval = 0.5
+wavelength = 1.5
+width = 0.8
+amplitude = 0.042426
+polarisation = linear
+# grid and evolution
+h = 0.11
+half = 14
+t_end = 26
+eps_ko = 0.05
+kappa1 = 0.02
+kappa2 = 0
+eta = 2
+evolve_lapse = true
+evolve_shift = true
+radpower = 4
+# diagnostics
+radii = 8, 9
+n_theta = 24
+cap_cos = 0.5
+adm_radius = 12
+inner_radii = 1, 2
+sample_every = 4
+# execution
+codes = linear
+gpu = true
+checkpoint_minutes = 15

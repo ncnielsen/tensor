@@ -71,3 +71,35 @@ comparable with RK4: both shared iconia with the GPU queue and the CPU queue.
 The pump-rate-2 ladder runs with it on the GPU (`r2g_*`, end of `queue_cycles.sh`) and
 with RK4 on the CPU (`r2c_*`, `queue_rate2_cpu.sh`).
 
+
+## Queue 2: several turns, circular polarisation, slower pumping (8–9 Dec 2026)
+
+h = 0.149 (n = 203 for K = 1, larger boxes for K > 1), one resolution, one box each.
+`python3 -I simulation/tools/phase_d_ladder.py simulation/results/phase_d/ <p>_eps <p>_linear`
+for p = k3, k2, cp1, cm1, r15 (tables in `ladder_<p>_eps.csv`).
+
+| protocol | ε range | b, caps energy (R 8/9) | peak ν/ε, r = 2 (weakest) | late \|ν\|/ε, every ε | persists |
+|---|---|---|---|---|---|
+| K = 3 turns (`k3`) | 6e-3 … 0.27 | −1.7 / −1.5 | −0.64 | ≤ 0.003 | no |
+| K = 2 turns (`k2`) | 4e-3 … 0.18 | −1.7 / −1.7 | −0.83 | ≤ 0.002 | no |
+| circular+ (`cp1`) | 2e-3 … 0.095 | −2.3 / −2.6 | −0.17 | ≤ 0.002 | no |
+| circular− (`cm1`) | same | same | same | same | no |
+| rate 0.5×, K = 2 (`r15`) | 4e-3 … 0.19 | −0.8 / −0.6 | −0.49 | ≤ 0.002 | no |
+
+* **No storage after pumping in any protocol**, up to ε = 0.27 (K = 3, lapse minimum
+  0.56). H3 is refuted for each, provisionally (one resolution and box each; the baseline
+  needed both studies only to confirm the same answer).
+* **Turn by turn.** At weak ε the transient storage peak per turn grows sublinearly
+  (K = 3, r = 2: 0.35, 0.54, 0.64 in units of ε; increments 0.18, 0.10) and at strong ε it
+  falls from turn to turn (last/first 0.3–0.9). It saturates, and it is gone one crossing
+  time after the last turn.
+* **Radiation** stays analytic (energy within ≈ 0.3 bε of the line up to the strongest
+  point; no threshold). The cap J_z offsets of the multi-turn runs are large (up to 70%):
+  with several turns the cap J_z is a small difference of large numbers and is not used
+  for conclusions.
+* **Polarisation: circular+ and circular− are exact mirror images.** Their time series agree
+  to 1e-11 (ADM J_z, storage, EM energy), while linear polarisation differs by up to 20%.
+  The packets travel in the ring plane, so each photon spin points along its in-plane
+  direction of travel and has no z component; helicity reversal is the reflection
+  z → −z, which leaves J_z unchanged. These runs compare circular with linear light; they
+  do not test pumping with photon spin. That needs packets with an out-of-plane direction.

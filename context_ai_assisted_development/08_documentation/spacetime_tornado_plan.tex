@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{9 December 2026 (version 2.68: low-storage time integration on the GPU; pump rate 2 queued)}
+\date{9 December 2026 (version 2.69: several turns, circular polarisation, slower pumping: no storage)}
 
 \begin{document}
 \maketitle
@@ -1067,10 +1067,14 @@ M8 Diagnostics & Hamiltonian and momentum constraints, and flux integrals for
   the linear fields (EM, GW energy and $J_z$) exist. $\Psi_4$ extraction from the
   nonlinear code (D3) passes against the Teukolsky wave; radius independence,
   energy, angular momentum and spin-weighted modes from $\Psi_4$ tested on a
-  circular binary; ADM mass (D4) and angular momentum (D5) pass. Remaining:
-  radius independence (D3), D6. & 80\% \\
-M9 Runner & Not started (March prototype had one; not carried over). & 0\% \\
-M10 Science runs & X1 passes (Section~\ref{sec:x1}); Phase C runner built, first runs queued (Section~\ref{sec:phasec}). & 20\% \\
+  circular binary; ADM mass (D4) and angular momentum (D5) pass; fixed-frequency
+  flux integration and the storage measure $\mathcal S=J_z-L_z$ in production. Remaining:
+  D6. & 95\% \\
+M9 Runner & Done: run files, checkpoints and queues (Phase D runner), the GPU port
+  (modules 1--7, including the low-storage integrator) and the ladder analysis. & 100\% \\
+M10 Science runs & Gate C passed. Phase D: the baseline protocol is settled (three
+  resolutions, two boxes); two and three turns, circular polarisation and slower
+  pumping done at one resolution; faster pumping running. & 60\% \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -2516,6 +2520,40 @@ error, and the physical transient is small. One crossing time after pumping it h
 at every strength, resolution and box. \textbf{H3 is refuted for the baseline protocol}
 ($K=1$, linear polarisation). What remains open is accumulation over several cycles and
 with circular polarisation: those ladders are queued (\texttt{simulation/runs/phase\_d/queue\_cycles.sh}).
+
+\paragraph{Several turns, circular polarisation, slower pumping (8--9 December 2026).}
+Queue 2 ran four more protocols, each as a ladder with its linear partner at $h=0.149$
+(one resolution and one box each): $K=3$ and $K=2$ turns, $K=1$ with circular$+$ and
+circular$-$ polarisation, and half the pump rate (interval $1.5$, $K=2$):
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+protocol & $\varepsilon$ & $b$, caps energy & peak $\nu/\varepsilon$, $r=2$ & late $|\nu|/\varepsilon$ & persists \\
+\midrule
+$K=3$ & $0.006$--$0.27$ & $-1.7$/$-1.5$ & $-0.64$ & $\le0.003$ & no \\
+$K=2$ & $0.004$--$0.18$ & $-1.7$/$-1.7$ & $-0.83$ & $\le0.002$ & no \\
+circular$\pm$ & $0.002$--$0.095$ & $-2.3$/$-2.6$ & $-0.17$ & $\le0.002$ & no \\
+rate $0.5\times$, $K=2$ & $0.004$--$0.19$ & $-0.8$/$-0.6$ & $-0.49$ & $\le0.002$ & no \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\emph{No storage after pumping in any protocol}, up to $\varepsilon=0.27$ ($K=3$, lapse minimum
+$0.56$). \emph{Turn by turn}, the transient storage grows sublinearly at weak $\varepsilon$ ($K=3$,
+$r=2$: $0.35$, $0.54$, $0.64$ per turn in units of $\varepsilon$) and falls from turn to turn at
+strong $\varepsilon$: it saturates and is gone one crossing time after the last turn. The
+radiation stays analytic, with no threshold. \emph{Polarisation:} circular$+$ and circular$-$ are
+exact mirror images; their time series agree to $10^{-11}$, while linear polarisation
+differs by up to 20\%. The packets travel in the ring plane, so each photon's spin points
+along its direction of travel and has no $z$ component: helicity reversal is the
+reflection $z\to-z$, which leaves $J_z$ unchanged. These runs compare circular with linear
+light; pumping with photon spin needs packets with an out-of-plane direction. \textbf{H3 is
+refuted, provisionally, for every protocol tested so far} (the baseline needed three
+resolutions and two boxes only to confirm the same answer). Still running: pump rates
+$1.5\times$ and $2\times$.
 
 \paragraph{Low-storage time integration on the GPU (port module 7, 9 December 2026).}
 Faster pumping radiates shorter waves: at twice the baseline rate (shot interval $0.375$,
