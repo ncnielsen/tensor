@@ -1,0 +1,13 @@
+# Phase D pump rate 3/2 (interval 0.5), K = 6 turns: does the turn-by-turn growth of the transient seen with K = 3 (r05_*) level off? h = 0.11, half 18 (last packets start at r = 16.8), t_end 32 (same late window as r05), low-storage RK (linear partner 19.7 GiB)
+amplitude = 0.300818
+codes = nonlinear
+h = 0.11
+half = 18
+t_end = 32
+n_theta = 24
+inner_radii = 1, 2
+interval = 0.5
+cycles = 6
+adm_radius = 15
+gpu = true
+integrator = lsrk
