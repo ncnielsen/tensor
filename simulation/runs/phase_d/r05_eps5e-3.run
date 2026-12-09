@@ -1,0 +1,12 @@
+# Phase D pump rate 3/2 (dt = 0.5), K = 3: extra weak point eps5e-3 (added 9 Dec) to test whether the storage nu/eps is the same at all weak eps, the signature of a genuine second-order effect; otherwise as r05_*
+amplitude = 0.067265
+h = 0.11
+half = 14
+t_end = 26
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = nonlinear
+interval = 0.5
+cycles = 3
+adm_radius = 12
