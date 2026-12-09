@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{9 December 2026 (version 2.69: several turns, circular polarisation, slower pumping: no storage)}
+\date{9 December 2026 (version 2.70: out-of-plane pump with photon spin aligned or anti-aligned)}
 
 \begin{document}
 \maketitle
@@ -2554,6 +2554,29 @@ light; pumping with photon spin needs packets with an out-of-plane direction. \t
 refuted, provisionally, for every protocol tested so far} (the baseline needed three
 resolutions and two boxes only to confirm the same answer). Still running: pump rates
 $1.5\times$ and $2\times$.
+
+\paragraph{Out-of-plane pump: pumping with photon spin (design, 9 December 2026).}
+To let the light's own spin contribute to $J_z$, the packets must move out of the plane.
+The tilted pump (\texttt{tilt\_degrees} $=\theta$) fires even emitters upwards and odd ones
+downwards at angle $\theta$, so the train carries no net momentum along $z$. Each emitter sits at
+height $\mp R\cos\alpha\tan\theta$, so every packet still passes the axis at distance $b$ in the
+plane $z=0$. Its orbital share of $J_z$ becomes $bU\cos\theta$. With the helicity locked to the
+tilt (positive on upward packets, negative on downward ones: \texttt{spin-aligned}), every
+spin $\pm U/\omega$ along $\hat k$ contributes $+U\sin\theta/\omega$ to $J_z$, aligned with the ring's
+rotation; \texttt{spin-anti} reverses every helicity. Unlike circular$\pm$ in the plane, the two
+are not mirror images: a vertical mirror reverses both the orbital and the spin part, so
+aligned stays aligned. Tests: the geometry (closest approach at distance $b$ in $z=0$,
+alternating tilt, $P_z=0$) exactly; on the grid, the linear-polarisation train has
+$J_z=bU\cos\theta$ and the aligned and anti-aligned trains differ from it by $\pm U\sin\theta/\omega$ to
+2.5\% (the finite-packet correction $O(1/(k\sigma)^2)$). Choice $\theta=30^\circ$: the packets cross the
+extraction spheres at polar angles $43^\circ$--$77^\circ$, so caps within $37^\circ$ of the poles
+(\texttt{cap\_cos} $=0.8$) stay clean. The spin is then about 14\% of each packet's orbital
+share. A coarse check of the full initial data confirms it: at equal mass, $J_\mathrm{ADM}$ is
+$5.41\times10^{-3}$ (aligned) against $4.19\times10^{-3}$ (anti-aligned), symmetric about the tilted orbital
+value $4.80\times10^{-3}$; the aligned train carries 29\% more angular momentum. Both ladders
+(\texttt{sa\_*}, \texttt{sn\_*}: $\varepsilon\approx10^{-6}\ldots0.095$ with linear partners, $h=0.149$, $\pm15$,
+$t_\mathrm{end}=25$) are queued on the GPU before the rate-2 ladder. If spin pumping matters for
+H3, the aligned ladder stores more after pumping than the anti-aligned one.
 
 \paragraph{Low-storage time integration on the GPU (port module 7, 9 December 2026).}
 Faster pumping radiates shorter waves: at twice the baseline rate (shot interval $0.375$,

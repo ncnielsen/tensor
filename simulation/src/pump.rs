@@ -61,6 +61,13 @@ pub enum Polarisation {
     CircularPlus,
     /// Circular, m = (e₁ − i e₂)/√2.
     CircularMinus,
+    /// Out-of-plane pumps (tilt > 0): circular, with the helicity of each
+    /// packet chosen so that its spin has a +z component (aligned with the
+    /// orbital L_z of the ring): CircularPlus on upward packets, CircularMinus
+    /// on downward ones.
+    SpinAligned,
+    /// As [`Self::SpinAligned`] with every helicity reversed: spin along −z.
+    SpinAnti,
 }
 
 /// A Gaussian electromagnetic wave packet.
@@ -89,6 +96,12 @@ impl WavePacket {
         let e2 = cross(khat, e1);
         let r = 1.0 / 2f64.sqrt();
         let pol = match pol {
+            Polarisation::SpinAligned | Polarisation::SpinAnti => {
+                // per packet: CircularPlus has spin along +k̂
+                let plus = (khat[2] > 0.0) == (pol == Polarisation::SpinAligned);
+                assert!(khat[2] != 0.0, "spin-locked polarisation needs a tilted packet");
+                return Self::new(centre, direction, lambda, sigma, amplitude, if plus { Polarisation::CircularPlus } else { Polarisation::CircularMinus });
+            }
             Polarisation::Linear => [C::new(e2[0], 0.0), C::new(e2[1], 0.0), C::new(e2[2], 0.0)],
             Polarisation::CircularPlus => [C::new(r * e1[0], r * e2[0]), C::new(r * e1[1], r * e2[1]), C::new(r * e1[2], r * e2[2])],
             Polarisation::CircularMinus => [C::new(r * e1[0], -r * e2[0]), C::new(r * e1[1], -r * e2[1]), C::new(r * e1[2], -r * e2[2])],
@@ -175,6 +188,12 @@ pub struct PumpProtocol {
     /// Field amplitude A of each packet (sets ε).
     pub amplitude: f64,
     pub polarisation: Polarisation,
+    /// Out-of-plane angle θ (degrees) of every shot: even emitters fire
+    /// upwards, odd ones downwards (N even: no net momentum along z). Each
+    /// emitter sits at height ∓R cos α tan θ, so that every packet still
+    /// passes the z-axis at distance b in the plane z = 0. θ = 0: the
+    /// planar ring.
+    pub tilt_degrees: f64,
 }
 
 /// The Phase B baseline of the research plan (Gate A).
@@ -190,6 +209,7 @@ impl Default for PumpProtocol {
             width: 0.8,
             amplitude: 1.0,
             polarisation: Polarisation::Linear,
+            tilt_degrees: 0.0,
         }
     }
 }
@@ -207,31 +227,38 @@ pub struct Shot {
 
 impl PumpProtocol {
     /// Emitter j's position and the unit direction of its shots: −r̂ rotated
-    /// towards +φ̂ by α = asin(b/R), so that (x × d)_z = b > 0.
+    /// towards +φ̂ by α = asin(b/R), so that (x × d)_z = b cos θ > 0, then
+    /// tilted by ±θ out of the plane (upwards for even j).
     fn emitter(&self, j: usize) -> ([f64; 3], [f64; 3]) {
         let phi = 2.0 * PI * j as f64 / self.emitters as f64;
         let (rhat, phihat) = ([phi.cos(), phi.sin(), 0.0], [-phi.sin(), phi.cos(), 0.0]);
         let sa = self.impact_parameter / self.ring_radius;
         let ca = (1.0 - sa * sa).sqrt();
-        let pos = [self.ring_radius * rhat[0], self.ring_radius * rhat[1], 0.0];
-        let d = [-ca * rhat[0] + sa * phihat[0], -ca * rhat[1] + sa * phihat[1], 0.0];
+        let up = if j % 2 == 0 { 1.0 } else { -1.0 };
+        let (st, ct) = if self.tilt_degrees == 0.0 { (0.0, 1.0) } else { self.tilt().sin_cos() };
+        let pos = [self.ring_radius * rhat[0], self.ring_radius * rhat[1], -up * self.ring_radius * ca * st / ct];
+        let d = [ct * (-ca * rhat[0] + sa * phihat[0]), ct * (-ca * rhat[1] + sa * phihat[1]), up * st];
         (pos, d)
     }
 
     /// All shots, in firing order.
     pub fn shots(&self) -> Vec<Shot> {
         assert!(self.impact_parameter >= 0.0 && self.impact_parameter < self.ring_radius);
+        assert!(self.tilt_degrees == 0.0 || self.emitters % 2 == 0, "a tilted pump needs an even number of emitters");
+        assert!(self.tilt_degrees >= 0.0 && self.tilt_degrees < 90.0);
         let ca = (1.0 - (self.impact_parameter / self.ring_radius).powi(2)).sqrt();
+        // path length from the emitter to the closest approach (in-plane speed cos θ)
+        let to_axis = self.ring_radius * ca / self.tilt().cos();
         (0..self.emitters * self.cycles)
             .map(|n| {
                 let j = n % self.emitters;
                 let t_n = n as f64 * self.interval;
                 let (pos, d) = self.emitter(j);
-                let centre = [pos[0] - d[0] * t_n, pos[1] - d[1] * t_n, 0.0];
+                let centre = [pos[0] - d[0] * t_n, pos[1] - d[1] * t_n, pos[2] - d[2] * t_n];
                 Shot {
                     emitter: j,
                     fire_time: t_n,
-                    closest_approach_time: t_n + self.ring_radius * ca,
+                    closest_approach_time: t_n + to_axis,
                     packet: WavePacket::new(centre, d, self.wavelength, self.width, self.amplitude, self.polarisation),
                 }
             })
@@ -276,6 +303,11 @@ impl PumpProtocol {
         }
     }
 
+    /// Out-of-plane angle θ in radians.
+    pub fn tilt(&self) -> f64 {
+        self.tilt_degrees.to_radians()
+    }
+
     /// Period of the rotating firing pattern, N·Δt.
     pub fn pattern_period(&self) -> f64 {
         self.emitters as f64 * self.interval
@@ -291,10 +323,18 @@ impl PumpProtocol {
         self.shots().iter().map(|s| s.packet.energy()).sum()
     }
 
-    /// Approximate total L_z ≈ b·U (orbital; exact up to the O(1/(kσ)²)
-    /// difference between |P| and U for a finite packet).
+    /// Approximate total L_z ≈ b·U cos θ (orbital; exact up to the
+    /// O(1/(kσ)²) difference between |P| and U for a finite packet) plus the
+    /// spin ±U sin θ/ω of the spin-locked polarisations.
     pub fn angular_momentum_z_estimate(&self) -> f64 {
-        self.impact_parameter * self.energy()
+        let u = self.energy();
+        let spin = u * self.tilt().sin() * self.wavelength / (2.0 * PI);
+        self.impact_parameter * u * self.tilt().cos()
+            + match self.polarisation {
+                Polarisation::SpinAligned => spin,
+                Polarisation::SpinAnti => -spin,
+                _ => 0.0,
+            }
     }
 
     /// Radius containing every packet at t = 0 (centres plus 3σ).
@@ -482,5 +522,53 @@ mod tests {
         }
         assert!((p.pattern_angular_velocity() - 2.0 * PI / 3.0).abs() < 1e-12);
         assert!((p.angular_momentum_z_estimate() - p.impact_parameter * p.energy()).abs() < 1e-12);
+    }
+
+    /// Tilted pump: every packet passes the z-axis at distance b in the plane
+    /// z = 0 at its closest-approach time, emitters alternate up and down
+    /// (no net momentum), and the orbital L_z per packet is b cos θ.
+    #[test]
+    fn tilted_protocol_geometry() {
+        let p = PumpProtocol { cycles: 2, tilt_degrees: 40.0, ..PumpProtocol::default() };
+        let mut pz = 0.0;
+        for s in p.shots() {
+            let (c, d) = (s.packet.centre, s.packet.direction());
+            let tc = s.closest_approach_time;
+            let x = [c[0] + d[0] * tc, c[1] + d[1] * tc, c[2] + d[2] * tc];
+            assert!(((x[0].powi(2) + x[1].powi(2)).sqrt() - p.impact_parameter).abs() < 1e-12);
+            assert!(x[2].abs() < 1e-12, "closest approach off the plane: z = {}", x[2]);
+            // closest to the axis in the plane: d_in ⊥ x_in
+            assert!((x[0] * d[0] + x[1] * d[1]).abs() < 1e-12);
+            assert!(((c[0] * d[1] - c[1] * d[0]) - p.impact_parameter * p.tilt().cos()).abs() < 1e-12);
+            assert!((d[2].abs() - p.tilt().sin()).abs() < 1e-12 && (d[2] > 0.0) == (s.emitter % 2 == 0));
+            pz += d[2];
+        }
+        assert!(pz.abs() < 1e-12);
+        let flat = PumpProtocol { cycles: 2, ..PumpProtocol::default() };
+        for (a, b) in p.shots().iter().zip(flat.shots()) {
+            assert!((a.closest_approach_time - b.closest_approach_time - (p.ring_radius * (8f64 / 9.0).sqrt()) * (1.0 / p.tilt().cos() - 1.0)).abs() < 1e-12);
+        }
+    }
+
+    /// Spin-locked polarisations on a tilted pump, measured on the grid: the
+    /// train's J_z = ∫(x × (E×B))_z/4π is b U cos θ for linear polarisation,
+    /// and the aligned and anti-aligned trains differ from it by ±U sin θ/ω.
+    /// P_z of the whole train vanishes.
+    #[test]
+    fn tilted_spin_locked_angular_momentum() {
+        let base = PumpProtocol { tilt_degrees: 45.0, wavelength: 0.5, width: 0.7, ring_radius: 2.0, impact_parameter: 0.7, interval: 0.0, ..PumpProtocol::default() };
+        let mut j = Vec::new();
+        for pol in [Polarisation::Linear, Polarisation::SpinAligned, Polarisation::SpinAnti] {
+            let p = PumpProtocol { polarisation: pol, ..base };
+            let g = grid_with(&p, 91, 0.1);
+            let (u, mom, l, _) = moments(&g);
+            println!("{pol:?}: U = {u:.4e}, P_z/U = {:.1e}, J_z/U = {:.4}, estimate {:.4}", mom[2] / u, l / u, p.angular_momentum_z_estimate() / p.energy());
+            assert!(mom[2].abs() < 1e-3 * u);
+            assert!((l / p.angular_momentum_z_estimate() - 1.0).abs() < 0.03, "{pol:?}");
+            j.push(l / u);
+        }
+        let spin = base.tilt().sin() * base.wavelength / (2.0 * PI);
+        println!("aligned − linear = {:.4}, linear − anti = {:.4}, U sin θ/ω per U = {spin:.4}", j[1] - j[0], j[0] - j[2]);
+        assert!(((j[1] - j[0]) / spin - 1.0).abs() < 0.03 && ((j[0] - j[2]) / spin - 1.0).abs() < 0.03);
     }
 }

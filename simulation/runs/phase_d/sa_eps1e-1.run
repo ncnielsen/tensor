@@ -1,0 +1,12 @@
+# Phase D out-of-plane pump, photon spin aligned with the ring's rotation: emitters alternately tilted ±30° out of the plane, helicity locked to the tilt so every packet's spin points along +z; caps within 37° of the poles (cap_cos 0.8) stay clear of the tilted packets; same strengths as cp1_*
+amplitude = 0.300818
+h = 0.1486
+half = 15
+t_end = 25
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = nonlinear
+polarisation = spin-aligned
+tilt_degrees = 30
+cap_cos = 0.8

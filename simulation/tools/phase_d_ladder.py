@@ -123,14 +123,16 @@ def main():
     emitters, cycles = int(lin_spec["emitters"]), int(lin_spec["cycles"])
     shots = emitters * cycles
     interval = float(lin_spec["interval"])
-    ca = ring * math.sqrt(1 - (b_imp / ring) ** 2)
-    t_last_ca = (shots - 1) * float(lin_spec["interval"]) + ring * math.sqrt(1 - (b_imp / ring) ** 2)
+    # tilted pumps (tilt_degrees, absent in older run files: 0) travel R cos(a)/cos(theta) to the axis
+    cos_tilt = math.cos(math.radians(float(lin_spec.get("tilt_degrees", 0))))
+    ca = ring * math.sqrt(1 - (b_imp / ring) ** 2) / cos_tilt
+    t_last_ca = (shots - 1) * float(lin_spec["interval"]) + ca
     width = float(lin_spec["width"])
     t_end = float(lin_spec["t_end"])
-    for k in ("h", "half", "ring_radius", "impact_parameter", "emitters", "cycles", "interval", "wavelength", "width", "polarisation", "radpower"):
+    for k in ("h", "half", "ring_radius", "impact_parameter", "emitters", "cycles", "interval", "wavelength", "width", "polarisation", "tilt_degrees", "radpower"):
         for name in runs:
-            if read_run(name)[k] != lin_spec[k]:
-                print(f"{name}: {k} = {read_run(name)[k]} differs from the linear run ({lin_spec[k]}): not comparable")
+            if read_run(name).get(k) != lin_spec.get(k):
+                print(f"{name}: {k} = {read_run(name).get(k)} differs from the linear run ({lin_spec.get(k)}): not comparable")
                 return
 
     # ---------------- radiation ----------------

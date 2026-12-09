@@ -103,3 +103,13 @@ for p = k3, k2, cp1, cm1, r15 (tables in `ladder_<p>_eps.csv`).
   direction of travel and has no z component; helicity reversal is the reflection
   z → −z, which leaves J_z unchanged. These runs compare circular with linear light; they
   do not test pumping with photon spin. That needs packets with an out-of-plane direction.
+
+## Out-of-plane spin pump (queued 9 Dec 2026)
+
+`sa_*` (photon spin aligned with the ring's rotation) and `sn_*` (anti-aligned): emitters
+alternately tilted ±30° (`tilt_degrees = 30`), helicity locked to the tilt
+(`polarisation = spin-aligned` / `spin-anti`), caps within 37° of the poles (`cap_cos = 0.8`),
+t_end = 25, otherwise as `cp1_*`. Coarse check of the initial data (h = 0.39): J_ADM =
+5.41e-3 (aligned), 4.19e-3 (anti), 4.80e-3 expected orbital part; equal mass. Evaluate each
+with `phase_d_ladder.py simulation/results/phase_d/ sa_eps sa_linear` (and `sn`), then compare
+the late storage of the two.

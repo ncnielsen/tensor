@@ -54,6 +54,8 @@ impl RunSpec {
             Polarisation::Linear => "linear",
             Polarisation::CircularPlus => "circular+",
             Polarisation::CircularMinus => "circular-",
+            Polarisation::SpinAligned => "spin-aligned",
+            Polarisation::SpinAnti => "spin-anti",
         };
         let _ = writeln!(s, "# protocol");
         let _ = writeln!(s, "emitters = {}", p.emitters);
@@ -65,6 +67,7 @@ impl RunSpec {
         let _ = writeln!(s, "width = {}", p.width);
         let _ = writeln!(s, "amplitude = {}", p.amplitude);
         let _ = writeln!(s, "polarisation = {pol}");
+        let _ = writeln!(s, "tilt_degrees = {}", p.tilt_degrees);
         let _ = writeln!(s, "# grid and evolution");
         let _ = writeln!(s, "h = {}", c.h);
         let _ = writeln!(s, "half = {}", c.half);
@@ -128,9 +131,12 @@ impl RunSpec {
                         "linear" => Polarisation::Linear,
                         "circular+" => Polarisation::CircularPlus,
                         "circular-" => Polarisation::CircularMinus,
-                        _ => return Err(err("not linear/circular+/circular-")),
+                        "spin-aligned" => Polarisation::SpinAligned,
+                        "spin-anti" => Polarisation::SpinAnti,
+                        _ => return Err(err("not linear/circular+/circular-/spin-aligned/spin-anti")),
                     }
                 }
+                "tilt_degrees" => c.protocol.tilt_degrees = f()?,
                 "h" => c.h = f()?,
                 "half" => c.half = f()?,
                 "t_end" => c.t_end = f()?,
@@ -176,6 +182,16 @@ impl RunSpec {
         }
         if c.h <= 0.0 || c.half <= 0.0 || c.t_end <= 0.0 || c.sample_every == 0 || c.protocol.emitters == 0 {
             return Err("h, half, t_end, sample_every and emitters must be positive".into());
+        }
+        let p = &c.protocol;
+        if !(0.0..90.0).contains(&p.tilt_degrees) {
+            return Err("tilt_degrees must lie in [0, 90)".into());
+        }
+        if p.tilt_degrees != 0.0 && p.emitters % 2 != 0 {
+            return Err("a tilted pump needs an even number of emitters".into());
+        }
+        if matches!(p.polarisation, Polarisation::SpinAligned | Polarisation::SpinAnti) && p.tilt_degrees == 0.0 {
+            return Err("spin-aligned/spin-anti need tilt_degrees > 0 (in-plane packets have no spin along z)".into());
         }
         if c.lsrk && !c.gpu {
             return Err("integrator = lsrk needs gpu = true".into());
@@ -325,6 +341,14 @@ mod tests {
         let again = RunSpec::parse(&text).unwrap();
         assert_eq!(again.to_text(), text);
         assert!(again.cfg.lsrk && text.contains("integrator = lsrk"));
+        spec.cfg.protocol.polarisation = Polarisation::SpinAnti;
+        spec.cfg.protocol.tilt_degrees = 45.0;
+        let text = spec.to_text();
+        let again = RunSpec::parse(&text).unwrap();
+        assert_eq!(again.to_text(), text);
+        assert!(again.cfg.protocol.polarisation == Polarisation::SpinAnti && again.cfg.protocol.tilt_degrees == 45.0);
+        assert!(RunSpec::parse("amplitude = 1\npolarisation = spin-aligned").unwrap_err().contains("tilt"));
+        assert!(RunSpec::parse("amplitude = 1\ntilt_degrees = 30\nemitters = 3").unwrap_err().contains("even"));
         assert_eq!(again.cfg.protocol.amplitude, 0.042426);
         assert_eq!(again.cfg.h, 0.1486);
         assert!(again.linear && again.nonlinear && again.cfg.gpu && again.cfg.radpower.is_none());
