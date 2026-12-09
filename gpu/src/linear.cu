@@ -37,12 +37,8 @@ __device__ void em_t(const double* e, const double* b, double* t) {
 }
 
 // interior points [band, n - band)³ (linear_rhs, Sommerfeld mode, no current)
-extern "C" __global__ void lin_rhs_interior(const double* __restrict__ u, double* __restrict__ r, int n, int band,
-                                            double h, double eps_ko) {
-    int m = n - 2 * band;
-    long q = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (q >= (long)m * m * m) return;
-    int iz = band + q % m, iy = band + (q / m) % m, ix = band + q / ((long)m * m);
+__device__ void lin_rhs_point(const double* __restrict__ u, int ix, int iy, int iz, int n, double h, double eps_ko,
+                              double* row) {
     long npts = (long)n * n * n, nn = (long)n * n;
     long p = ((long)ix * n + iy) * n + iz;
     long st[3] = {nn, (long)n, 1};
@@ -51,7 +47,6 @@ extern "C" __global__ void lin_rhs_interior(const double* __restrict__ u, double
 #define D1(a, f) ((-U(f, 2 * st[a]) + 8.0 * U(f, st[a]) - 8.0 * U(f, -st[a]) + U(f, -2 * st[a])) / (12.0 * h))
     double cb[3] = {D1(1, L_B + 2) - D1(2, L_B + 1), D1(2, L_B + 0) - D1(0, L_B + 2), D1(0, L_B + 1) - D1(1, L_B + 0)};
     double ce[3] = {D1(1, L_E + 2) - D1(2, L_E + 1), D1(2, L_E + 0) - D1(0, L_E + 2), D1(0, L_E + 1) - D1(1, L_E + 0)};
-    double row[LIN_NF];
     for (int i = 0; i < 3; i++) {
         row[L_E + i] = cb[i] - 4.0 * PI_D * 0.0;
         row[L_B + i] = -ce[i];
@@ -77,9 +72,21 @@ extern "C" __global__ void lin_rhs_interior(const double* __restrict__ u, double
             row[f] += eps_ko / (64.0 * h) * s;
         }
     }
-    for (int f = 0; f < LIN_NF; f++) r[(long)f * npts + p] = row[f];
 #undef D1
 #undef U
+}
+
+extern "C" __global__ void lin_rhs_interior(const double* __restrict__ u, double* __restrict__ r, int n, int band,
+                                            double h, double eps_ko) {
+    int m = n - 2 * band;
+    long q = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (q >= (long)m * m * m) return;
+    int iz = band + q % m, iy = band + (q / m) % m, ix = band + q / ((long)m * m);
+    long npts = (long)n * n * n;
+    long p = ((long)ix * n + iy) * n + iz;
+    double row[LIN_NF];
+    lin_rhs_point(u, ix, iy, iz, n, h, eps_ko, row);
+    for (int f = 0; f < LIN_NF; f++) r[(long)f * npts + p] = row[f];
 }
 
 // band points: Sommerfeld (asymptotic 0, speed 1) for every field; newrad
@@ -208,4 +215,77 @@ extern "C" __global__ void gamma_tilde(double* __restrict__ z, const double* __r
         }
         z[(long)(GAM + i) * npts + p] = g;
     }
+}
+
+// low-storage RK stage for the linear code (as z4c_lsrk_stage)
+extern "C" __global__ void lin_lsrk_stage(const double* __restrict__ u, double* __restrict__ du,
+                                          const double* __restrict__ w, int n, int band, double h, double eps_ko,
+                                          int newrad, double a, double dt) {
+    long npts = (long)n * n * n;
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= npts) return;
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
+    double rv[LIN_NF];
+    if (!edge) {
+        lin_rhs_point(u, ix, iy, iz, n, h, eps_ko, rv);
+    } else if (!newrad) {
+        double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
+        double rr = sqrt(x * x + y * y + z * z);
+        double nx = x / rr, ny = y / rr, nz = z / rr;
+        for (int f = 0; f < LIN_NF; f++) {
+            long fo = (long)f * npts;
+            double g[3];
+            grad_axis(u, fo, ix, iy, iz, n, h, g);
+            double radial = nx * g[0] + ny * g[1] + nz * g[2];
+            rv[f] = -1.0 * (radial + (u[fo + p] - 0.0) / rr);
+        }
+    } else {
+        int hi = n - band - 1;
+        int jx = ix < band ? band : (ix > hi ? hi : ix);
+        int jy = iy < band ? band : (iy > hi ? hi : iy);
+        int jz = iz < band ? band : (iz > hi ? hi : iz);
+        double ri[LIN_NF];
+        lin_rhs_point(u, jx, jy, jz, n, h, eps_ko, ri);
+        for (int f = 0; f < LIN_NF; f++) {
+            long fo = (long)f * npts;
+            double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, h, 0.0, 1.0);
+            rv[f] = somm_newrad(u, fo, ix, iy, iz, n, h, 0.0, 1.0) + k * w[p];
+        }
+    }
+    for (int f = 0; f < LIN_NF; f++) {
+        long q = (long)f * npts + p;
+        du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
+    }
+}
+
+// Γ̃^i = −∂_j γ̃^ij with the inverse recomputed at each stencil point (no
+// stored inverse: saves 6 fields of memory; same values as gamma_tilde)
+extern "C" __global__ void gamma_tilde_direct(double* __restrict__ z, int n, double h) {
+    int m = n - 4;
+    long q = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (q >= (long)m * m * m) return;
+    int iz = 2 + q % m, iy = 2 + (q / m) % m, ix = 2 + q / ((long)m * m);
+    long npts = (long)n * n * n;
+    long p = ((long)ix * n + iy) * n + iz;
+    long st[3] = {(long)n * n, (long)n, 1};
+    double gam[3];
+    for (int i = 0; i < 3; i++) {
+        double g = 0.0;
+        for (int j = 0; j < 3; j++) {
+            double v[5];
+            for (int k = -2; k <= 2; k++) {
+                if (k == 0) continue;
+                long pk = p + (long)k * st[j];
+                double gt[6], o[6];
+                for (int c = 0; c < 6; c++) gt[c] = z[(long)(GT + c) * npts + pk];
+                inverse6(gt, o);
+                v[k + 2] = o[sym6(i, j)];
+            }
+            g -= (-v[4] + 8.0 * v[3] - 8.0 * v[1] + v[0]) / (12.0 * h);
+        }
+        gam[i] = g;
+    }
+    // written after all reads of this point's neighbours' GT (GAM is a separate field)
+    for (int i = 0; i < 3; i++) z[(long)(GAM + i) * npts + p] = gam[i];
 }

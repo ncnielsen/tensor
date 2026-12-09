@@ -126,6 +126,20 @@ committed, and the research plan (PDF) and website are updated.
    (n = 203, t = 24): 693 s against 7297 s on 22 CPU threads. Use `gpu = true` in the
    linear run file; the linear runner then needs no CPU threads beyond the diagnostics.
 
+7. **Low-storage time integration** (9 December 2026), for grids too large for RK4 in
+   24 GB (pump rate 2: n = 335, 3.8e7 points). The 5-stage 4th-order 2N-storage RK of
+   Carpenter & Kennedy (1994): state plus one work array; each stage is one fused kernel
+   (`z4c_lsrk_stage`, `lin_lsrk_stage`); the work array doubles as the Weyl scratch, and
+   the linear image computes Γ̃ without a stored inverse. `gpu::Storage::{Rk4, LowStorage,
+   StateOnly}`, `GpuZ4c::step_lsrk`, `GpuLinear::with_storage(.., true)` and `step_lsrk`.
+   Memory per point 1.05 → 0.46 kB (nonlinear), 1.4 → 0.60 kB (linear); 25% more
+   right-hand sides. Tests GP9, GP10: bitwise equal to a CPU reference of the same
+   scheme; 4th order against RK4 (ratios 13–15 per halving); Weyl and spheres from the
+   work array bitwise equal to RK4 mode. Production check (ε = 10⁻² ladder point and
+   partner): Gate C Δ changes by ≤ 2e-4, storage σ by ≤ 0.4% of its peak
+   (`simulation/tools/compare_integrators.py`). Run files: `integrator = lsrk` (GPU only;
+   RK4 is the default).
+
 Then Phase D on the GPU: the scans are independent runs, so the Ryzen CPU and the
 laptop can take part of the queue at the same time.
 

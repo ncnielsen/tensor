@@ -285,5 +285,39 @@ for K > 1 it also prints the storage peak per turn (growth over cycles).
 
 Added 8 Dec 2026 (end of the same queue): pump-rate ladders `r15_*` (Δt = 1.5, one turn = 2R,
 K = 2, h = 0.149, ±19) and `r05_*` (Δt = 0.5, K = 3, h = 0.11, ±14; the radiated wavelength
-N·Δt/2 = 1 needs the finer grid). Faster rates (Δt ≤ 0.375) need h ≤ 0.075 and do not fit the
-24 GB GPU.
+N·Δt/2 = 1 needs the finer grid). Faster rates (Δt ≤ 0.375) need h ≤ 0.075, 37.6 M points:
+with classical RK4 the linear partner does not fit the 24 GB GPU (48 GiB).
+
+### Pump rate 2 (queued 9 Dec 2026): low-storage RK on the GPU, RK4 on the CPU
+
+Rate 2 (Δt = 0.375, K = 3, h = 0.075, ±12.5, t_end 24.5, n = 335) runs twice:
+
+* GPU, `r2g_*`, with `integrator = lsrk` (the 5-stage, 4th-order 2N-storage RK of Carpenter &
+  Kennedy: state + one work array; 16 GiB nonlinear, 21 GiB linear partner; about 4.5 h a
+  point). Appended to the end of `queue_cycles.sh`.
+* CPU, `r2c_*`, classical RK4, 24 threads at nice 10 next to the GPU queue (about 45 GB of
+  RAM, about 20 h a point):
+
+```bash
+nohup simulation/runs/phase_d/queue_rate2_cpu.sh >> simulation/results/phase_d/run_rate2_cpu.log 2>&1 &
+```
+
+Points finished by both cross-check the time integrator. Only one GPU process at a time: the
+r2g linear partner needs 21 of the 24 GiB.
+
+**Daily stop (iconia protocol, until 11 Dec).** Stop the follow-on waiter first, then both
+queues (they checkpoint):
+
+```bash
+pkill -f /tmp/after_cycles.sh; pkill -f queue_cycles.sh; pkill -f queue_rate2_cpu.sh
+pkill -f "^./target-gpu/release/examples/phase_d"      # GPU queue and CPU queue
+ps -eo pid,args | grep "[e]xamples/phase_d"           # must print nothing
+```
+
+**Resume (20:00).** Both scripts skip finished points and resume from checkpoints:
+
+```bash
+cd ~/git/tensor
+nohup simulation/runs/phase_d/queue_cycles.sh >> simulation/results/phase_d/run_cycles.log 2>&1 &
+nohup simulation/runs/phase_d/queue_rate2_cpu.sh >> simulation/results/phase_d/run_rate2_cpu.log 2>&1 &
+```

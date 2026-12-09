@@ -1,0 +1,5 @@
+== lin_r2c_linear: n = 335, h = 0.0749, linear code
+   [lin_r2c_linear] linear: n = 335, h = 0.0749, consistent data (Poisson residual 9.9e-13)
+   [lin_r2c_linear] step 0/1309, t = 0.00, M = 2.092875e-2, J = 1.9365e-2, |Θ| = 0.00e0, α_min = 0.992038
+   [lin_r2c_linear] time per step: metric 9.78 s, Weyl 6.39 s, diagnostics 1.83 s, RK4 25.99 s
+   [lin_r2c_linear] checkpoint at step 21

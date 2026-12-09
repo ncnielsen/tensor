@@ -51,3 +51,23 @@ the GPU. Evaluate with `phase_d_ladder.py simulation/results/phase_d/ <c|x|f>_ep
   gone at every ε, resolution and box.
 
 **Verdict: H3 is refuted for the baseline protocol (K = 1, linear polarisation).**
+
+## Low-storage RK check (9 Dec 2026)
+
+`lsrk_eps1e-2` and `lin_lsrk_linear`: the ladder point ε ≈ 10⁻² and the linear partner of
+the first ladder (h = 0.149, ±15) again, with `integrator = lsrk` (GPU, Carpenter–Kennedy
+2N-storage RK) instead of RK4. Compare with
+`python3 -I simulation/tools/compare_integrators.py simulation/results/phase_d/ eps1e-2 lin_linear lsrk_eps1e-2 lin_lsrk_linear`:
+
+| | RK4 vs low-storage RK |
+|---|---|
+| FFI energy, both codes | +2.4 … +3.1e-4 (relative), alike in both |
+| Gate C Δ (E and J, ω₀ = 0.5, 1, 2; R = 8, 9) | changes by ≤ 2.1e-4 (Δ itself: 3–23%) |
+| storage σ, r = 1 / 2 / 9.5 | ≤ 0.3% / 0.4% / 0.8% of its peak |
+
+The integrator is far below every signal of the ladders. Run times (1233 s, 2561 s) are not
+comparable with RK4: both shared iconia with the GPU queue and the CPU queue.
+
+The pump-rate-2 ladder runs with it on the GPU (`r2g_*`, end of `queue_cycles.sh`) and
+with RK4 on the CPU (`r2c_*`, `queue_rate2_cpu.sh`).
+

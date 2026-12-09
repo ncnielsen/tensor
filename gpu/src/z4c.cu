@@ -388,14 +388,13 @@ __device__ void maxwell_rhs(const double* e, const double* b, const double* gamm
 
 // ---- grid kernel: interior points (Z4cGrid::rhs, Sommerfeld mode) ----
 // nf = fields per point (22: vacuum). Writes r at interior points only.
-extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double* __restrict__ r,
-                                            int n, int band, int nf, double h, double eps_ko,
-                                            double kappa1, double kappa2, double eta,
-                                            int evolve_lapse, int harmonic, int evolve_shift) {
-    int m = n - 2 * band;
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)m * m * m) return;
-    int iz = band + t % m, iy = band + (t / m) % m, ix = band + t / ((long)m * m);
+// the right-hand side of all nf fields at one interior point (ix, iy, iz),
+// including KO dissipation, written to rv[0..nf)
+#define NF_MAX 28
+__device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
+                              int n, int nf, double h, double eps_ko,
+                              double kappa1, double kappa2, double eta,
+                              int evolve_lapse, int harmonic, int evolve_shift, double* rv_out) {
     long npts = (long)n * n * n;
     long p = ((long)ix * n + iy) * n + iz;
     const long S[3] = {(long)n * n, (long)n, 1};
@@ -479,9 +478,24 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
             }
             rv += scale * s;
         }
-        r[Q(f)] = rv;
+        rv_out[f] = rv;
     }
 #undef Q
+}
+
+extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double* __restrict__ r,
+                                            int n, int band, int nf, double h, double eps_ko,
+                                            double kappa1, double kappa2, double eta,
+                                            int evolve_lapse, int harmonic, int evolve_shift) {
+    int m = n - 2 * band;
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)m * m * m) return;
+    int iz = band + t % m, iy = band + (t / m) % m, ix = band + t / ((long)m * m);
+    long npts = (long)n * n * n;
+    long p = ((long)ix * n + iy) * n + iz;
+    double rv[NF_MAX];
+    z4c_rhs_point(u, ix, iy, iz, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    for (int f = 0; f < nf; f++) r[(long)f * npts + p] = rv[f];
 }
 
 // ---- boundary band (solver::boundary::{sommerfeld_rhs, sommerfeld_rhs_newrad}) ----
@@ -711,4 +725,56 @@ extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int*
         sum += wx[a] * sy;
     }
     out[t] = sum;
+}
+
+// ---- low-storage RK (Carpenter & Kennedy 1994, 2N storage) ----
+// One stage at every point: du = a·du + dt·rhs(u) (du = dt·rhs(u) if a == 0).
+// rhs as z4c_rhs_interior / z4c_rhs_band; with NewRad the band point needs the
+// interior rhs at its clamped neighbour, which is recomputed here (du no longer
+// holds it). Reads u only, writes du only.
+extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* __restrict__ du,
+                                          const double* __restrict__ w, int n, int band, int nf, double h,
+                                          double eps_ko, double kappa1, double kappa2, double eta,
+                                          int evolve_lapse, int harmonic, int evolve_shift, int newrad,
+                                          double a, double dt) {
+    long npts = (long)n * n * n;
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= npts) return;
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
+    double rv[NF_MAX];
+    if (!edge) {
+        z4c_rhs_point(u, ix, iy, iz, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    } else if (!newrad) {
+        double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
+        double rr = sqrt(x * x + y * y + z * z);
+        double nx = x / rr, ny = y / rr, nz = z / rr;
+        for (int f = 0; f < nf; f++) {
+            double asym, speed;
+            radiative(f, &asym, &speed);
+            long fo = (long)f * npts;
+            double g[3];
+            grad_axis(u, fo, ix, iy, iz, n, h, g);
+            double radial = nx * g[0] + ny * g[1] + nz * g[2];
+            rv[f] = -speed * (radial + (u[fo + p] - asym) / rr);
+        }
+    } else {
+        int hi = n - band - 1;
+        int jx = ix < band ? band : (ix > hi ? hi : ix);
+        int jy = iy < band ? band : (iy > hi ? hi : iy);
+        int jz = iz < band ? band : (iz > hi ? hi : iz);
+        double ri[NF_MAX];
+        z4c_rhs_point(u, jx, jy, jz, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
+        for (int f = 0; f < nf; f++) {
+            double asym, speed;
+            radiative(f, &asym, &speed);
+            long fo = (long)f * npts;
+            double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, h, asym, speed);
+            rv[f] = somm_newrad(u, fo, ix, iy, iz, n, h, asym, speed) + k * w[p];
+        }
+    }
+    for (int f = 0; f < nf; f++) {
+        long q = (long)f * npts + p;
+        du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
+    }
 }

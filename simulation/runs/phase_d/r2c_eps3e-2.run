@@ -1,0 +1,12 @@
+# Phase D pump rate 2 (dt = 0.375, one turn = 1.5; GW wavelength 0.75, h = λ/10 = 0.075), K = 3, CPU (classical RK4); same points as r05_*
+amplitude = 0.164765
+h = 0.075
+half = 12.5
+t_end = 24.5
+n_theta = 24
+inner_radii = 1, 2
+interval = 0.375
+cycles = 3
+adm_radius = 11
+codes = nonlinear
+gpu = false

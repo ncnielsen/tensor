@@ -1,0 +1,10 @@
+# Low-storage RK validation: eps1e-2.run with integrator = lsrk (compare with eps1e-2.csv)
+amplitude = 0.0951271
+h = 0.1486
+half = 15
+t_end = 24
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = nonlinear
+integrator = lsrk

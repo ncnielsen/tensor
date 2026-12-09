@@ -136,3 +136,597 @@
    [k3_eps1e-2] FFI ω₀ = 2, R = 9: E = 1.1286e-4, J = 1.8922e-5; caps: E = 5.1951e-5, J = 2.0994e-6
 == k3_eps1e-2 done in 2284 s
 == k3_eps3e-2: n = 243, h = 0.1488, nonlinear, GPU
+== lin_k3_linear: already done (simulation/results/phase_d/lin_k3_linear.csv), skipped
+== k3_eps1e-6: already done (simulation/results/phase_d/k3_eps1e-6.csv), skipped
+== k3_eps2e-3: already done (simulation/results/phase_d/k3_eps2e-3.csv), skipped
+== k3_eps1e-2: already done (simulation/results/phase_d/k3_eps1e-2.csv), skipped
+== k3_eps3e-2: n = 243, h = 0.1488, nonlinear, GPU
+   [k3_eps3e-2] n = 243, h = 0.1488, CTT iterations 12, M_ADM(data) = 2.618558e-1
+   [k3_eps3e-2] evolving on the GPU
+   [k3_eps3e-2] step 0/807, t = 0.00, M = 2.680148e-1, J = 2.4651e-1, |Θ| = 0.00e0, α_min = 1.000000
+   [k3_eps3e-2] step 50/807, t = 1.86, M = 2.684824e-1, J = 2.4692e-1, |Θ| = 6.00e-4, α_min = 0.914527
+   [k3_eps3e-2] step 100/807, t = 3.72, M = 2.742467e-1, J = 2.5280e-1, |Θ| = 7.46e-4, α_min = 0.871708
+   [k3_eps3e-2] step 150/807, t = 5.58, M = 2.806049e-1, J = 2.5940e-1, |Θ| = 8.24e-4, α_min = 0.840778
+   [k3_eps3e-2] step 200/807, t = 7.44, M = 2.817652e-1, J = 2.6217e-1, |Θ| = 8.03e-4, α_min = 0.815117
+   [k3_eps3e-2] step 250/807, t = 9.30, M = 2.809515e-1, J = 2.6220e-1, |Θ| = 7.66e-4, α_min = 0.818188
+   [k3_eps3e-2] step 300/807, t = 11.16, M = 2.791583e-1, J = 2.6374e-1, |Θ| = 7.60e-4, α_min = 0.842267
+   [k3_eps3e-2] step 350/807, t = 13.02, M = 2.740163e-1, J = 2.5711e-1, |Θ| = 7.34e-4, α_min = 0.875478
+   [k3_eps3e-2] step 400/807, t = 14.88, M = 2.649414e-1, J = 2.5573e-1, |Θ| = 7.06e-4, α_min = 0.905525
+   [k3_eps3e-2] step 450/807, t = 16.74, M = 2.488930e-1, J = 2.5965e-1, |Θ| = 6.69e-4, α_min = 0.923700
+   [k3_eps3e-2] step 500/807, t = 18.60, M = 2.181221e-1, J = 2.7752e-1, |Θ| = 6.23e-4, α_min = 0.935516
+   [k3_eps3e-2] checkpoint at step 525
+   [k3_eps3e-2] step 550/807, t = 20.45, M = 1.659944e-1, J = 2.4774e-1, |Θ| = 5.51e-4, α_min = 0.941872
+   [k3_eps3e-2] step 600/807, t = 22.31, M = 1.221727e-1, J = 1.8815e-1, |Θ| = 4.45e-4, α_min = 0.947174
+   [k3_eps3e-2] step 650/807, t = 24.17, M = 8.185126e-2, J = 9.1252e-2, |Θ| = 3.64e-4, α_min = 0.951023
+   [k3_eps3e-2] step 700/807, t = 26.03, M = 4.578157e-2, J = 8.7539e-2, |Θ| = 3.04e-4, α_min = 0.954446
+   [k3_eps3e-2] step 750/807, t = 27.89, M = 2.726061e-2, J = 1.3114e-2, |Θ| = 2.53e-4, α_min = 0.957586
+   [k3_eps3e-2] step 800/807, t = 29.75, M = 2.324669e-2, J = 2.3736e-2, |Θ| = 2.37e-4, α_min = 0.960347
+   [k3_eps3e-2] R = 8: E_rad = 1.6729e-2, J_rad = 1.2030e-2; caps: E = 1.7563e-3, J = 3.0461e-4
+   [k3_eps3e-2] R = 9: E_rad = 1.4866e-2, J_rad = 4.6583e-3; caps: E = 1.7994e-3, J = 6.3851e-4
+   [k3_eps3e-2] FFI ω₀ = 0.5, R = 8: E = 1.9010e-3, J = 5.0015e-4; caps: E = 7.7214e-4, J = 3.9487e-5
+   [k3_eps3e-2] FFI ω₀ = 0.5, R = 9: E = 2.1151e-3, J = 5.2335e-4; caps: E = 9.0182e-4, J = 4.5180e-5
+   [k3_eps3e-2] FFI ω₀ = 1, R = 8: E = 1.3293e-3, J = 2.3047e-4; caps: E = 5.7989e-4, J = 1.0658e-5
+   [k3_eps3e-2] FFI ω₀ = 1, R = 9: E = 1.4954e-3, J = 2.1148e-4; caps: E = 6.7174e-4, J = 2.1487e-6
+   [k3_eps3e-2] FFI ω₀ = 2, R = 8: E = 8.3575e-4, J = 1.8083e-4; caps: E = 3.6982e-4, J = 4.5817e-5
+   [k3_eps3e-2] FFI ω₀ = 2, R = 9: E = 9.2745e-4, J = 1.6543e-4; caps: E = 4.1607e-4, J = 4.9321e-5
+== k3_eps3e-2 done in 2535 s
+== k3_eps1e-1: n = 243, h = 0.1488, nonlinear, GPU
+   [k3_eps1e-1] n = 243, h = 0.1488, CTT iterations 21, M_ADM(data) = 8.172571e-1
+   [k3_eps1e-1] evolving on the GPU
+   [k3_eps1e-1] step 0/807, t = 0.00, M = 8.777685e-1, J = 7.9160e-1, |Θ| = 0.00e0, α_min = 1.000000
+   [k3_eps1e-1] step 50/807, t = 1.86, M = 8.822264e-1, J = 7.9576e-1, |Θ| = 9.68e-4, α_min = 0.783341
+   [k3_eps1e-1] step 100/807, t = 3.72, M = 9.035868e-1, J = 8.2175e-1, |Θ| = 1.16e-3, α_min = 0.684492
+   [k3_eps1e-1] step 150/807, t = 5.58, M = 9.311517e-1, J = 8.4333e-1, |Θ| = 1.31e-3, α_min = 0.603384
+   [k3_eps1e-1] step 200/807, t = 7.44, M = 9.460212e-1, J = 8.5570e-1, |Θ| = 1.46e-3, α_min = 0.511276
+   [k3_eps1e-1] step 250/807, t = 9.30, M = 9.560519e-1, J = 8.9329e-1, |Θ| = 1.61e-3, α_min = 0.472764
+   [k3_eps1e-1] step 300/807, t = 11.16, M = 9.517905e-1, J = 9.0348e-1, |Θ| = 1.75e-3, α_min = 0.460963
+   [k3_eps1e-1] step 350/807, t = 13.02, M = 9.411998e-1, J = 9.0962e-1, |Θ| = 1.91e-3, α_min = 0.490858
+   [k3_eps1e-1] step 400/807, t = 14.88, M = 9.159161e-1, J = 1.0000e0, |Θ| = 2.02e-3, α_min = 0.521039
+   [k3_eps1e-1] step 450/807, t = 16.74, M = 8.779415e-1, J = 9.1862e-1, |Θ| = 2.11e-3, α_min = 0.555825
+   [k3_eps1e-1] step 500/807, t = 18.60, M = 8.179423e-1, J = 9.2488e-1, |Θ| = 2.18e-3, α_min = 0.607394
+   [k3_eps1e-1] checkpoint at step 526
+   [k3_eps1e-1] step 550/807, t = 20.45, M = 7.691433e-1, J = 9.5088e-1, |Θ| = 2.21e-3, α_min = 0.696584
+   [k3_eps1e-1] step 600/807, t = 22.31, M = 7.177131e-1, J = 9.0170e-1, |Θ| = 2.16e-3, α_min = 0.767130
+   [k3_eps1e-1] step 650/807, t = 24.17, M = 6.572976e-1, J = 8.6095e-1, |Θ| = 2.08e-3, α_min = 0.799787
+   [k3_eps1e-1] step 700/807, t = 26.03, M = 5.437775e-1, J = 8.4719e-1, |Θ| = 1.94e-3, α_min = 0.826290
+   [k3_eps1e-1] step 750/807, t = 27.89, M = 4.669804e-1, J = 8.6628e-1, |Θ| = 1.74e-3, α_min = 0.844640
+   [k3_eps1e-1] step 800/807, t = 29.75, M = 3.973623e-1, J = 5.9842e-1, |Θ| = 1.50e-3, α_min = 0.860972
+   [k3_eps1e-1] R = 8: E_rad = 2.1002e-1, J_rad = 2.9751e-1; caps: E = 1.9655e-2, J = 7.7385e-2
+   [k3_eps1e-1] R = 9: E_rad = 1.4563e-1, J_rad = 2.7796e-1; caps: E = 1.6811e-2, J = 5.0114e-2
+   [k3_eps1e-1] FFI ω₀ = 0.5, R = 8: E = 2.5985e-2, J = -1.3057e-2; caps: E = 7.7707e-3, J = -2.3076e-3
+   [k3_eps1e-1] FFI ω₀ = 0.5, R = 9: E = 2.5192e-2, J = -2.4339e-3; caps: E = 8.5358e-3, J = -1.1809e-3
+   [k3_eps1e-1] FFI ω₀ = 1, R = 8: E = 1.5513e-2, J = 1.0807e-3; caps: E = 4.9913e-3, J = 6.1669e-4
+   [k3_eps1e-1] FFI ω₀ = 1, R = 9: E = 1.5803e-2, J = 2.2161e-3; caps: E = 5.5422e-3, J = 4.3572e-4
+   [k3_eps1e-1] FFI ω₀ = 2, R = 8: E = 8.3627e-3, J = 2.7470e-3; caps: E = 2.6863e-3, J = 1.2890e-3
+   [k3_eps1e-1] FFI ω₀ = 2, R = 9: E = 8.6132e-3, J = 2.7716e-3; caps: E = 2.9080e-3, J = 1.2189e-3
+== k3_eps1e-1 done in 3168 s
+== lin_k2_linear: n = 203, h = 0.1485, linear code
+   [lin_k2_linear] linear: n = 203, h = 0.1485, consistent data (Poisson residual 9.9e-13)
+   [lin_k2_linear] linear code on the GPU
+   [lin_k2_linear] step 0/727, t = 0.00, M = 1.193715e-2, J = 1.1093e-2, |Θ| = 0.00e0, α_min = 0.995455
+   [lin_k2_linear] time per step: metric 1.71 s, Weyl 0.01 s, diagnostics 0.52 s, RK4 0.00 s
+   [lin_k2_linear] step 50/727, t = 1.86, M = 1.191510e-2, J = 1.0944e-2, |Θ| = 0.00e0, α_min = 0.990425
+   [lin_k2_linear] time per step: metric 0.46 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 100/727, t = 3.71, M = 1.187398e-2, J = 1.0806e-2, |Θ| = 0.00e0, α_min = 0.986088
+   [lin_k2_linear] time per step: metric 0.46 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 150/727, t = 5.57, M = 1.186906e-2, J = 1.0883e-2, |Θ| = 0.00e0, α_min = 0.983732
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 200/727, t = 7.43, M = 1.187741e-2, J = 1.1186e-2, |Θ| = 0.00e0, α_min = 0.984740
+   [lin_k2_linear] time per step: metric 0.46 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 250/727, t = 9.28, M = 1.192559e-2, J = 1.1502e-2, |Θ| = 0.00e0, α_min = 0.989524
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 300/727, t = 11.14, M = 1.197549e-2, J = 1.1927e-2, |Θ| = 0.00e0, α_min = 0.991993
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 350/727, t = 13.00, M = 1.190638e-2, J = 1.2016e-2, |Θ| = 0.00e0, α_min = 0.993538
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 400/727, t = 14.85, M = 1.115804e-2, J = 1.1684e-2, |Θ| = 0.00e0, α_min = 0.994641
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 450/727, t = 16.71, M = 7.952514e-3, J = 1.0772e-2, |Θ| = 0.00e0, α_min = 0.995303
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 500/727, t = 18.56, M = 5.015893e-3, J = 7.0256e-3, |Θ| = 0.00e0, α_min = 0.995787
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 550/727, t = 20.42, M = 2.491025e-3, J = 2.4608e-3, |Θ| = 0.00e0, α_min = 0.996191
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 600/727, t = 22.28, M = 1.476036e-3, J = 1.9668e-3, |Θ| = 0.00e0, α_min = 0.996625
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 650/727, t = 24.13, M = 6.605305e-4, J = 6.7951e-4, |Θ| = 0.00e0, α_min = 0.997595
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] step 700/727, t = 25.99, M = 2.979217e-4, J = 3.2613e-3, |Θ| = 0.00e0, α_min = 0.998189
+   [lin_k2_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.32 s, RK4 0.00 s
+   [lin_k2_linear] R = 8: E_rad = 2.6730e-5, J_rad = -6.4449e-6; caps: E = 5.7385e-6, J = -5.7586e-8
+   [lin_k2_linear] R = 9: E_rad = 2.3990e-5, J_rad = 5.2422e-6; caps: E = 5.8516e-6, J = 1.8194e-6
+   [lin_k2_linear] FFI ω₀ = 0.5, R = 8: E = 6.6676e-6, J = 3.4495e-6; caps: E = 3.1946e-6, J = 7.0954e-7
+   [lin_k2_linear] FFI ω₀ = 0.5, R = 9: E = 7.1604e-6, J = 3.4706e-6; caps: E = 3.6165e-6, J = 9.2136e-7
+   [lin_k2_linear] FFI ω₀ = 1, R = 8: E = 5.1650e-6, J = 1.4354e-6; caps: E = 2.5834e-6, J = 6.1245e-8
+   [lin_k2_linear] FFI ω₀ = 1, R = 9: E = 5.5608e-6, J = 1.4959e-6; caps: E = 2.9198e-6, J = 1.5904e-7
+   [lin_k2_linear] FFI ω₀ = 2, R = 8: E = 3.3344e-6, J = 7.3563e-7; caps: E = 1.6547e-6, J = 1.4027e-8
+   [lin_k2_linear] FFI ω₀ = 2, R = 9: E = 3.5750e-6, J = 7.8106e-7; caps: E = 1.8626e-6, J = 6.1584e-8
+== lin_k2_linear done in 707 s
+== k2_eps1e-6: n = 203, h = 0.1485, nonlinear, GPU
+   [k2_eps1e-6] n = 203, h = 0.1485, CTT iterations 3, M_ADM(data) = 6.001290e-6
+   [k2_eps1e-6] evolving on the GPU
+   [k2_eps1e-6] step 0/727, t = 0.00, M = 6.001293e-6, J = 5.5769e-6, |Θ| = 0.00e0, α_min = 1.000000
+   [k2_eps1e-6] step 50/727, t = 1.86, M = 6.051836e-6, J = 5.6370e-6, |Θ| = 3.15e-8, α_min = 0.999997
+   [k2_eps1e-6] step 100/727, t = 3.71, M = 6.199391e-6, J = 5.6520e-6, |Θ| = 4.77e-8, α_min = 0.999995
+   [k2_eps1e-6] step 150/727, t = 5.57, M = 6.164992e-6, J = 5.5872e-6, |Θ| = 5.03e-8, α_min = 0.999994
+   [k2_eps1e-6] step 200/727, t = 7.43, M = 6.127044e-6, J = 5.6469e-6, |Θ| = 4.82e-8, α_min = 0.999995
+   [k2_eps1e-6] step 250/727, t = 9.28, M = 6.010791e-6, J = 5.5783e-6, |Θ| = 4.44e-8, α_min = 0.999996
+   [k2_eps1e-6] step 300/727, t = 11.14, M = 5.925077e-6, J = 5.2417e-6, |Θ| = 3.84e-8, α_min = 0.999997
+   [k2_eps1e-6] step 350/727, t = 13.00, M = 5.677460e-6, J = 6.1627e-6, |Θ| = 3.35e-8, α_min = 0.999998
+   [k2_eps1e-6] step 400/727, t = 14.85, M = 5.204293e-6, J = 5.4890e-6, |Θ| = 2.90e-8, α_min = 0.999998
+   [k2_eps1e-6] step 450/727, t = 16.71, M = 3.590876e-6, J = 6.6724e-6, |Θ| = 2.38e-8, α_min = 0.999999
+   [k2_eps1e-6] step 500/727, t = 18.56, M = 2.169954e-6, J = 2.4438e-6, |Θ| = 1.70e-8, α_min = 0.999999
+   [k2_eps1e-6] step 550/727, t = 20.42, M = 9.284523e-7, J = 1.9774e-6, |Θ| = 1.27e-8, α_min = 0.999999
+   [k2_eps1e-6] step 600/727, t = 22.28, M = 5.479320e-7, J = 8.3362e-8, |Θ| = 9.97e-9, α_min = 0.999999
+   [k2_eps1e-6] step 650/727, t = 24.13, M = 3.907151e-7, J = 7.2686e-7, |Θ| = 9.84e-9, α_min = 0.999999
+   [k2_eps1e-6] step 700/727, t = 25.99, M = 3.693461e-7, J = 4.2304e-7, |Θ| = 9.37e-9, α_min = 0.999999
+   [k2_eps1e-6] R = 8: E_rad = 6.7233e-12, J_rad = -6.8497e-13; caps: E = 1.4646e-12, J = 3.1442e-13
+   [k2_eps1e-6] R = 9: E_rad = 6.0372e-12, J_rad = 2.3459e-12; caps: E = 1.4876e-12, J = 8.3657e-13
+   [k2_eps1e-6] FFI ω₀ = 0.5, R = 8: E = 1.8313e-12, J = 8.8356e-13; caps: E = 8.3974e-13, J = 1.7140e-13
+   [k2_eps1e-6] FFI ω₀ = 0.5, R = 9: E = 1.9297e-12, J = 8.9622e-13; caps: E = 9.4075e-13, J = 2.3149e-13
+   [k2_eps1e-6] FFI ω₀ = 1, R = 8: E = 1.4540e-12, J = 3.8477e-13; caps: E = 6.8653e-13, J = 8.5004e-15
+   [k2_eps1e-6] FFI ω₀ = 1, R = 9: E = 1.5278e-12, J = 3.9526e-13; caps: E = 7.6536e-13, J = 3.3008e-14
+   [k2_eps1e-6] FFI ω₀ = 2, R = 8: E = 9.8492e-13, J = 2.3062e-13; caps: E = 4.4808e-13, J = 5.5454e-15
+   [k2_eps1e-6] FFI ω₀ = 2, R = 9: E = 1.0201e-12, J = 2.3114e-13; caps: E = 4.9460e-13, J = 1.4803e-14
+== k2_eps1e-6 done in 1000 s
+== k2_eps2e-3: n = 203, h = 0.1485, nonlinear, GPU
+   [k2_eps2e-3] n = 203, h = 0.1485, CTT iterations 6, M_ADM(data) = 1.191636e-2
+   [k2_eps2e-3] evolving on the GPU
+   [k2_eps2e-3] step 0/727, t = 0.00, M = 1.193094e-2, J = 1.1083e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [k2_eps2e-3] step 50/727, t = 1.86, M = 1.203206e-2, J = 1.1203e-2, |Θ| = 6.03e-5, α_min = 0.993612
+   [k2_eps2e-3] step 100/727, t = 3.71, M = 1.232854e-2, J = 1.1234e-2, |Θ| = 9.07e-5, α_min = 0.990033
+   [k2_eps2e-3] step 150/727, t = 5.57, M = 1.226279e-2, J = 1.1114e-2, |Θ| = 9.43e-5, α_min = 0.988096
+   [k2_eps2e-3] step 200/727, t = 7.43, M = 1.219144e-2, J = 1.1241e-2, |Θ| = 9.17e-5, α_min = 0.989131
+   [k2_eps2e-3] step 250/727, t = 9.28, M = 1.196018e-2, J = 1.1061e-2, |Θ| = 8.40e-5, α_min = 0.992743
+   [k2_eps2e-3] step 300/727, t = 11.14, M = 1.178404e-2, J = 1.0452e-2, |Θ| = 7.28e-5, α_min = 0.994692
+   [k2_eps2e-3] step 350/727, t = 13.00, M = 1.129388e-2, J = 1.2208e-2, |Θ| = 6.39e-5, α_min = 0.995834
+   [k2_eps2e-3] step 400/727, t = 14.85, M = 1.037958e-2, J = 1.1028e-2, |Θ| = 5.57e-5, α_min = 0.996605
+   [k2_eps2e-3] step 450/727, t = 16.71, M = 7.183650e-3, J = 1.1908e-2, |Θ| = 4.63e-5, α_min = 0.997025
+   [k2_eps2e-3] step 500/727, t = 18.56, M = 4.550162e-3, J = 5.1865e-3, |Θ| = 3.32e-5, α_min = 0.997381
+   [k2_eps2e-3] step 550/727, t = 20.42, M = 1.852362e-3, J = 2.8079e-3, |Θ| = 2.52e-5, α_min = 0.997620
+   [k2_eps2e-3] step 600/727, t = 22.28, M = 1.187355e-3, J = 1.2330e-4, |Θ| = 1.96e-5, α_min = 0.997832
+   [k2_eps2e-3] step 650/727, t = 24.13, M = 8.058895e-4, J = 1.1009e-3, |Θ| = 1.93e-5, α_min = 0.998103
+   [k2_eps2e-3] step 700/727, t = 25.99, M = 7.369717e-4, J = 1.0993e-3, |Θ| = 1.84e-5, α_min = 0.998411
+   [k2_eps2e-3] R = 8: E_rad = 2.7102e-5, J_rad = -4.4982e-6; caps: E = 5.7207e-6, J = 1.4122e-6
+   [k2_eps2e-3] R = 9: E_rad = 2.4116e-5, J_rad = 9.0578e-6; caps: E = 5.8303e-6, J = 3.3224e-6
+   [k2_eps2e-3] FFI ω₀ = 0.5, R = 8: E = 7.2050e-6, J = 3.3645e-6; caps: E = 3.3098e-6, J = 6.8657e-7
+   [k2_eps2e-3] FFI ω₀ = 0.5, R = 9: E = 7.5868e-6, J = 3.4510e-6; caps: E = 3.7080e-6, J = 9.0975e-7
+   [k2_eps2e-3] FFI ω₀ = 1, R = 8: E = 5.6963e-6, J = 1.4753e-6; caps: E = 2.6986e-6, J = 4.1506e-8
+   [k2_eps2e-3] FFI ω₀ = 1, R = 9: E = 5.9875e-6, J = 1.5276e-6; caps: E = 3.0080e-6, J = 1.3611e-7
+   [k2_eps2e-3] FFI ω₀ = 2, R = 8: E = 3.8331e-6, J = 8.8915e-7; caps: E = 1.7532e-6, J = 2.9230e-8
+   [k2_eps2e-3] FFI ω₀ = 2, R = 9: E = 3.9757e-6, J = 8.9751e-7; caps: E = 1.9352e-6, J = 6.6838e-8
+== k2_eps2e-3 done in 1098 s
+== k2_eps1e-2: n = 203, h = 0.1485, nonlinear, GPU
+   [k2_eps1e-2] n = 203, h = 0.1485, CTT iterations 8, M_ADM(data) = 5.949147e-2
+   [k2_eps1e-2] evolving on the GPU
+   [k2_eps1e-2] step 0/727, t = 0.00, M = 5.985517e-2, J = 5.5520e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [k2_eps1e-2] step 50/727, t = 1.86, M = 6.037553e-2, J = 5.6137e-2, |Θ| = 2.62e-4, α_min = 0.968992
+   [k2_eps1e-2] step 100/727, t = 3.71, M = 6.192380e-2, J = 5.6299e-2, |Θ| = 3.85e-4, α_min = 0.952252
+   [k2_eps1e-2] step 150/727, t = 5.57, M = 6.164596e-2, J = 5.5845e-2, |Θ| = 4.17e-4, α_min = 0.941936
+   [k2_eps1e-2] step 200/727, t = 7.43, M = 6.137453e-2, J = 5.6640e-2, |Θ| = 3.81e-4, α_min = 0.945718
+   [k2_eps1e-2] step 250/727, t = 9.28, M = 6.021779e-2, J = 5.5054e-2, |Θ| = 3.51e-4, α_min = 0.962465
+   [k2_eps1e-2] step 300/727, t = 11.14, M = 5.925600e-2, J = 5.4061e-2, |Θ| = 3.11e-4, α_min = 0.972848
+   [k2_eps1e-2] step 350/727, t = 13.00, M = 5.679184e-2, J = 5.9821e-2, |Θ| = 2.81e-4, α_min = 0.978894
+   [k2_eps1e-2] step 400/727, t = 14.85, M = 5.244064e-2, J = 5.6452e-2, |Θ| = 2.53e-4, α_min = 0.982837
+   [k2_eps1e-2] step 450/727, t = 16.71, M = 3.962799e-2, J = 4.9541e-2, |Θ| = 2.20e-4, α_min = 0.984913
+   [k2_eps1e-2] step 500/727, t = 18.56, M = 2.249935e-2, J = 4.0858e-2, |Θ| = 1.63e-4, α_min = 0.986703
+   [k2_eps1e-2] step 550/727, t = 20.42, M = 1.190532e-2, J = 2.5705e-2, |Θ| = 1.26e-4, α_min = 0.987925
+   [k2_eps1e-2] step 600/727, t = 22.28, M = 5.719316e-3, J = 6.7756e-3, |Θ| = 9.64e-5, α_min = 0.988964
+   [k2_eps1e-2] step 650/727, t = 24.13, M = 4.583433e-3, J = 1.8415e-3, |Θ| = 9.21e-5, α_min = 0.990073
+   [k2_eps1e-2] step 700/727, t = 25.99, M = 4.329337e-3, J = 1.4145e-3, |Θ| = 8.83e-5, α_min = 0.991740
+   [k2_eps1e-2] R = 8: E_rad = 7.3176e-4, J_rad = -1.9122e-4; caps: E = 1.3924e-4, J = 4.5304e-5
+   [k2_eps1e-2] R = 9: E_rad = 6.3066e-4, J_rad = 2.5159e-4; caps: E = 1.4276e-4, J = 8.4068e-5
+   [k2_eps1e-2] FFI ω₀ = 0.5, R = 8: E = 1.7808e-4, J = 7.0839e-5; caps: E = 8.2514e-5, J = 1.7574e-5
+   [k2_eps1e-2] FFI ω₀ = 0.5, R = 9: E = 1.8690e-4, J = 8.2245e-5; caps: E = 9.2298e-5, J = 2.2425e-5
+   [k2_eps1e-2] FFI ω₀ = 1, R = 8: E = 1.3858e-4, J = 3.2524e-5; caps: E = 6.6492e-5, J = 1.7176e-6
+   [k2_eps1e-2] FFI ω₀ = 1, R = 9: E = 1.4574e-4, J = 3.6563e-5; caps: E = 7.3988e-5, J = 4.0287e-6
+   [k2_eps1e-2] FFI ω₀ = 2, R = 8: E = 9.0962e-5, J = 2.0459e-5; caps: E = 4.2444e-5, J = 1.4832e-6
+   [k2_eps1e-2] FFI ω₀ = 2, R = 9: E = 9.4805e-5, J = 2.1511e-5; caps: E = 4.6794e-5, J = 2.5249e-6
+== k2_eps1e-2 done in 1165 s
+== k2_eps3e-2: n = 203, h = 0.1485, nonlinear, GPU
+   [k2_eps3e-2] n = 203, h = 0.1485, CTT iterations 11, M_ADM(data) = 1.754378e-1
+   [k2_eps3e-2] evolving on the GPU
+   [k2_eps3e-2] step 0/727, t = 0.00, M = 1.786090e-1, J = 1.6512e-1, |Θ| = 0.00e0, α_min = 1.000000
+   [k2_eps3e-2] step 50/727, t = 1.86, M = 1.802609e-1, J = 1.6705e-1, |Θ| = 5.84e-4, α_min = 0.913811
+   [k2_eps3e-2] step 100/727, t = 3.71, M = 1.852855e-1, J = 1.6759e-1, |Θ| = 7.38e-4, α_min = 0.869272
+   [k2_eps3e-2] step 150/727, t = 5.57, M = 1.848779e-1, J = 1.6706e-1, |Θ| = 8.31e-4, α_min = 0.838301
+   [k2_eps3e-2] step 200/727, t = 7.43, M = 1.845403e-1, J = 1.6908e-1, |Θ| = 7.88e-4, α_min = 0.839825
+   [k2_eps3e-2] step 250/727, t = 9.28, M = 1.814310e-1, J = 1.6561e-1, |Θ| = 7.88e-4, α_min = 0.875002
+   [k2_eps3e-2] step 300/727, t = 11.14, M = 1.778096e-1, J = 1.6791e-1, |Θ| = 7.66e-4, α_min = 0.913133
+   [k2_eps3e-2] step 350/727, t = 13.00, M = 1.701939e-1, J = 1.7818e-1, |Θ| = 7.40e-4, α_min = 0.933969
+   [k2_eps3e-2] step 400/727, t = 14.85, M = 1.577845e-1, J = 1.6219e-1, |Θ| = 7.01e-4, α_min = 0.945734
+   [k2_eps3e-2] step 450/727, t = 16.71, M = 1.377815e-1, J = 1.5534e-1, |Θ| = 6.49e-4, α_min = 0.952308
+   [k2_eps3e-2] step 500/727, t = 18.56, M = 8.808432e-2, J = 1.4641e-1, |Θ| = 5.39e-4, α_min = 0.957679
+   [k2_eps3e-2] step 550/727, t = 20.42, M = 4.862531e-2, J = 8.8221e-2, |Θ| = 4.16e-4, α_min = 0.961426
+   [k2_eps3e-2] step 600/727, t = 22.28, M = 2.399683e-2, J = 4.9065e-2, |Θ| = 3.19e-4, α_min = 0.964787
+   [k2_eps3e-2] step 650/727, t = 24.13, M = 2.212194e-2, J = 1.6205e-2, |Θ| = 2.56e-4, α_min = 0.966694
+   [k2_eps3e-2] step 700/727, t = 25.99, M = 1.787886e-2, J = 6.3904e-3, |Θ| = 2.45e-4, α_min = 0.971581
+   [k2_eps3e-2] R = 8: E_rad = 7.9593e-3, J_rad = 6.2211e-3; caps: E = 1.2113e-3, J = 6.0509e-4
+   [k2_eps3e-2] R = 9: E_rad = 6.8445e-3, J_rad = 4.3349e-3; caps: E = 1.2323e-3, J = 9.2752e-4
+   [k2_eps3e-2] FFI ω₀ = 0.5, R = 8: E = 1.5660e-3, J = 7.3441e-4; caps: E = 7.1879e-4, J = 1.6258e-4
+   [k2_eps3e-2] FFI ω₀ = 0.5, R = 9: E = 1.6416e-3, J = 8.0564e-4; caps: E = 7.9605e-4, J = 2.1055e-4
+   [k2_eps3e-2] FFI ω₀ = 1, R = 8: E = 1.1699e-3, J = 3.1763e-4; caps: E = 5.6215e-4, J = 3.0597e-5
+   [k2_eps3e-2] FFI ω₀ = 1, R = 9: E = 1.2266e-3, J = 3.4489e-4; caps: E = 6.1978e-4, J = 5.4732e-5
+   [k2_eps3e-2] FFI ω₀ = 2, R = 8: E = 7.3392e-4, J = 1.8301e-4; caps: E = 3.4540e-4, J = 3.0418e-5
+   [k2_eps3e-2] FFI ω₀ = 2, R = 9: E = 7.6345e-4, J = 1.9240e-4; caps: E = 3.7700e-4, J = 4.1517e-5
+== k2_eps3e-2 done in 1265 s
+== k2_eps1e-1: n = 203, h = 0.1485, nonlinear, GPU
+   [k2_eps1e-1] n = 203, h = 0.1485, CTT iterations 20, M_ADM(data) = 5.527093e-1
+   [k2_eps1e-1] evolving on the GPU
+   [k2_eps1e-1] step 0/727, t = 0.00, M = 5.844389e-1, J = 5.3523e-1, |Θ| = 0.00e0, α_min = 1.000000
+   [k2_eps1e-1] step 50/727, t = 1.86, M = 5.910164e-1, J = 5.4242e-1, |Θ| = 9.61e-4, α_min = 0.776854
+   [k2_eps1e-1] step 100/727, t = 3.71, M = 6.105900e-1, J = 5.4724e-1, |Θ| = 1.16e-3, α_min = 0.672542
+   [k2_eps1e-1] step 150/727, t = 5.57, M = 6.136730e-1, J = 5.5111e-1, |Θ| = 1.36e-3, α_min = 0.583626
+   [k2_eps1e-1] step 200/727, t = 7.43, M = 6.159861e-1, J = 5.6240e-1, |Θ| = 1.52e-3, α_min = 0.512451
+   [k2_eps1e-1] step 250/727, t = 9.28, M = 6.130360e-1, J = 5.6952e-1, |Θ| = 1.65e-3, α_min = 0.546786
+   [k2_eps1e-1] step 300/727, t = 11.14, M = 6.016383e-1, J = 5.7050e-1, |Θ| = 1.83e-3, α_min = 0.591733
+   [k2_eps1e-1] step 350/727, t = 13.00, M = 5.834946e-1, J = 6.2633e-1, |Θ| = 1.92e-3, α_min = 0.664529
+   [k2_eps1e-1] step 400/727, t = 14.85, M = 5.408164e-1, J = 6.2594e-1, |Θ| = 2.03e-3, α_min = 0.742250
+   [k2_eps1e-1] step 450/727, t = 16.71, M = 5.078521e-1, J = 5.7596e-1, |Θ| = 2.05e-3, α_min = 0.783586
+   [k2_eps1e-1] step 500/727, t = 18.56, M = 4.752916e-1, J = 5.2549e-1, |Θ| = 2.01e-3, α_min = 0.814967
+   [k2_eps1e-1] step 550/727, t = 20.42, M = 4.229676e-1, J = 5.3420e-1, |Θ| = 1.94e-3, α_min = 0.837511
+   [k2_eps1e-1] step 600/727, t = 22.28, M = 3.073045e-1, J = 4.5105e-1, |Θ| = 1.76e-3, α_min = 0.856115
+   [k2_eps1e-1] step 650/727, t = 24.13, M = 1.994743e-1, J = 3.3633e-1, |Θ| = 1.49e-3, α_min = 0.869810
+   [k2_eps1e-1] step 700/727, t = 25.99, M = 1.214717e-1, J = 1.5393e-1, |Θ| = 1.22e-3, α_min = 0.882950
+   [k2_eps1e-1] R = 8: E_rad = 1.4460e-1, J_rad = 1.5084e-1; caps: E = 1.3039e-2, J = 2.5973e-2
+   [k2_eps1e-1] R = 9: E_rad = 1.0331e-1, J_rad = 2.8124e-2; caps: E = 1.1981e-2, J = 1.8123e-2
+   [k2_eps1e-1] FFI ω₀ = 0.5, R = 8: E = 2.2086e-2, J = 1.4796e-3; caps: E = 7.0344e-3, J = 1.9217e-3
+   [k2_eps1e-1] FFI ω₀ = 0.5, R = 9: E = 2.0976e-2, J = 5.0729e-3; caps: E = 7.4766e-3, J = 2.5238e-3
+   [k2_eps1e-1] FFI ω₀ = 1, R = 8: E = 1.3383e-2, J = 2.5717e-3; caps: E = 4.9603e-3, J = 7.7156e-4
+   [k2_eps1e-1] FFI ω₀ = 1, R = 9: E = 1.3168e-2, J = 3.1703e-3; caps: E = 5.2641e-3, J = 1.0666e-3
+   [k2_eps1e-1] FFI ω₀ = 2, R = 8: E = 7.1660e-3, J = 1.9459e-3; caps: E = 2.6180e-3, J = 9.2102e-4
+   [k2_eps1e-1] FFI ω₀ = 2, R = 9: E = 7.1139e-3, J = 2.1267e-3; caps: E = 2.7420e-3, J = 1.0188e-3
+== k2_eps1e-1 done in 1562 s
+== lin_cp1_linear: n = 203, h = 0.1485, linear code
+   [lin_cp1_linear] linear: n = 203, h = 0.1485, consistent data (Poisson residual 1.0e-12)
+   [lin_cp1_linear] linear code on the GPU
+   [lin_cp1_linear] step 0/646, t = 0.00, M = 5.968907e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.996397
+   [lin_cp1_linear] time per step: metric 1.72 s, Weyl 0.01 s, diagnostics 0.45 s, RK4 0.00 s
+   [lin_cp1_linear] step 50/646, t = 1.86, M = 5.968907e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.993059
+   [lin_cp1_linear] time per step: metric 0.46 s, Weyl 0.00 s, diagnostics 0.31 s, RK4 0.00 s
+   [lin_cp1_linear] step 100/646, t = 3.71, M = 5.968950e-3, J = 5.5461e-3, |Θ| = 0.00e0, α_min = 0.989057
+   [lin_cp1_linear] time per step: metric 0.46 s, Weyl 0.00 s, diagnostics 0.31 s, RK4 0.00 s
+   [lin_cp1_linear] step 150/646, t = 5.57, M = 5.984235e-3, J = 5.7039e-3, |Θ| = 0.00e0, α_min = 0.989541
+   [lin_cp1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] step 200/646, t = 7.43, M = 6.019355e-3, J = 5.9311e-3, |Θ| = 0.00e0, α_min = 0.993349
+   [lin_cp1_linear] time per step: metric 0.46 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] step 250/646, t = 9.28, M = 5.956201e-3, J = 5.8129e-3, |Θ| = 0.00e0, α_min = 0.995002
+   [lin_cp1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] step 300/646, t = 11.14, M = 5.244268e-3, J = 5.3926e-3, |Θ| = 0.00e0, α_min = 0.996092
+   [lin_cp1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] step 350/646, t = 13.00, M = 2.579028e-3, J = 3.7122e-3, |Θ| = 0.00e0, α_min = 0.996614
+   [lin_cp1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] step 400/646, t = 14.85, M = 1.056508e-3, J = 7.6233e-4, |Θ| = 0.00e0, α_min = 0.997019
+   [lin_cp1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] step 450/646, t = 16.71, M = 4.039768e-4, J = 8.9895e-5, |Θ| = 0.00e0, α_min = 0.998102
+   [lin_cp1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] step 500/646, t = 18.56, M = 1.685101e-4, J = 2.4809e-5, |Θ| = 0.00e0, α_min = 0.998758
+   [lin_cp1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] step 550/646, t = 20.42, M = 1.015648e-4, J = -5.3334e-5, |Θ| = 0.00e0, α_min = 0.999026
+   [lin_cp1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] step 600/646, t = 22.28, M = 6.631602e-5, J = 1.4223e-4, |Θ| = 0.00e0, α_min = 0.999196
+   [lin_cp1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cp1_linear] R = 8: E_rad = 9.5819e-6, J_rad = 5.3996e-6; caps: E = 3.1057e-6, J = 2.1187e-6
+   [lin_cp1_linear] R = 9: E_rad = 8.7305e-6, J_rad = 5.3461e-6; caps: E = 3.0511e-6, J = 2.1341e-6
+   [lin_cp1_linear] FFI ω₀ = 0.5, R = 8: E = 3.9784e-6, J = 2.3879e-6; caps: E = 2.2349e-6, J = 8.8895e-7
+   [lin_cp1_linear] FFI ω₀ = 0.5, R = 9: E = 4.0449e-6, J = 2.3807e-6; caps: E = 2.3173e-6, J = 9.2951e-7
+   [lin_cp1_linear] FFI ω₀ = 1, R = 8: E = 3.4133e-6, J = 1.3785e-6; caps: E = 2.0016e-6, J = 4.6754e-7
+   [lin_cp1_linear] FFI ω₀ = 1, R = 9: E = 3.4815e-6, J = 1.3836e-6; caps: E = 2.0755e-6, J = 5.0693e-7
+   [lin_cp1_linear] FFI ω₀ = 2, R = 8: E = 2.4155e-6, J = 7.7201e-7; caps: E = 1.4336e-6, J = 2.2269e-7
+   [lin_cp1_linear] FFI ω₀ = 2, R = 9: E = 2.4687e-6, J = 7.9219e-7; caps: E = 1.4893e-6, J = 2.5538e-7
+== lin_cp1_linear done in 643 s
+== cp1_eps1e-6: n = 203, h = 0.1485, nonlinear, GPU
+   [cp1_eps1e-6] n = 203, h = 0.1485, CTT iterations 3, M_ADM(data) = 3.000813e-6
+   [cp1_eps1e-6] evolving on the GPU
+   [cp1_eps1e-6] step 0/646, t = 0.00, M = 3.000814e-6, J = 2.7888e-6, |Θ| = 0.00e0, α_min = 1.000000
+   [cp1_eps1e-6] step 50/646, t = 1.86, M = 3.000814e-6, J = 2.7888e-6, |Θ| = 7.24e-9, α_min = 0.999997
+   [cp1_eps1e-6] step 100/646, t = 3.71, M = 3.000746e-6, J = 2.7880e-6, |Θ| = 1.22e-8, α_min = 0.999995
+   [cp1_eps1e-6] step 150/646, t = 5.57, M = 3.020911e-6, J = 2.8658e-6, |Θ| = 1.10e-8, α_min = 0.999996
+   [cp1_eps1e-6] step 200/646, t = 7.43, M = 3.065397e-6, J = 2.9738e-6, |Θ| = 1.27e-8, α_min = 0.999998
+   [cp1_eps1e-6] step 250/646, t = 9.28, M = 3.047288e-6, J = 2.9097e-6, |Θ| = 1.32e-8, α_min = 0.999998
+   [cp1_eps1e-6] step 300/646, t = 11.14, M = 2.696695e-6, J = 2.6971e-6, |Θ| = 1.32e-8, α_min = 0.999999
+   [cp1_eps1e-6] step 350/646, t = 13.00, M = 1.328317e-6, J = 1.7323e-6, |Θ| = 9.95e-9, α_min = 0.999999
+   [cp1_eps1e-6] step 400/646, t = 14.85, M = 4.358559e-7, J = 3.0292e-7, |Θ| = 3.86e-9, α_min = 0.999999
+   [cp1_eps1e-6] step 450/646, t = 16.71, M = 4.795269e-8, J = 7.4256e-8, |Θ| = 2.76e-9, α_min = 0.999999
+   [cp1_eps1e-6] step 500/646, t = 18.56, M = -9.928883e-8, J = 5.7709e-10, |Θ| = 3.60e-9, α_min = 0.999999
+   [cp1_eps1e-6] step 550/646, t = 20.42, M = -1.215898e-7, J = 1.5929e-8, |Θ| = 4.39e-9, α_min = 1.000000
+   [cp1_eps1e-6] step 600/646, t = 22.28, M = -9.318758e-8, J = 6.4284e-8, |Θ| = 4.81e-9, α_min = 1.000000
+   [cp1_eps1e-6] R = 8: E_rad = 2.3773e-12, J_rad = 1.5579e-12; caps: E = 7.8359e-13, J = 6.0174e-13
+   [cp1_eps1e-6] R = 9: E_rad = 2.1682e-12, J_rad = 1.5516e-12; caps: E = 7.6925e-13, J = 6.1330e-13
+   [cp1_eps1e-6] FFI ω₀ = 0.5, R = 8: E = 1.0119e-12, J = 5.8059e-13; caps: E = 5.6898e-13, J = 2.1431e-13
+   [cp1_eps1e-6] FFI ω₀ = 0.5, R = 9: E = 1.0276e-12, J = 5.8357e-13; caps: E = 5.8884e-13, J = 2.2717e-13
+   [cp1_eps1e-6] FFI ω₀ = 1, R = 8: E = 8.7208e-13, J = 3.3531e-13; caps: E = 5.1158e-13, J = 1.1178e-13
+   [cp1_eps1e-6] FFI ω₀ = 1, R = 9: E = 8.8829e-13, J = 3.3884e-13; caps: E = 5.2947e-13, J = 1.2283e-13
+   [cp1_eps1e-6] FFI ω₀ = 2, R = 8: E = 6.1909e-13, J = 1.9089e-13; caps: E = 3.6756e-13, J = 5.4422e-14
+   [cp1_eps1e-6] FFI ω₀ = 2, R = 9: E = 6.3160e-13, J = 1.9677e-13; caps: E = 3.8098e-13, J = 6.2960e-14
+== cp1_eps1e-6 done in 903 s
+== cp1_eps2e-3: n = 203, h = 0.1485, nonlinear, GPU
+   [cp1_eps2e-3] n = 203, h = 0.1485, CTT iterations 5, M_ADM(data) = 5.962530e-3
+   [cp1_eps2e-3] evolving on the GPU
+   [cp1_eps2e-3] step 0/646, t = 0.00, M = 5.967729e-3, J = 5.5436e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [cp1_eps2e-3] step 50/646, t = 1.86, M = 5.968340e-3, J = 5.5440e-3, |Θ| = 1.41e-5, α_min = 0.994788
+   [cp1_eps2e-3] step 100/646, t = 3.71, M = 5.969599e-3, J = 5.5447e-3, |Θ| = 2.40e-5, α_min = 0.990083
+   [cp1_eps2e-3] step 150/646, t = 5.57, M = 6.010543e-3, J = 5.7015e-3, |Θ| = 2.15e-5, α_min = 0.992641
+   [cp1_eps2e-3] step 200/646, t = 7.43, M = 6.097715e-3, J = 5.9235e-3, |Θ| = 2.50e-5, α_min = 0.995605
+   [cp1_eps2e-3] step 250/646, t = 9.28, M = 6.058924e-3, J = 5.8113e-3, |Θ| = 2.60e-5, α_min = 0.996865
+   [cp1_eps2e-3] step 300/646, t = 11.14, M = 5.403237e-3, J = 5.4054e-3, |Θ| = 2.62e-5, α_min = 0.997551
+   [cp1_eps2e-3] step 350/646, t = 13.00, M = 2.720416e-3, J = 3.5579e-3, |Θ| = 2.00e-5, α_min = 0.997946
+   [cp1_eps2e-3] step 400/646, t = 14.85, M = 8.902367e-4, J = 6.5897e-4, |Θ| = 7.96e-6, α_min = 0.998247
+   [cp1_eps2e-3] step 450/646, t = 16.71, M = 1.147846e-4, J = 1.4782e-4, |Θ| = 5.49e-6, α_min = 0.998584
+   [cp1_eps2e-3] step 500/646, t = 18.56, M = -1.890986e-4, J = -7.4069e-6, |Θ| = 7.11e-6, α_min = 0.998913
+   [cp1_eps2e-3] step 550/646, t = 20.42, M = -2.393490e-4, J = 2.7228e-5, |Θ| = 8.70e-6, α_min = 0.999098
+   [cp1_eps2e-3] step 600/646, t = 22.28, M = -1.846445e-4, J = 1.2785e-4, |Θ| = 9.52e-6, α_min = 0.999229
+   [cp1_eps2e-3] R = 8: E_rad = 9.4760e-6, J_rad = 6.2572e-6; caps: E = 3.0855e-6, J = 2.3973e-6
+   [cp1_eps2e-3] R = 9: E_rad = 8.6294e-6, J_rad = 6.2274e-6; caps: E = 3.0290e-6, J = 2.4437e-6
+   [cp1_eps2e-3] FFI ω₀ = 0.5, R = 8: E = 3.9940e-6, J = 2.3129e-6; caps: E = 2.2441e-6, J = 8.5911e-7
+   [cp1_eps2e-3] FFI ω₀ = 0.5, R = 9: E = 4.0534e-6, J = 2.3264e-6; caps: E = 2.3207e-6, J = 9.1001e-7
+   [cp1_eps2e-3] FFI ω₀ = 1, R = 8: E = 3.4378e-6, J = 1.3352e-6; caps: E = 2.0152e-6, J = 4.5028e-7
+   [cp1_eps2e-3] FFI ω₀ = 1, R = 9: E = 3.4996e-6, J = 1.3502e-6; caps: E = 2.0841e-6, J = 4.9421e-7
+   [cp1_eps2e-3] FFI ω₀ = 2, R = 8: E = 2.4348e-6, J = 7.5783e-7; caps: E = 1.4441e-6, J = 2.1957e-7
+   [cp1_eps2e-3] FFI ω₀ = 2, R = 9: E = 2.4826e-6, J = 7.8121e-7; caps: E = 1.4956e-6, J = 2.5338e-7
+== cp1_eps2e-3 done in 967 s
+== cp1_eps1e-2: n = 203, h = 0.1485, nonlinear, GPU
+   [cp1_eps1e-2] n = 203, h = 0.1485, CTT iterations 7, M_ADM(data) = 2.984710e-2
+   [cp1_eps1e-2] evolving on the GPU
+   [cp1_eps1e-2] step 0/646, t = 0.00, M = 2.997748e-2, J = 2.7798e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [cp1_eps1e-2] step 50/646, t = 1.86, M = 2.999275e-2, J = 2.7809e-2, |Θ| = 6.61e-5, α_min = 0.974589
+   [cp1_eps1e-2] step 100/646, t = 3.71, M = 3.002694e-2, J = 2.7855e-2, |Θ| = 1.13e-4, α_min = 0.951776
+   [cp1_eps1e-2] step 150/646, t = 5.57, M = 3.024978e-2, J = 2.8687e-2, |Θ| = 1.01e-4, α_min = 0.962110
+   [cp1_eps1e-2] step 200/646, t = 7.43, M = 3.066607e-2, J = 2.9934e-2, |Θ| = 1.20e-4, α_min = 0.977518
+   [cp1_eps1e-2] step 250/646, t = 9.28, M = 3.041620e-2, J = 2.9681e-2, |Θ| = 1.26e-4, α_min = 0.984042
+   [cp1_eps1e-2] step 300/646, t = 11.14, M = 2.780103e-2, J = 2.7902e-2, |Θ| = 1.28e-4, α_min = 0.987531
+   [cp1_eps1e-2] step 350/646, t = 13.00, M = 1.528372e-2, J = 2.0390e-2, |Θ| = 1.05e-4, α_min = 0.989498
+   [cp1_eps1e-2] step 400/646, t = 14.85, M = 4.980585e-3, J = 4.3164e-3, |Θ| = 4.71e-5, α_min = 0.991025
+   [cp1_eps1e-2] step 450/646, t = 16.71, M = 1.019091e-3, J = 7.6154e-4, |Θ| = 2.81e-5, α_min = 0.992600
+   [cp1_eps1e-2] step 500/646, t = 18.56, M = -7.705359e-4, J = -2.0130e-4, |Θ| = 3.48e-5, α_min = 0.994374
+   [cp1_eps1e-2] step 550/646, t = 20.42, M = -1.152654e-3, J = 1.1896e-4, |Θ| = 4.30e-5, α_min = 0.995364
+   [cp1_eps1e-2] step 600/646, t = 22.28, M = -9.137532e-4, J = 6.3902e-4, |Θ| = 4.70e-5, α_min = 0.996062
+   [cp1_eps1e-2] R = 8: E_rad = 2.4722e-4, J_rad = 1.7026e-4; caps: E = 7.6608e-5, J = 6.2413e-5
+   [cp1_eps1e-2] R = 9: E_rad = 2.2392e-4, J_rad = 1.6760e-4; caps: E = 7.5178e-5, J = 6.3535e-5
+   [cp1_eps1e-2] FFI ω₀ = 0.5, R = 8: E = 1.0003e-4, J = 6.0454e-5; caps: E = 5.5993e-5, J = 2.2893e-5
+   [cp1_eps1e-2] FFI ω₀ = 0.5, R = 9: E = 1.0128e-4, J = 6.0853e-5; caps: E = 5.7734e-5, J = 2.4177e-5
+   [cp1_eps1e-2] FFI ω₀ = 1, R = 8: E = 8.5620e-5, J = 3.4813e-5; caps: E = 5.0020e-5, J = 1.2230e-5
+   [cp1_eps1e-2] FFI ω₀ = 1, R = 9: E = 8.6955e-5, J = 3.5245e-5; caps: E = 5.1571e-5, J = 1.3358e-5
+   [cp1_eps1e-2] FFI ω₀ = 2, R = 8: E = 6.0067e-5, J = 1.9450e-5; caps: E = 3.5464e-5, J = 5.9836e-6
+   [cp1_eps1e-2] FFI ω₀ = 2, R = 9: E = 6.1121e-5, J = 2.0039e-5; caps: E = 3.6620e-5, J = 6.8397e-6
+== cp1_eps1e-2 done in 1033 s
+== cp1_eps3e-2: n = 203, h = 0.1485, nonlinear, GPU
+   [cp1_eps3e-2] n = 203, h = 0.1485, CTT iterations 10, M_ADM(data) = 8.858044e-2
+   [cp1_eps3e-2] evolving on the GPU
+   [cp1_eps3e-2] step 0/646, t = 0.00, M = 8.973107e-2, J = 8.2869e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [cp1_eps3e-2] step 50/646, t = 1.86, M = 8.986481e-2, J = 8.2962e-2, |Θ| = 1.69e-4, α_min = 0.928504
+   [cp1_eps3e-2] step 100/646, t = 3.71, M = 9.016805e-2, J = 8.3398e-2, |Θ| = 2.91e-4, α_min = 0.866759
+   [cp1_eps3e-2] step 150/646, t = 5.57, M = 9.096416e-2, J = 8.6242e-2, |Θ| = 2.61e-4, α_min = 0.880872
+   [cp1_eps3e-2] step 200/646, t = 7.43, M = 9.213310e-2, J = 9.0713e-2, |Θ| = 3.25e-4, α_min = 0.929495
+   [cp1_eps3e-2] step 250/646, t = 9.28, M = 9.103756e-2, J = 9.2163e-2, |Θ| = 3.50e-4, α_min = 0.950504
+   [cp1_eps3e-2] step 300/646, t = 11.14, M = 8.585752e-2, J = 8.7028e-2, |Θ| = 3.62e-4, α_min = 0.960860
+   [cp1_eps3e-2] step 350/646, t = 13.00, M = 5.830899e-2, J = 7.2778e-2, |Θ| = 3.38e-4, α_min = 0.966899
+   [cp1_eps3e-2] step 400/646, t = 14.85, M = 2.106525e-2, J = 2.4506e-2, |Θ| = 1.98e-4, α_min = 0.971561
+   [cp1_eps3e-2] step 450/646, t = 16.71, M = 7.662611e-3, J = 2.2135e-3, |Θ| = 9.46e-5, α_min = 0.975666
+   [cp1_eps3e-2] step 500/646, t = 18.56, M = -7.029018e-4, J = -1.2125e-3, |Θ| = 9.96e-5, α_min = 0.981607
+   [cp1_eps3e-2] step 550/646, t = 20.42, M = -2.883019e-3, J = 3.6192e-4, |Θ| = 1.23e-4, α_min = 0.985214
+   [cp1_eps3e-2] step 600/646, t = 22.28, M = -2.515603e-3, J = 1.0775e-3, |Θ| = 1.35e-4, α_min = 0.987654
+   [cp1_eps3e-2] R = 8: E_rad = 2.4777e-3, J_rad = 1.8825e-3; caps: E = 6.6676e-4, J = 6.1076e-4
+   [cp1_eps3e-2] R = 9: E_rad = 2.2121e-3, J_rad = 1.7527e-3; caps: E = 6.5137e-4, J = 6.1148e-4
+   [cp1_eps3e-2] FFI ω₀ = 0.5, R = 8: E = 8.8825e-4, J = 6.0538e-4; caps: E = 4.8774e-4, J = 2.3473e-4
+   [cp1_eps3e-2] FFI ω₀ = 0.5, R = 9: E = 8.9377e-4, J = 6.0533e-4; caps: E = 4.9896e-4, J = 2.4567e-4
+   [cp1_eps3e-2] FFI ω₀ = 1, R = 8: E = 7.4500e-4, J = 3.4492e-4; caps: E = 4.2940e-4, J = 1.3036e-4
+   [cp1_eps3e-2] FFI ω₀ = 1, R = 9: E = 7.5210e-4, J = 3.4794e-4; caps: E = 4.3935e-4, J = 1.4054e-4
+   [cp1_eps3e-2] FFI ω₀ = 2, R = 8: E = 5.0999e-4, J = 1.8260e-4; caps: E = 2.9640e-4, J = 6.3469e-5
+   [cp1_eps3e-2] FFI ω₀ = 2, R = 9: E = 5.1626e-4, J = 1.8725e-4; caps: E = 3.0377e-4, J = 7.1053e-5
+== cp1_eps3e-2 done in 1134 s
+== cp1_eps1e-1: n = 203, h = 0.1485, nonlinear, GPU
+   [cp1_eps1e-1] n = 203, h = 0.1485, CTT iterations 17, M_ADM(data) = 2.844629e-1
+   [cp1_eps1e-1] evolving on the GPU
+   [cp1_eps1e-1] step 0/646, t = 0.00, M = 2.964026e-1, J = 2.7051e-1, |Θ| = 0.00e0, α_min = 1.000000
+   [cp1_eps1e-1] step 50/646, t = 1.86, M = 2.977581e-1, J = 2.7151e-1, |Θ| = 3.78e-4, α_min = 0.802329
+   [cp1_eps1e-1] step 100/646, t = 3.71, M = 3.008380e-1, J = 2.7527e-1, |Θ| = 6.23e-4, α_min = 0.653293
+   [cp1_eps1e-1] step 150/646, t = 5.57, M = 3.048684e-1, J = 2.8873e-1, |Θ| = 7.27e-4, α_min = 0.606551
+   [cp1_eps1e-1] step 200/646, t = 7.43, M = 3.096868e-1, J = 3.0535e-1, |Θ| = 7.52e-4, α_min = 0.720526
+   [cp1_eps1e-1] step 250/646, t = 9.28, M = 3.049239e-1, J = 3.2692e-1, |Θ| = 8.99e-4, α_min = 0.799833
+   [cp1_eps1e-1] step 300/646, t = 11.14, M = 2.903051e-1, J = 3.1660e-1, |Θ| = 9.68e-4, α_min = 0.841398
+   [cp1_eps1e-1] step 350/646, t = 13.00, M = 2.728296e-1, J = 2.9900e-1, |Θ| = 1.02e-3, α_min = 0.862423
+   [cp1_eps1e-1] step 400/646, t = 14.85, M = 1.958215e-1, J = 2.4688e-1, |Θ| = 9.59e-4, α_min = 0.879068
+   [cp1_eps1e-1] step 450/646, t = 16.71, M = 9.541878e-2, J = 1.1708e-1, |Θ| = 6.97e-4, α_min = 0.891221
+   [cp1_eps1e-1] step 500/646, t = 18.56, M = 4.986347e-2, J = -1.7782e-2, |Θ| = 3.54e-4, α_min = 0.905323
+   [cp1_eps1e-1] step 550/646, t = 20.42, M = 8.264369e-3, J = -8.0789e-3, |Θ| = 3.08e-4, α_min = 0.929732
+   [cp1_eps1e-1] step 600/646, t = 22.28, M = -3.154422e-3, J = -2.9850e-3, |Θ| = 3.66e-4, α_min = 0.948636
+   [cp1_eps1e-1] R = 8: E_rad = 4.9253e-2, J_rad = 3.7765e-2; caps: E = 6.7167e-3, J = 9.0964e-3
+   [cp1_eps1e-1] R = 9: E_rad = 4.0125e-2, J_rad = 3.2105e-2; caps: E = 6.3074e-3, J = 8.0298e-3
+   [cp1_eps1e-1] FFI ω₀ = 0.5, R = 8: E = 1.1499e-2, J = 1.0549e-2; caps: E = 4.8099e-3, J = 3.6512e-3
+   [cp1_eps1e-1] FFI ω₀ = 0.5, R = 9: E = 1.1108e-2, J = 1.0351e-2; caps: E = 4.7887e-3, J = 3.7010e-3
+   [cp1_eps1e-1] FFI ω₀ = 1, R = 8: E = 8.3087e-3, J = 4.7865e-3; caps: E = 4.0542e-3, J = 1.9277e-3
+   [cp1_eps1e-1] FFI ω₀ = 1, R = 9: E = 8.1640e-3, J = 4.7115e-3; caps: E = 4.0457e-3, J = 2.0039e-3
+   [cp1_eps1e-1] FFI ω₀ = 2, R = 8: E = 5.0331e-3, J = 2.0881e-3; caps: E = 2.5147e-3, J = 9.8871e-4
+   [cp1_eps1e-1] FFI ω₀ = 2, R = 9: E = 4.9929e-3, J = 2.0880e-3; caps: E = 2.5114e-3, J = 1.0515e-3
+== cp1_eps1e-1 done in 1365 s
+== lin_cm1_linear: n = 203, h = 0.1485, linear code
+   [lin_cm1_linear] linear: n = 203, h = 0.1485, consistent data (Poisson residual 1.0e-12)
+   [lin_cm1_linear] linear code on the GPU
+   [lin_cm1_linear] step 0/646, t = 0.00, M = 5.968907e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.996397
+   [lin_cm1_linear] time per step: metric 1.72 s, Weyl 0.01 s, diagnostics 0.45 s, RK4 0.00 s
+   [lin_cm1_linear] step 50/646, t = 1.86, M = 5.968907e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.993059
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.31 s, RK4 0.00 s
+   [lin_cm1_linear] step 100/646, t = 3.71, M = 5.968950e-3, J = 5.5461e-3, |Θ| = 0.00e0, α_min = 0.989057
+   [lin_cm1_linear] time per step: metric 0.46 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 150/646, t = 5.57, M = 5.984235e-3, J = 5.7039e-3, |Θ| = 0.00e0, α_min = 0.989541
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 200/646, t = 7.43, M = 6.019355e-3, J = 5.9311e-3, |Θ| = 0.00e0, α_min = 0.993349
+   [lin_cm1_linear] time per step: metric 0.46 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 250/646, t = 9.28, M = 5.956201e-3, J = 5.8129e-3, |Θ| = 0.00e0, α_min = 0.995002
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 300/646, t = 11.14, M = 5.244268e-3, J = 5.3926e-3, |Θ| = 0.00e0, α_min = 0.996092
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 350/646, t = 13.00, M = 2.579028e-3, J = 3.7122e-3, |Θ| = 0.00e0, α_min = 0.996614
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 400/646, t = 14.85, M = 1.056508e-3, J = 7.6233e-4, |Θ| = 0.00e0, α_min = 0.997019
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 450/646, t = 16.71, M = 4.039768e-4, J = 8.9895e-5, |Θ| = 0.00e0, α_min = 0.998102
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 500/646, t = 18.56, M = 1.685101e-4, J = 2.4809e-5, |Θ| = 0.00e0, α_min = 0.998758
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 550/646, t = 20.42, M = 1.015648e-4, J = -5.3334e-5, |Θ| = 0.00e0, α_min = 0.999026
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] step 600/646, t = 22.28, M = 6.631602e-5, J = 1.4223e-4, |Θ| = 0.00e0, α_min = 0.999196
+   [lin_cm1_linear] time per step: metric 0.45 s, Weyl 0.00 s, diagnostics 0.30 s, RK4 0.00 s
+   [lin_cm1_linear] R = 8: E_rad = 9.5819e-6, J_rad = 5.3996e-6; caps: E = 3.1057e-6, J = 2.1187e-6
+   [lin_cm1_linear] R = 9: E_rad = 8.7305e-6, J_rad = 5.3461e-6; caps: E = 3.0511e-6, J = 2.1341e-6
+   [lin_cm1_linear] FFI ω₀ = 0.5, R = 8: E = 3.9785e-6, J = 2.3809e-6; caps: E = 2.2349e-6, J = 8.8808e-7
+   [lin_cm1_linear] FFI ω₀ = 0.5, R = 9: E = 4.0449e-6, J = 2.3764e-6; caps: E = 2.3173e-6, J = 9.2897e-7
+   [lin_cm1_linear] FFI ω₀ = 1, R = 8: E = 3.4133e-6, J = 1.3776e-6; caps: E = 2.0016e-6, J = 4.6744e-7
+   [lin_cm1_linear] FFI ω₀ = 1, R = 9: E = 3.4816e-6, J = 1.3830e-6; caps: E = 2.0755e-6, J = 5.0687e-7
+   [lin_cm1_linear] FFI ω₀ = 2, R = 8: E = 2.4155e-6, J = 7.7190e-7; caps: E = 1.4336e-6, J = 2.2267e-7
+   [lin_cm1_linear] FFI ω₀ = 2, R = 9: E = 2.4687e-6, J = 7.9212e-7; caps: E = 1.4893e-6, J = 2.5537e-7
+== lin_cm1_linear done in 644 s
+== cm1_eps1e-6: n = 203, h = 0.1485, nonlinear, GPU
+   [cm1_eps1e-6] n = 203, h = 0.1485, CTT iterations 3, M_ADM(data) = 3.000813e-6
+   [cm1_eps1e-6] evolving on the GPU
+   [cm1_eps1e-6] step 0/646, t = 0.00, M = 3.000814e-6, J = 2.7888e-6, |Θ| = 0.00e0, α_min = 1.000000
+   [cm1_eps1e-6] step 50/646, t = 1.86, M = 3.000814e-6, J = 2.7888e-6, |Θ| = 7.24e-9, α_min = 0.999997
+   [cm1_eps1e-6] step 100/646, t = 3.71, M = 3.000746e-6, J = 2.7880e-6, |Θ| = 1.22e-8, α_min = 0.999995
+   [cm1_eps1e-6] step 150/646, t = 5.57, M = 3.020911e-6, J = 2.8658e-6, |Θ| = 1.10e-8, α_min = 0.999996
+   [cm1_eps1e-6] step 200/646, t = 7.43, M = 3.065397e-6, J = 2.9738e-6, |Θ| = 1.27e-8, α_min = 0.999998
+   [cm1_eps1e-6] step 250/646, t = 9.28, M = 3.047288e-6, J = 2.9097e-6, |Θ| = 1.32e-8, α_min = 0.999998
+   [cm1_eps1e-6] step 300/646, t = 11.14, M = 2.696695e-6, J = 2.6971e-6, |Θ| = 1.32e-8, α_min = 0.999999
+   [cm1_eps1e-6] step 350/646, t = 13.00, M = 1.328317e-6, J = 1.7323e-6, |Θ| = 9.95e-9, α_min = 0.999999
+   [cm1_eps1e-6] step 400/646, t = 14.85, M = 4.358559e-7, J = 3.0292e-7, |Θ| = 3.86e-9, α_min = 0.999999
+   [cm1_eps1e-6] step 450/646, t = 16.71, M = 4.795268e-8, J = 7.4256e-8, |Θ| = 2.76e-9, α_min = 0.999999
+   [cm1_eps1e-6] step 500/646, t = 18.56, M = -9.928884e-8, J = 5.7708e-10, |Θ| = 3.60e-9, α_min = 0.999999
+   [cm1_eps1e-6] step 550/646, t = 20.42, M = -1.215898e-7, J = 1.5929e-8, |Θ| = 4.39e-9, α_min = 1.000000
+   [cm1_eps1e-6] step 600/646, t = 22.28, M = -9.318758e-8, J = 6.4284e-8, |Θ| = 4.81e-9, α_min = 1.000000
+   [cm1_eps1e-6] R = 8: E_rad = 2.3773e-12, J_rad = 1.5579e-12; caps: E = 7.8359e-13, J = 6.0174e-13
+   [cm1_eps1e-6] R = 9: E_rad = 2.1682e-12, J_rad = 1.5516e-12; caps: E = 7.6925e-13, J = 6.1330e-13
+   [cm1_eps1e-6] FFI ω₀ = 0.5, R = 8: E = 1.0119e-12, J = 5.7846e-13; caps: E = 5.6898e-13, J = 2.1393e-13
+   [cm1_eps1e-6] FFI ω₀ = 0.5, R = 9: E = 1.0276e-12, J = 5.8223e-13; caps: E = 5.8884e-13, J = 2.2694e-13
+   [cm1_eps1e-6] FFI ω₀ = 1, R = 8: E = 8.7208e-13, J = 3.3505e-13; caps: E = 5.1158e-13, J = 1.1174e-13
+   [cm1_eps1e-6] FFI ω₀ = 1, R = 9: E = 8.8829e-13, J = 3.3868e-13; caps: E = 5.2947e-13, J = 1.2281e-13
+   [cm1_eps1e-6] FFI ω₀ = 2, R = 8: E = 6.1909e-13, J = 1.9086e-13; caps: E = 3.6756e-13, J = 5.4416e-14
+   [cm1_eps1e-6] FFI ω₀ = 2, R = 9: E = 6.3160e-13, J = 1.9675e-13; caps: E = 3.8098e-13, J = 6.2956e-14
+== cm1_eps1e-6 done in 900 s
+== cm1_eps2e-3: n = 203, h = 0.1485, nonlinear, GPU
+   [cm1_eps2e-3] n = 203, h = 0.1485, CTT iterations 5, M_ADM(data) = 5.962530e-3
+   [cm1_eps2e-3] evolving on the GPU
+   [cm1_eps2e-3] step 0/646, t = 0.00, M = 5.967729e-3, J = 5.5436e-3, |Θ| = 0.00e0, α_min = 1.000000
+   [cm1_eps2e-3] step 50/646, t = 1.86, M = 5.968340e-3, J = 5.5440e-3, |Θ| = 1.41e-5, α_min = 0.994788
+   [cm1_eps2e-3] step 100/646, t = 3.71, M = 5.969599e-3, J = 5.5447e-3, |Θ| = 2.40e-5, α_min = 0.990083
+   [cm1_eps2e-3] step 150/646, t = 5.57, M = 6.010543e-3, J = 5.7015e-3, |Θ| = 2.15e-5, α_min = 0.992641
+   [cm1_eps2e-3] step 200/646, t = 7.43, M = 6.097715e-3, J = 5.9235e-3, |Θ| = 2.50e-5, α_min = 0.995605
+   [cm1_eps2e-3] step 250/646, t = 9.28, M = 6.058924e-3, J = 5.8113e-3, |Θ| = 2.60e-5, α_min = 0.996865
+   [cm1_eps2e-3] step 300/646, t = 11.14, M = 5.403237e-3, J = 5.4054e-3, |Θ| = 2.62e-5, α_min = 0.997551
+   [cm1_eps2e-3] step 350/646, t = 13.00, M = 2.720416e-3, J = 3.5579e-3, |Θ| = 2.00e-5, α_min = 0.997946
+   [cm1_eps2e-3] step 400/646, t = 14.85, M = 8.902367e-4, J = 6.5897e-4, |Θ| = 7.96e-6, α_min = 0.998247
+   [cm1_eps2e-3] step 450/646, t = 16.71, M = 1.147846e-4, J = 1.4782e-4, |Θ| = 5.49e-6, α_min = 0.998584
+   [cm1_eps2e-3] step 500/646, t = 18.56, M = -1.890986e-4, J = -7.4069e-6, |Θ| = 7.11e-6, α_min = 0.998913
+   [cm1_eps2e-3] step 550/646, t = 20.42, M = -2.393490e-4, J = 2.7228e-5, |Θ| = 8.70e-6, α_min = 0.999098
+   [cm1_eps2e-3] step 600/646, t = 22.28, M = -1.846445e-4, J = 1.2785e-4, |Θ| = 9.52e-6, α_min = 0.999229
+   [cm1_eps2e-3] R = 8: E_rad = 9.4760e-6, J_rad = 6.2572e-6; caps: E = 3.0855e-6, J = 2.3973e-6
+   [cm1_eps2e-3] R = 9: E_rad = 8.6294e-6, J_rad = 6.2274e-6; caps: E = 3.0290e-6, J = 2.4437e-6
+   [cm1_eps2e-3] FFI ω₀ = 0.5, R = 8: E = 3.9940e-6, J = 2.3057e-6; caps: E = 2.2441e-6, J = 8.5739e-7
+   [cm1_eps2e-3] FFI ω₀ = 0.5, R = 9: E = 4.0534e-6, J = 2.3217e-6; caps: E = 2.3207e-6, J = 9.0885e-7
+   [cm1_eps2e-3] FFI ω₀ = 1, R = 8: E = 3.4378e-6, J = 1.3343e-6; caps: E = 2.0152e-6, J = 4.5007e-7
+   [cm1_eps2e-3] FFI ω₀ = 1, R = 9: E = 3.4996e-6, J = 1.3496e-6; caps: E = 2.0841e-6, J = 4.9408e-7
+   [cm1_eps2e-3] FFI ω₀ = 2, R = 8: E = 2.4348e-6, J = 7.5772e-7; caps: E = 1.4441e-6, J = 2.1954e-7
+   [cm1_eps2e-3] FFI ω₀ = 2, R = 9: E = 2.4826e-6, J = 7.8114e-7; caps: E = 1.4956e-6, J = 2.5336e-7
+== cm1_eps2e-3 done in 967 s
+== cm1_eps1e-2: n = 203, h = 0.1485, nonlinear, GPU
+   [cm1_eps1e-2] n = 203, h = 0.1485, CTT iterations 7, M_ADM(data) = 2.984710e-2
+   [cm1_eps1e-2] evolving on the GPU
+   [cm1_eps1e-2] step 0/646, t = 0.00, M = 2.997748e-2, J = 2.7798e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [cm1_eps1e-2] step 50/646, t = 1.86, M = 2.999275e-2, J = 2.7809e-2, |Θ| = 6.61e-5, α_min = 0.974589
+   [cm1_eps1e-2] step 100/646, t = 3.71, M = 3.002694e-2, J = 2.7855e-2, |Θ| = 1.13e-4, α_min = 0.951776
+   [cm1_eps1e-2] step 150/646, t = 5.57, M = 3.024978e-2, J = 2.8687e-2, |Θ| = 1.01e-4, α_min = 0.962110
+   [cm1_eps1e-2] step 200/646, t = 7.43, M = 3.066607e-2, J = 2.9934e-2, |Θ| = 1.20e-4, α_min = 0.977518
+   [cm1_eps1e-2] step 250/646, t = 9.28, M = 3.041620e-2, J = 2.9681e-2, |Θ| = 1.26e-4, α_min = 0.984042
+   [cm1_eps1e-2] step 300/646, t = 11.14, M = 2.780103e-2, J = 2.7902e-2, |Θ| = 1.28e-4, α_min = 0.987531
+   [cm1_eps1e-2] step 350/646, t = 13.00, M = 1.528372e-2, J = 2.0390e-2, |Θ| = 1.05e-4, α_min = 0.989498
+   [cm1_eps1e-2] step 400/646, t = 14.85, M = 4.980585e-3, J = 4.3164e-3, |Θ| = 4.71e-5, α_min = 0.991025
+   [cm1_eps1e-2] step 450/646, t = 16.71, M = 1.019091e-3, J = 7.6154e-4, |Θ| = 2.81e-5, α_min = 0.992600
+   [cm1_eps1e-2] step 500/646, t = 18.56, M = -7.705359e-4, J = -2.0130e-4, |Θ| = 3.48e-5, α_min = 0.994374
+   [cm1_eps1e-2] step 550/646, t = 20.42, M = -1.152654e-3, J = 1.1896e-4, |Θ| = 4.30e-5, α_min = 0.995364
+   [cm1_eps1e-2] step 600/646, t = 22.28, M = -9.137532e-4, J = 6.3902e-4, |Θ| = 4.70e-5, α_min = 0.996062
+   [cm1_eps1e-2] R = 8: E_rad = 2.4722e-4, J_rad = 1.7026e-4; caps: E = 7.6608e-5, J = 6.2413e-5
+   [cm1_eps1e-2] R = 9: E_rad = 2.2392e-4, J_rad = 1.6760e-4; caps: E = 7.5178e-5, J = 6.3535e-5
+   [cm1_eps1e-2] FFI ω₀ = 0.5, R = 8: E = 1.0003e-4, J = 6.0367e-5; caps: E = 5.5993e-5, J = 2.2831e-5
+   [cm1_eps1e-2] FFI ω₀ = 0.5, R = 9: E = 1.0128e-4, J = 6.0784e-5; caps: E = 5.7734e-5, J = 2.4124e-5
+   [cm1_eps1e-2] FFI ω₀ = 1, R = 8: E = 8.5620e-5, J = 3.4803e-5; caps: E = 5.0020e-5, J = 1.2222e-5
+   [cm1_eps1e-2] FFI ω₀ = 1, R = 9: E = 8.6955e-5, J = 3.5236e-5; caps: E = 5.1571e-5, J = 1.3351e-5
+   [cm1_eps1e-2] FFI ω₀ = 2, R = 8: E = 6.0067e-5, J = 1.9449e-5; caps: E = 3.5464e-5, J = 5.9827e-6
+   [cm1_eps1e-2] FFI ω₀ = 2, R = 9: E = 6.1121e-5, J = 2.0038e-5; caps: E = 3.6620e-5, J = 6.8389e-6
+== cm1_eps1e-2 done in 1031 s
+== cm1_eps3e-2: n = 203, h = 0.1485, nonlinear, GPU
+   [cm1_eps3e-2] n = 203, h = 0.1485, CTT iterations 10, M_ADM(data) = 8.858044e-2
+   [cm1_eps3e-2] evolving on the GPU
+   [cm1_eps3e-2] step 0/646, t = 0.00, M = 8.973107e-2, J = 8.2869e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [cm1_eps3e-2] step 50/646, t = 1.86, M = 8.986481e-2, J = 8.2962e-2, |Θ| = 1.69e-4, α_min = 0.928504
+   [cm1_eps3e-2] step 100/646, t = 3.71, M = 9.016805e-2, J = 8.3398e-2, |Θ| = 2.91e-4, α_min = 0.866759
+   [cm1_eps3e-2] step 150/646, t = 5.57, M = 9.096416e-2, J = 8.6242e-2, |Θ| = 2.61e-4, α_min = 0.880872
+   [cm1_eps3e-2] step 200/646, t = 7.43, M = 9.213310e-2, J = 9.0713e-2, |Θ| = 3.25e-4, α_min = 0.929495
+   [cm1_eps3e-2] step 250/646, t = 9.28, M = 9.103756e-2, J = 9.2163e-2, |Θ| = 3.50e-4, α_min = 0.950504
+   [cm1_eps3e-2] step 300/646, t = 11.14, M = 8.585752e-2, J = 8.7028e-2, |Θ| = 3.62e-4, α_min = 0.960860
+   [cm1_eps3e-2] step 350/646, t = 13.00, M = 5.830899e-2, J = 7.2778e-2, |Θ| = 3.38e-4, α_min = 0.966899
+   [cm1_eps3e-2] step 400/646, t = 14.85, M = 2.106525e-2, J = 2.4506e-2, |Θ| = 1.98e-4, α_min = 0.971561
+   [cm1_eps3e-2] step 450/646, t = 16.71, M = 7.662611e-3, J = 2.2135e-3, |Θ| = 9.46e-5, α_min = 0.975666
+   [cm1_eps3e-2] step 500/646, t = 18.56, M = -7.029018e-4, J = -1.2125e-3, |Θ| = 9.96e-5, α_min = 0.981607
+   [cm1_eps3e-2] step 550/646, t = 20.42, M = -2.883019e-3, J = 3.6192e-4, |Θ| = 1.23e-4, α_min = 0.985214
+   [cm1_eps3e-2] step 600/646, t = 22.28, M = -2.515603e-3, J = 1.0775e-3, |Θ| = 1.35e-4, α_min = 0.987654
+   [cm1_eps3e-2] R = 8: E_rad = 2.4777e-3, J_rad = 1.8825e-3; caps: E = 6.6676e-4, J = 6.1076e-4
+   [cm1_eps3e-2] R = 9: E_rad = 2.2121e-3, J_rad = 1.7527e-3; caps: E = 6.5137e-4, J = 6.1148e-4
+   [cm1_eps3e-2] FFI ω₀ = 0.5, R = 8: E = 8.8826e-4, J = 6.0488e-4; caps: E = 4.8774e-4, J = 2.3381e-4
+   [cm1_eps3e-2] FFI ω₀ = 0.5, R = 9: E = 8.9377e-4, J = 6.0468e-4; caps: E = 4.9896e-4, J = 2.4480e-4
+   [cm1_eps3e-2] FFI ω₀ = 1, R = 8: E = 7.4500e-4, J = 3.4486e-4; caps: E = 4.2940e-4, J = 1.3024e-4
+   [cm1_eps3e-2] FFI ω₀ = 1, R = 9: E = 7.5211e-4, J = 3.4786e-4; caps: E = 4.3935e-4, J = 1.4043e-4
+   [cm1_eps3e-2] FFI ω₀ = 2, R = 8: E = 5.0999e-4, J = 1.8259e-4; caps: E = 2.9640e-4, J = 6.3454e-5
+   [cm1_eps3e-2] FFI ω₀ = 2, R = 9: E = 5.1626e-4, J = 1.8724e-4; caps: E = 3.0377e-4, J = 7.1040e-5
+== cm1_eps3e-2 done in 1261 s
+== cm1_eps1e-1: n = 203, h = 0.1485, nonlinear, GPU
+   [cm1_eps1e-1] n = 203, h = 0.1485, CTT iterations 17, M_ADM(data) = 2.844629e-1
+   [cm1_eps1e-1] evolving on the GPU
+   [cm1_eps1e-1] step 0/646, t = 0.00, M = 2.964026e-1, J = 2.7051e-1, |Θ| = 0.00e0, α_min = 1.000000
+   [cm1_eps1e-1] step 50/646, t = 1.86, M = 2.977581e-1, J = 2.7151e-1, |Θ| = 3.78e-4, α_min = 0.802329
+   [cm1_eps1e-1] step 100/646, t = 3.71, M = 3.008380e-1, J = 2.7527e-1, |Θ| = 6.23e-4, α_min = 0.653293
+   [cm1_eps1e-1] step 150/646, t = 5.57, M = 3.048684e-1, J = 2.8873e-1, |Θ| = 7.27e-4, α_min = 0.606551
+   [cm1_eps1e-1] step 200/646, t = 7.43, M = 3.096868e-1, J = 3.0535e-1, |Θ| = 7.52e-4, α_min = 0.720526
+   [cm1_eps1e-1] step 250/646, t = 9.28, M = 3.049239e-1, J = 3.2692e-1, |Θ| = 8.99e-4, α_min = 0.799833
+   [cm1_eps1e-1] step 300/646, t = 11.14, M = 2.903051e-1, J = 3.1660e-1, |Θ| = 9.68e-4, α_min = 0.841398
+   [cm1_eps1e-1] step 350/646, t = 13.00, M = 2.728296e-1, J = 2.9900e-1, |Θ| = 1.02e-3, α_min = 0.862423
+   [cm1_eps1e-1] step 400/646, t = 14.85, M = 1.958215e-1, J = 2.4688e-1, |Θ| = 9.59e-4, α_min = 0.879068
+   [cm1_eps1e-1] step 450/646, t = 16.71, M = 9.541878e-2, J = 1.1708e-1, |Θ| = 6.97e-4, α_min = 0.891221
+   [cm1_eps1e-1] step 500/646, t = 18.56, M = 4.986347e-2, J = -1.7782e-2, |Θ| = 3.54e-4, α_min = 0.905323
+   [cm1_eps1e-1] checkpoint at step 521
+   [cm1_eps1e-1] step 550/646, t = 20.42, M = 8.264369e-3, J = -8.0789e-3, |Θ| = 3.08e-4, α_min = 0.929732
+   [cm1_eps1e-1] step 600/646, t = 22.28, M = -3.154422e-3, J = -2.9850e-3, |Θ| = 3.66e-4, α_min = 0.948636
+   [cm1_eps1e-1] R = 8: E_rad = 4.9253e-2, J_rad = 3.7765e-2; caps: E = 6.7167e-3, J = 9.0964e-3
+   [cm1_eps1e-1] R = 9: E_rad = 4.0125e-2, J_rad = 3.2105e-2; caps: E = 6.3074e-3, J = 8.0298e-3
+   [cm1_eps1e-1] FFI ω₀ = 0.5, R = 8: E = 1.1499e-2, J = 1.0600e-2; caps: E = 4.8099e-3, J = 3.6623e-3
+   [cm1_eps1e-1] FFI ω₀ = 0.5, R = 9: E = 1.1108e-2, J = 1.0402e-2; caps: E = 4.7887e-3, J = 3.7087e-3
+   [cm1_eps1e-1] FFI ω₀ = 1, R = 8: E = 8.3088e-3, J = 4.7928e-3; caps: E = 4.0541e-3, J = 1.9291e-3
+   [cm1_eps1e-1] FFI ω₀ = 1, R = 9: E = 8.1640e-3, J = 4.7179e-3; caps: E = 4.0457e-3, J = 2.0048e-3
+   [cm1_eps1e-1] FFI ω₀ = 2, R = 8: E = 5.0332e-3, J = 2.0889e-3; caps: E = 2.5147e-3, J = 9.8888e-4
+   [cm1_eps1e-1] FFI ω₀ = 2, R = 9: E = 4.9930e-3, J = 2.0888e-3; caps: E = 2.5114e-3, J = 1.0516e-3
+== cm1_eps1e-1 done in 2767 s
+== lin_k3_linear: already done (simulation/results/phase_d/lin_k3_linear.csv), skipped
+== k3_eps1e-6: already done (simulation/results/phase_d/k3_eps1e-6.csv), skipped
+== k3_eps2e-3: already done (simulation/results/phase_d/k3_eps2e-3.csv), skipped
+== k3_eps1e-2: already done (simulation/results/phase_d/k3_eps1e-2.csv), skipped
+== k3_eps3e-2: already done (simulation/results/phase_d/k3_eps3e-2.csv), skipped
+== k3_eps1e-1: already done (simulation/results/phase_d/k3_eps1e-1.csv), skipped
+== lin_k2_linear: already done (simulation/results/phase_d/lin_k2_linear.csv), skipped
+== k2_eps1e-6: already done (simulation/results/phase_d/k2_eps1e-6.csv), skipped
+== k2_eps2e-3: already done (simulation/results/phase_d/k2_eps2e-3.csv), skipped
+== k2_eps1e-2: already done (simulation/results/phase_d/k2_eps1e-2.csv), skipped
+== k2_eps3e-2: already done (simulation/results/phase_d/k2_eps3e-2.csv), skipped
+== k2_eps1e-1: already done (simulation/results/phase_d/k2_eps1e-1.csv), skipped
+== lin_cp1_linear: already done (simulation/results/phase_d/lin_cp1_linear.csv), skipped
+== cp1_eps1e-6: already done (simulation/results/phase_d/cp1_eps1e-6.csv), skipped
+== cp1_eps2e-3: already done (simulation/results/phase_d/cp1_eps2e-3.csv), skipped
+== cp1_eps1e-2: already done (simulation/results/phase_d/cp1_eps1e-2.csv), skipped
+== cp1_eps3e-2: already done (simulation/results/phase_d/cp1_eps3e-2.csv), skipped
+== cp1_eps1e-1: already done (simulation/results/phase_d/cp1_eps1e-1.csv), skipped
+== lin_cm1_linear: already done (simulation/results/phase_d/lin_cm1_linear.csv), skipped
+== cm1_eps1e-6: already done (simulation/results/phase_d/cm1_eps1e-6.csv), skipped
+== cm1_eps2e-3: already done (simulation/results/phase_d/cm1_eps2e-3.csv), skipped
+== cm1_eps1e-2: already done (simulation/results/phase_d/cm1_eps1e-2.csv), skipped
+== cm1_eps3e-2: already done (simulation/results/phase_d/cm1_eps3e-2.csv), skipped
+== cm1_eps1e-1: already done (simulation/results/phase_d/cm1_eps1e-1.csv), skipped
+== lin_r15_linear: n = 257, h = 0.1484, linear code
+   [lin_r15_linear] linear: n = 257, h = 0.1484, consistent data (Poisson residual 9.9e-13)

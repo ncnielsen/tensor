@@ -1,0 +1,10 @@
+# Low-storage RK validation: linear.run with integrator = lsrk (compare with linear.csv)
+amplitude = 0.042426
+h = 0.1486
+half = 15
+t_end = 24
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = linear
+integrator = lsrk

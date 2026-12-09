@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{6 December 2026 (version 2.67: authorship and AI assistance)}
+\date{9 December 2026 (version 2.68: low-storage time integration on the GPU; pump rate 2 queued)}
 
 \begin{document}
 \maketitle
@@ -2516,6 +2516,38 @@ error, and the physical transient is small. One crossing time after pumping it h
 at every strength, resolution and box. \textbf{H3 is refuted for the baseline protocol}
 ($K=1$, linear polarisation). What remains open is accumulation over several cycles and
 with circular polarisation: those ladders are queued (\texttt{simulation/runs/phase\_d/queue\_cycles.sh}).
+
+\paragraph{Low-storage time integration on the GPU (port module 7, 9 December 2026).}
+Faster pumping radiates shorter waves: at twice the baseline rate (shot interval $0.375$,
+three turns) the radiated wavelength is $0.75$ and needs $h=0.075$, i.e.\ $n=335$ and
+$3.8\times10^7$ points. Classical RK4 keeps four copies of the state (state, stage,
+right-hand side, accumulator); for the linear partner that is 48\,GiB, and the 24\,GB card
+is too small. The 5-stage, 4th-order 2N-storage Runge--Kutta scheme of Carpenter and Kennedy
+(1994), standard in numerical relativity, needs only the state and one work array,
+$\delta u\leftarrow A_i\,\delta u+\Delta t\,f(u)$, $u\leftarrow u+B_i\,\delta u$. Each stage is one fused GPU kernel
+(right-hand side, boundary band and the update of $\delta u$); the band recomputes the interior
+right-hand side at its NewRad neighbour instead of storing it. Between steps the work
+array also holds the Weyl fields for $\Psi_4$, and the linear code rebuilds $\tilde\Gamma^i$ without
+storing $\tilde\gamma^{ij}$. Memory per point falls from 1.05 to 0.46\,kB (nonlinear) and from 1.4 to
+0.60\,kB (linear): 16 and 21\,GiB at $n=335$. The cost is 25\% more right-hand sides per step.
+Run files select it with \texttt{integrator = lsrk}; RK4 stays the default.
+
+Tests: GP9 (Einstein--Maxwell with NewRad) and GP10 (linear code) give results bitwise
+identical to a CPU reference of the same scheme. Against RK4 the difference falls 13--15
+times per halving of $\Delta t$ (4th order). The Weyl fields and sphere samples from the work
+array equal those of RK4 mode bit for bit. Production check, $\varepsilon=10^{-2}$ ladder point
+and its linear partner redone with the new integrator: the radiated energy changes by
+$2.5\times10^{-4}$ (relative), alike in both codes, so the Gate C ratio $\Delta$ changes by at most
+$2\times10^{-4}$, against values of 3--23\%. The storage $\sigma$ changes by at most 0.4\% of its peak
+at $r=1,2$. The integrator is far below every signal Phase D judges.
+
+\emph{Pump rate 2} (interval $0.375$, $K=3$, $h=0.075$, half-width 12.5, $t_\mathrm{end}=24.5$; the late
+window has the same length as for rate 1.5) is queued twice: on the GPU with the new
+integrator (\texttt{r2g\_*}, about 4.5 hours a point), and on the CPU with classical RK4
+(\texttt{r2c\_*}, about 20 hours a point, alongside the GPU queue). Points finished by both
+cross-check the integrator on the hardest grid. Faster rates still (rate 4: $h\approx0.0375$,
+$2\times10^8$ points) need mesh refinement. That is deferred until the rate-1.5 and rate-2
+ladders show whether faster pumping changes the storage at all.
 
 \subsection{Recommended next steps}
 

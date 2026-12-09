@@ -15,6 +15,10 @@
 //! gpu = true
 //! ```
 //!
+//! `integrator = lsrk` (with `gpu = true`) evolves with the low-storage RK of
+//! the `gpu` crate instead of RK4: about half the GPU memory, so twice the
+//! grid points fit (pump-rate runs at h ≈ 0.075).
+//!
 //! [`RunSpec::to_text`] writes every key, so writing, parsing and writing
 //! again gives the same text (test R1). [`run_spec`] runs the codes with
 //! checkpoints and writes the outputs (test R3); a point whose output exists
@@ -82,6 +86,7 @@ impl RunSpec {
         let _ = writeln!(s, "# execution");
         let _ = writeln!(s, "codes = {}", codes.join(", "));
         let _ = writeln!(s, "gpu = {}", c.gpu);
+        let _ = writeln!(s, "integrator = {}", if c.lsrk { "lsrk" } else { "rk4" });
         let _ = writeln!(s, "checkpoint_minutes = {}", c.checkpoint_minutes);
         s
     }
@@ -154,6 +159,13 @@ impl RunSpec {
                     }
                 }
                 "gpu" => c.gpu = b()?,
+                "integrator" => {
+                    c.lsrk = match val {
+                        "rk4" => false,
+                        "lsrk" => true,
+                        _ => return Err(err("integrator must be rk4 or lsrk")),
+                    }
+                }
                 "checkpoint_minutes" => c.checkpoint_minutes = f()?,
                 _ => return Err(format!("line {}: unknown key {key}", no + 1)),
             }
@@ -164,6 +176,9 @@ impl RunSpec {
         }
         if c.h <= 0.0 || c.half <= 0.0 || c.t_end <= 0.0 || c.sample_every == 0 || c.protocol.emitters == 0 {
             return Err("h, half, t_end, sample_every and emitters must be positive".into());
+        }
+        if c.lsrk && !c.gpu {
+            return Err("integrator = lsrk needs gpu = true".into());
         }
         if c.radii.iter().chain([&c.adm_radius]).any(|&r| r >= c.half - 1.0) {
             return Err(format!("extraction and ADM radii must lie inside the box (half-width {})", c.half));
@@ -305,9 +320,11 @@ mod tests {
         spec.cfg.radpower = None;
         spec.cfg.inner_radii = vec![0.5, 1.0, 2.0];
         spec.cfg.gpu = true;
+        spec.cfg.lsrk = true;
         let text = spec.to_text();
         let again = RunSpec::parse(&text).unwrap();
         assert_eq!(again.to_text(), text);
+        assert!(again.cfg.lsrk && text.contains("integrator = lsrk"));
         assert_eq!(again.cfg.protocol.amplitude, 0.042426);
         assert_eq!(again.cfg.h, 0.1486);
         assert!(again.linear && again.nonlinear && again.cfg.gpu && again.cfg.radpower.is_none());
@@ -322,6 +339,9 @@ mod tests {
         assert!(RunSpec::parse("amplitud = 1").unwrap_err().contains("unknown key"));
         assert!(RunSpec::parse("amplitude = 1\nhalf = 9").unwrap_err().contains("inside the box"));
         assert!(RunSpec::parse("amplitude = 1\ncodes = both").is_err());
+        assert!(RunSpec::parse("amplitude = 1\nintegrator = lsrk").unwrap_err().contains("needs gpu"));
+        assert!(RunSpec::parse("amplitude = 1\ngpu = true\nintegrator = rk5").is_err());
+        assert!(!RunSpec::parse("amplitude = 1").unwrap().cfg.lsrk, "RK4 by default");
         assert!(RunSpec::parse("half = 15").unwrap_err().contains("amplitude"));
         println!("R1 run file round trip: {} keys, identical after write–parse–write", text.lines().filter(|l| l.contains('=')).count());
     }

@@ -1,0 +1,65 @@
+== lin_lsrk_linear: n = 203, h = 0.1485, linear code
+   [lin_lsrk_linear] linear: n = 203, h = 0.1485, consistent data (Poisson residual 9.9e-13)
+   [lin_lsrk_linear] linear code on the GPU (low-storage RK)
+   [lin_lsrk_linear] step 0/646, t = 0.00, M = 5.968907e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.996463
+   [lin_lsrk_linear] time per step: metric 1.99 s, Weyl 0.01 s, diagnostics 0.65 s, RK4 0.00 s
+   [lin_lsrk_linear] step 50/646, t = 1.86, M = 5.968907e-3, J = 5.5472e-3, |Θ| = 0.00e0, α_min = 0.991570
+   [lin_lsrk_linear] time per step: metric 0.58 s, Weyl 0.00 s, diagnostics 0.62 s, RK4 0.00 s
+   [lin_lsrk_linear] step 100/646, t = 3.71, M = 5.968843e-3, J = 5.5458e-3, |Θ| = 0.00e0, α_min = 0.987377
+   [lin_lsrk_linear] time per step: metric 0.58 s, Weyl 0.00 s, diagnostics 0.60 s, RK4 0.00 s
+   [lin_lsrk_linear] step 150/646, t = 5.57, M = 5.980060e-3, J = 5.6963e-3, |Θ| = 0.00e0, α_min = 0.988331
+   [lin_lsrk_linear] time per step: metric 0.57 s, Weyl 0.00 s, diagnostics 0.60 s, RK4 0.00 s
+   [lin_lsrk_linear] step 200/646, t = 7.43, M = 6.025476e-3, J = 5.9259e-3, |Θ| = 0.00e0, α_min = 0.992716
+   [lin_lsrk_linear] time per step: metric 0.57 s, Weyl 0.00 s, diagnostics 0.60 s, RK4 0.00 s
+   [lin_lsrk_linear] step 250/646, t = 9.28, M = 5.955004e-3, J = 5.7984e-3, |Θ| = 0.00e0, α_min = 0.994545
+   [lin_lsrk_linear] time per step: metric 0.56 s, Weyl 0.00 s, diagnostics 0.60 s, RK4 0.00 s
+   [lin_lsrk_linear] step 300/646, t = 11.14, M = 5.241204e-3, J = 5.3055e-3, |Θ| = 0.00e0, α_min = 0.995696
+   [lin_lsrk_linear] time per step: metric 0.57 s, Weyl 0.00 s, diagnostics 0.60 s, RK4 0.00 s
+   [lin_lsrk_linear] step 350/646, t = 13.00, M = 2.583832e-3, J = 3.8349e-3, |Θ| = 0.00e0, α_min = 0.996315
+   [lin_lsrk_linear] time per step: metric 0.59 s, Weyl 0.00 s, diagnostics 0.58 s, RK4 0.00 s
+   [lin_lsrk_linear] step 400/646, t = 14.85, M = 1.065678e-3, J = 6.4341e-4, |Θ| = 0.00e0, α_min = 0.996813
+   [lin_lsrk_linear] time per step: metric 0.64 s, Weyl 0.00 s, diagnostics 0.58 s, RK4 0.00 s
+   [lin_lsrk_linear] step 450/646, t = 16.71, M = 4.066448e-4, J = 6.4516e-5, |Θ| = 0.00e0, α_min = 0.998101
+   [lin_lsrk_linear] time per step: metric 0.66 s, Weyl 0.00 s, diagnostics 0.57 s, RK4 0.00 s
+   [lin_lsrk_linear] step 500/646, t = 18.56, M = 1.707955e-4, J = 7.0708e-6, |Θ| = 0.00e0, α_min = 0.998751
+   [lin_lsrk_linear] time per step: metric 0.74 s, Weyl 0.00 s, diagnostics 0.59 s, RK4 0.00 s
+   [lin_lsrk_linear] step 550/646, t = 20.42, M = 1.032812e-4, J = -7.6842e-5, |Θ| = 0.00e0, α_min = 0.999025
+   [lin_lsrk_linear] time per step: metric 0.82 s, Weyl 0.00 s, diagnostics 0.62 s, RK4 0.00 s
+   [lin_lsrk_linear] checkpoint at step 589
+   [lin_lsrk_linear] step 600/646, t = 22.28, M = 6.668276e-5, J = 1.3577e-4, |Θ| = 0.00e0, α_min = 0.999196
+   [lin_lsrk_linear] time per step: metric 0.89 s, Weyl 0.00 s, diagnostics 0.64 s, RK4 0.00 s
+   [lin_lsrk_linear] R = 8: E_rad = 9.3215e-6, J_rad = 5.0950e-6; caps: E = 2.6376e-6, J = 1.9121e-6
+   [lin_lsrk_linear] R = 9: E_rad = 8.3878e-6, J_rad = 5.0493e-6; caps: E = 2.5807e-6, J = 1.9307e-6
+   [lin_lsrk_linear] FFI ω₀ = 0.5, R = 8: E = 3.4754e-6, J = 2.1673e-6; caps: E = 1.8475e-6, J = 7.6813e-7
+   [lin_lsrk_linear] FFI ω₀ = 0.5, R = 9: E = 3.5268e-6, J = 2.1627e-6; caps: E = 1.9151e-6, J = 8.0327e-7
+   [lin_lsrk_linear] FFI ω₀ = 1, R = 8: E = 2.9127e-6, J = 1.2069e-6; caps: E = 1.6202e-6, J = 3.7362e-7
+   [lin_lsrk_linear] FFI ω₀ = 1, R = 9: E = 2.9675e-6, J = 1.2100e-6; caps: E = 1.6793e-6, J = 4.0674e-7
+   [lin_lsrk_linear] FFI ω₀ = 2, R = 8: E = 1.9703e-6, J = 6.2940e-7; caps: E = 1.0964e-6, J = 1.5077e-7
+   [lin_lsrk_linear] FFI ω₀ = 2, R = 9: E = 2.0117e-6, J = 6.4523e-7; caps: E = 1.1387e-6, J = 1.7690e-7
+== lin_lsrk_linear done in 1233 s
+== lsrk_eps1e-2: n = 203, h = 0.1485, nonlinear, GPU
+   [lsrk_eps1e-2] n = 203, h = 0.1485, CTT iterations 7, M_ADM(data) = 2.983561e-2
+   [lsrk_eps1e-2] evolving on the GPU (low-storage RK)
+   [lsrk_eps1e-2] step 0/646, t = 0.00, M = 2.996589e-2, J = 2.7798e-2, |Θ| = 0.00e0, α_min = 1.000000
+   [lsrk_eps1e-2] step 50/646, t = 1.86, M = 2.998114e-2, J = 2.7809e-2, |Θ| = 3.21e-4, α_min = 0.973509
+   [lsrk_eps1e-2] step 100/646, t = 3.71, M = 3.001480e-2, J = 2.7773e-2, |Θ| = 4.79e-4, α_min = 0.951733
+   [lsrk_eps1e-2] step 150/646, t = 5.57, M = 3.023977e-2, J = 2.8752e-2, |Θ| = 4.92e-4, α_min = 0.961573
+   [lsrk_eps1e-2] step 200/646, t = 7.43, M = 3.068192e-2, J = 2.9636e-2, |Θ| = 4.76e-4, α_min = 0.977034
+   [lsrk_eps1e-2] step 250/646, t = 9.28, M = 3.037221e-2, J = 2.8960e-2, |Θ| = 4.40e-4, α_min = 0.984082
+   [lsrk_eps1e-2] step 300/646, t = 11.14, M = 2.743396e-2, J = 2.5907e-2, |Θ| = 3.94e-4, α_min = 0.987741
+   [lsrk_eps1e-2] step 350/646, t = 13.00, M = 1.358067e-2, J = 2.2811e-2, |Θ| = 3.01e-4, α_min = 0.989683
+   [lsrk_eps1e-2] step 400/646, t = 14.85, M = 3.801195e-3, J = 4.7236e-4, |Θ| = 1.05e-4, α_min = 0.991185
+   [lsrk_eps1e-2] checkpoint at step 430
+   [lsrk_eps1e-2] step 450/646, t = 16.71, M = 8.248329e-4, J = 1.2582e-3, |Θ| = 2.59e-5, α_min = 0.992762
+   [lsrk_eps1e-2] step 500/646, t = 18.56, M = -8.700048e-4, J = 8.3872e-5, |Θ| = 3.40e-5, α_min = 0.994491
+   [lsrk_eps1e-2] step 550/646, t = 20.42, M = -1.178084e-3, J = 8.2062e-5, |Θ| = 4.51e-5, α_min = 0.995455
+   [lsrk_eps1e-2] step 600/646, t = 22.28, M = -9.521969e-4, J = 5.9411e-4, |Θ| = 5.12e-5, α_min = 0.996140
+   [lsrk_eps1e-2] R = 8: E_rad = 2.3711e-4, J_rad = 1.5525e-4; caps: E = 6.4474e-5, J = 5.3633e-5
+   [lsrk_eps1e-2] R = 9: E_rad = 2.1226e-4, J_rad = 1.5406e-4; caps: E = 6.3079e-5, J = 5.5076e-5
+   [lsrk_eps1e-2] FFI ω₀ = 0.5, R = 8: E = 9.1830e-5, J = 5.7279e-5; caps: E = 4.6792e-5, J = 1.9571e-5
+   [lsrk_eps1e-2] FFI ω₀ = 0.5, R = 9: E = 9.2031e-5, J = 5.7310e-5; caps: E = 4.8110e-5, J = 2.0677e-5
+   [lsrk_eps1e-2] FFI ω₀ = 1, R = 8: E = 7.7841e-5, J = 3.3946e-5; caps: E = 4.1084e-5, J = 1.0084e-5
+   [lsrk_eps1e-2] FFI ω₀ = 1, R = 9: E = 7.8155e-5, J = 3.3856e-5; caps: E = 4.2218e-5, J = 1.1002e-5
+   [lsrk_eps1e-2] FFI ω₀ = 2, R = 8: E = 5.3680e-5, J = 1.9516e-5; caps: E = 2.7631e-5, J = 4.5093e-6
+   [lsrk_eps1e-2] FFI ω₀ = 2, R = 9: E = 5.3743e-5, J = 1.9496e-5; caps: E = 2.8401e-5, J = 5.1311e-6
+== lsrk_eps1e-2 done in 2561 s

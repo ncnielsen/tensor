@@ -390,23 +390,110 @@ pub struct GpuZ4c {
     kphys_fn: CudaFunction,
     weyl_fn: CudaFunction,
     sample_fn: CudaFunction,
-    /// Physical K_ij (6 fields) and the Weyl fields (12 per point, point-major),
-    /// allocated on the first `weyl` call.
-    kp: Option<CudaSlice<f64>>,
-    weyl: Option<CudaSlice<f64>>,
+    lsrk_fn: CudaFunction,
+    /// Memory layout (see [`Storage`]).
+    storage: Storage,
+    /// Weyl scratch in RK4 mode: physical K_ij (6 × npts) then the Weyl
+    /// fields (12 × npts), allocated on the first `weyl` call.
+    scratch: Option<CudaSlice<f64>>,
+    /// Low-storage RK work array (max(nf, 18) × npts); also the Weyl scratch.
+    du: Option<CudaSlice<f64>>,
     /// Registered spheres: stencil bases, weights, output, node count.
     spheres: Vec<(CudaSlice<i32>, CudaSlice<f64>, CudaSlice<f64>, usize)>,
 }
 
+/// How much GPU memory a [`GpuZ4c`] uses besides the state (nf fields).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Storage {
+    /// Classical RK4 (`step_rk4`, bitwise as the CPU): rhs, stage and
+    /// accumulator arrays, plus 18 fields of Weyl scratch: 4 nf + 18.
+    Rk4,
+    /// Low-storage RK (`step_lsrk`): one work array, which also holds the
+    /// Weyl scratch between steps: 2 nf (nf ≥ 18).
+    LowStorage,
+    /// State only, no time stepping (the Z4c image of the linear code); the
+    /// Weyl scratch is passed in (`weyl_with`, `sample_sphere_with`).
+    StateOnly,
+}
+
+/// Carpenter & Kennedy (1994), 5-stage 4th-order 2N-storage RK:
+/// du = A_i du + dt f(u); u += B_i du.
+pub const LSRK_A: [f64; 5] = [
+    0.0,
+    -567301805773.0 / 1357537059087.0,
+    -2404267990393.0 / 2016746695238.0,
+    -3550918686646.0 / 2091501179385.0,
+    -1275806237668.0 / 842570457699.0,
+];
+pub const LSRK_B: [f64; 5] = [
+    1432997174477.0 / 9575080441755.0,
+    5161836677717.0 / 13612068292357.0,
+    1720146321549.0 / 2090206949498.0,
+    3134564353537.0 / 4481467310338.0,
+    2277821191437.0 / 14882151754819.0,
+];
+
+/// Physical K_ij and the Weyl fields of state `u` into `buf` ([K 6 × npts | Weyl 12 × npts]).
+#[allow(clippy::too_many_arguments)]
+fn weyl_into(gpu: &Gpu, kphys_fn: &CudaFunction, weyl_fn: &CudaFunction, u: &CudaSlice<f64>, n: usize, h: f64, buf: &mut CudaSlice<f64>) -> Result<(), String> {
+    let npts = n * n * n;
+    let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+    assert!(buf.len() >= 18 * npts, "Weyl scratch needs 18 fields");
+    let ni = n as i32;
+    let (mut kp, mut rest) = buf.split_at_mut(6 * npts);
+    let mut wy = rest.slice_mut(0..12 * npts);
+    // the kernel writes the interior only; outside it the fields are zero (as on the CPU)
+    gpu.stream.memset_zeros(&mut wy).map_err(e)?;
+    let mut b = gpu.stream.launch_builder(kphys_fn);
+    b.arg(u).arg(&mut kp).arg(&ni);
+    unsafe { b.launch(blocks(npts)) }.map_err(e)?;
+    let kpv = kp.as_view();
+    let (lo, hi) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
+    let m = (hi - lo).max(0) as usize;
+    let mut b = gpu.stream.launch_builder(weyl_fn);
+    b.arg(u).arg(&kpv).arg(&mut wy).arg(&ni).arg(&lo).arg(&hi).arg(&h);
+    let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128).max(1) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
+    unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
+}
+
+/// Interpolate the Weyl fields (`weyl`: 12 × npts) to the nodes of one sphere.
+fn sample_into(
+    gpu: &Gpu,
+    sample_fn: &CudaFunction,
+    n: usize,
+    weyl: &cudarc::driver::CudaView<f64>,
+    sphere: &mut (CudaSlice<i32>, CudaSlice<f64>, CudaSlice<f64>, usize),
+) -> Result<Vec<[f64; 12]>, String> {
+    let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+    let ni = n as i32;
+    let (b, w, out, nodes) = sphere;
+    let nodes_i = *nodes as i32;
+    let mut l = gpu.stream.launch_builder(sample_fn);
+    l.arg(weyl).arg(&*b).arg(&*w).arg(&mut *out).arg(&ni).arg(&nodes_i);
+    unsafe { l.launch(blocks(12 * *nodes)) }.map_err(e)?;
+    let v = gpu.stream.clone_dtoh(&*out).map_err(e)?;
+    Ok((0..*nodes).map(|q| std::array::from_fn(|c| v[12 * q + c])).collect())
+}
+
 impl GpuZ4c {
-    /// Upload point-major data with `nf` fields per point (22: vacuum).
+    /// Upload point-major data with `nf` fields per point (22: vacuum), for RK4.
     pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self, String> {
+        Self::with_storage(n, h, nf, point_major, Storage::Rk4)
+    }
+
+    /// As [`Self::new`], choosing the memory layout.
+    pub fn with_storage(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * nf);
+        let npts = n * n * n;
         let gpu = Gpu::new()?;
-        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes"])?;
+        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let u = gpu.stream.clone_htod(&to_field_major(point_major, nf)).map_err(e)?;
-        let r = gpu.stream.alloc_zeros::<f64>(point_major.len()).map_err(e)?;
+        let r = gpu.stream.alloc_zeros::<f64>(if storage == Storage::Rk4 { point_major.len() } else { 1 }).map_err(e)?;
+        let du = match storage {
+            Storage::LowStorage => Some(gpu.stream.alloc_zeros::<f64>(nf.max(18) * npts).map_err(e)?),
+            _ => None,
+        };
         let w = gpu.stream.alloc_zeros::<f64>(n * n * n).map_err(e)?;
         Ok(Self {
             rhs_fn: f[0].clone(),
@@ -426,8 +513,10 @@ impl GpuZ4c {
             kphys_fn: f[4].clone(),
             weyl_fn: f[5].clone(),
             sample_fn: f[6].clone(),
-            kp: None,
-            weyl: None,
+            lsrk_fn: f[7].clone(),
+            storage,
+            scratch: None,
+            du,
             spheres: Vec::new(),
         })
     }
@@ -547,28 +636,45 @@ impl GpuZ4c {
 
     /// The Weyl fields E_ij, B_ij of the current state on the GPU
     /// (as `Z4cGrid::weyl_fields`: zero within two cells of the interior's edge).
+    /// In low-storage mode they live in the RK work array until the next step.
     pub fn weyl(&mut self) -> Result<(), String> {
-        let (n, npts) = (self.n, self.n * self.n * self.n);
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
-        if self.kp.is_none() {
-            self.kp = Some(self.gpu.stream.alloc_zeros::<f64>(6 * npts).map_err(e)?);
-            self.weyl = Some(self.gpu.stream.alloc_zeros::<f64>(12 * npts).map_err(e)?);
+        let npts = self.n * self.n * self.n;
+        let Self { gpu, kphys_fn, weyl_fn, u, n, h, storage, scratch, du, .. } = self;
+        let buf = match storage {
+            Storage::Rk4 => {
+                if scratch.is_none() {
+                    *scratch = Some(gpu.stream.alloc_zeros::<f64>(18 * npts).map_err(|e| format!("{e:?}"))?);
+                }
+                scratch.as_mut().unwrap()
+            }
+            Storage::LowStorage => du.as_mut().unwrap(),
+            Storage::StateOnly => return Err("StateOnly: use weyl_with".into()),
+        };
+        weyl_into(gpu, kphys_fn, weyl_fn, u, *n, *h, buf)
+    }
+
+    /// The Weyl fields of the current state into an external scratch buffer (≥ 18 × npts).
+    pub fn weyl_with(&self, buf: &mut CudaSlice<f64>) -> Result<(), String> {
+        weyl_into(&self.gpu, &self.kphys_fn, &self.weyl_fn, &self.u, self.n, self.h, buf)
+    }
+
+    fn weyl_buf(&self) -> Result<&CudaSlice<f64>, String> {
+        match self.storage {
+            Storage::Rk4 => self.scratch.as_ref().ok_or_else(|| "weyl not computed".to_string()),
+            Storage::LowStorage => Ok(self.du.as_ref().unwrap()),
+            Storage::StateOnly => Err("StateOnly: the Weyl scratch is external".into()),
         }
-        let ni = n as i32;
-        let mut b = self.gpu.stream.launch_builder(&self.kphys_fn);
-        b.arg(&self.u).arg(self.kp.as_mut().unwrap()).arg(&ni);
-        unsafe { b.launch(blocks(npts)) }.map_err(e)?;
-        let (lo, hi) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
-        let m = (hi - lo).max(0) as usize;
-        let mut b = self.gpu.stream.launch_builder(&self.weyl_fn);
-        b.arg(&self.u).arg(self.kp.as_ref().unwrap()).arg(self.weyl.as_mut().unwrap()).arg(&ni).arg(&lo).arg(&hi).arg(&self.h);
-        let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128).max(1) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
-        unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
     }
 
     /// The Weyl fields, point-major (12 per point), as `Z4cGrid::weyl_fields`.
     pub fn download_weyl(&self) -> Result<Vec<f64>, String> {
-        self.gpu.stream.clone_dtoh(self.weyl.as_ref().ok_or("weyl not computed")?).map_err(|e| format!("{e:?}"))
+        Self::download_weyl_from(self, self.weyl_buf()?)
+    }
+
+    /// [`Self::download_weyl`] from an external scratch buffer.
+    pub fn download_weyl_from(&self, buf: &CudaSlice<f64>) -> Result<Vec<f64>, String> {
+        let npts = self.n * self.n * self.n;
+        self.gpu.stream.clone_dtoh(&buf.slice(6 * npts..18 * npts)).map_err(|e| format!("{e:?}"))
     }
 
     /// Register sphere nodes for [`Self::sample_sphere`]; the interpolation
@@ -595,15 +701,47 @@ impl GpuZ4c {
     /// The 12 Weyl components interpolated to the nodes of sphere `id`
     /// (after [`Self::weyl`]), bitwise as `solver::sphere::interpolate`.
     pub fn sample_sphere(&mut self, id: usize) -> Result<Vec<[f64; 12]>, String> {
+        let npts = self.n * self.n * self.n;
+        let Self { gpu, sample_fn, n, storage, scratch, du, spheres, .. } = self;
+        let buf = match storage {
+            Storage::Rk4 => scratch.as_ref().ok_or("weyl not computed")?,
+            Storage::LowStorage => du.as_ref().unwrap(),
+            Storage::StateOnly => return Err("StateOnly: use sample_sphere_with".into()),
+        };
+        sample_into(gpu, sample_fn, *n, &buf.slice(6 * npts..18 * npts), &mut spheres[id])
+    }
+
+    /// [`Self::sample_sphere`] from an external Weyl scratch buffer.
+    pub fn sample_sphere_with(&mut self, id: usize, buf: &CudaSlice<f64>) -> Result<Vec<[f64; 12]>, String> {
+        let npts = self.n * self.n * self.n;
+        sample_into(&self.gpu, &self.sample_fn, self.n, &buf.slice(6 * npts..18 * npts), &mut self.spheres[id])
+    }
+
+    /// One step of the 5-stage 4th-order low-storage RK ([`LSRK_A`], [`LSRK_B`]);
+    /// needs [`Storage::LowStorage`]. Overwrites the Weyl scratch.
+    pub fn step_lsrk(&mut self, dt: f64, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        if self.storage != Storage::LowStorage {
+            return Err("step_lsrk needs Storage::LowStorage".into());
+        }
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
-        let ni = self.n as i32;
-        let (b, w, out, nodes) = &mut self.spheres[id];
-        let nodes_i = *nodes as i32;
-        let mut l = self.gpu.stream.launch_builder(&self.sample_fn);
-        l.arg(self.weyl.as_ref().ok_or("weyl not computed")?).arg(&*b).arg(&*w).arg(&mut *out).arg(&ni).arg(&nodes_i);
-        unsafe { l.launch(blocks(12 * *nodes)) }.map_err(e)?;
-        let v = self.gpu.stream.clone_dtoh(&*out).map_err(e)?;
-        Ok((0..*nodes).map(|q| std::array::from_fn(|c| v[12 * q + c])).collect())
+        let npts = self.n * self.n * self.n;
+        let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
+        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
+        let newrad = self.radpower.is_some() as i32;
+        let l = (self.nf * npts) as i64;
+        for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
+            let du = self.du.as_mut().unwrap();
+            let mut k = self.gpu.stream.launch_builder(&self.lsrk_fn);
+            k.arg(&self.u).arg(&mut *du).arg(&self.w);
+            k.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
+            k.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+            k.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&newrad).arg(a).arg(&dt);
+            unsafe { k.launch(LaunchConfig { grid_dim: (npts.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
+            let mut k = self.gpu.stream.launch_builder(&self.axpy_inplace);
+            k.arg(&mut self.u).arg(&*du).arg(b).arg(&l);
+            unsafe { k.launch(blocks(self.nf * npts)) }.map_err(e)?;
+        }
+        Ok(())
     }
 
     /// The right-hand side, point-major.
@@ -821,6 +959,110 @@ mod z4c_tests {
         assert!(nz > 1000 && ndiff == 0 && sdiff == 0);
     }
 
+    /// Einstein–Maxwell test state with the NewRad band (as GP6).
+    fn em_grid(n: usize, h: f64) -> Z4cGrid {
+        let base = test_grid(n, h);
+        let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
+        let st = Z4C_FIELDS + 6;
+        {
+            let (src, dst) = (base.raw(), g.raw_mut());
+            for p in 0..n * n * n {
+                dst[p * st..p * st + Z4C_FIELDS].copy_from_slice(&src[p * Z4C_FIELDS..(p + 1) * Z4C_FIELDS]);
+            }
+        }
+        g.fill_em(|x| {
+            let env = (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / 4.0).exp();
+            ([0.3 * env * x[1], -0.2 * env * x[0] + 0.05, 0.1 * env], [0.1 * env * x[2], 0.2 * env, -0.25 * env * x[0] * x[1]])
+        });
+        g.set_radpower(Some(4.0));
+        g
+    }
+
+    fn max_diff(a: &[f64], b: &[f64]) -> (f64, f64) {
+        let d = a.iter().zip(b).fold(0.0f64, |m, (x, y)| m.max((x - y).abs()));
+        (d, a.iter().fold(0.0f64, |m, x| m.max(x.abs())))
+    }
+
+    /// GP9: the low-storage RK on the GPU. (a) It equals a CPU reference of
+    /// the same scheme built on `Z4cGrid::rhs` (Einstein–Maxwell, NewRad) to
+    /// the round-off of the right-hand side. (b) Its distance to RK4 over a
+    /// fixed time falls ≥ 12× per halving of dt (both 4th order). (c) In
+    /// low-storage mode the Weyl fields and sphere samples, held in the work
+    /// array, equal those of RK4 mode for the same state bit for bit.
+    #[test]
+    fn gpu_lsrk_matches_reference_and_rk4() {
+        if !gpu_available() {
+            println!("GP9 skipped: no CUDA device");
+            return;
+        }
+        let (n, h, eps_ko) = (25, 0.3, 0.05);
+        let p = Z4cParams::default();
+        let g0 = em_grid(n, h);
+        let st = Z4C_FIELDS + 6;
+        // (a) CPU reference of the 2N scheme
+        let (dt, steps) = (0.25 * h, 6);
+        let mut g = g0.clone();
+        let mut du = vec![0.0; g.raw().len()];
+        for _ in 0..steps {
+            for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
+                let r = g.rhs(&p, eps_ko);
+                for (d, k) in du.iter_mut().zip(&r) {
+                    *d = if *a == 0.0 { dt * k } else { a * *d + dt * k };
+                }
+                for (u, d) in g.raw_mut().iter_mut().zip(&du) {
+                    *u = *u + b * d;
+                }
+            }
+        }
+        let mut gz = GpuZ4c::with_storage(n, h, st, g0.raw(), Storage::LowStorage).unwrap();
+        gz.set_radpower(Some(4.0)).unwrap();
+        for _ in 0..steps {
+            gz.step_lsrk(dt, &p, eps_ko).unwrap();
+        }
+        let mut out = vec![0.0; g.raw().len()];
+        gz.download_state(&mut out).unwrap();
+        let (d, s) = max_diff(g.raw(), &out);
+        println!("GP9a LSRK GPU vs CPU reference, {steps} steps: max |Δ| = {d:.2e} (scale {s:.2e})");
+        assert!(d < 1e-12, "LSRK GPU and CPU reference differ by {d:.2e}");
+        // (b) distance to RK4 at t = 1.2 for dt = 0.075, 0.0375, 0.01875 (dt = 0.15 = h/2
+        // is not yet asymptotic: ratio 5)
+        let t_end = 1.2;
+        let mut dist = Vec::new();
+        for k in 0..3 {
+            let dt = 0.075 / f64::from(1 << k);
+            let steps = (t_end / dt).round() as usize;
+            let mut a = GpuZ4c::with_storage(n, h, st, g0.raw(), Storage::LowStorage).unwrap();
+            let mut b = GpuZ4c::new(n, h, st, g0.raw()).unwrap();
+            a.set_radpower(Some(4.0)).unwrap();
+            b.set_radpower(Some(4.0)).unwrap();
+            for _ in 0..steps {
+                a.step_lsrk(dt, &p, eps_ko).unwrap();
+                b.step_rk4(dt, &p, eps_ko).unwrap();
+            }
+            let (mut ua, mut ub) = (vec![0.0; out.len()], vec![0.0; out.len()]);
+            a.download_state(&mut ua).unwrap();
+            b.download_state(&mut ub).unwrap();
+            dist.push(max_diff(&ua, &ub).0);
+        }
+        println!("GP9b |LSRK − RK4| at t = {t_end}: dt = 0.075, 0.0375, 0.01875 → {:.2e}, {:.2e}, {:.2e} (ratios {:.1}, {:.1})", dist[0], dist[1], dist[2], dist[0] / dist[1], dist[1] / dist[2]);
+        assert!(dist[0] / dist[1] > 12.0 && dist[1] / dist[2] > 12.0);
+        // (c) Weyl and spheres from the work array
+        let sphere = solver::sphere::SphereQuadrature::new(2.0, 8);
+        let nodes: Vec<[f64; 3]> = sphere.nodes.iter().map(|q| q.x).collect();
+        let mut rk = GpuZ4c::new(n, h, st, &out).unwrap();
+        rk.weyl().unwrap();
+        let id = rk.register_sphere(&nodes).unwrap();
+        let (wr, sr) = (rk.download_weyl().unwrap(), rk.sample_sphere(id).unwrap());
+        let id = gz.register_sphere(&nodes).unwrap();
+        gz.weyl().unwrap();
+        let (wl, sl) = (gz.download_weyl().unwrap(), gz.sample_sphere(id).unwrap());
+        let nz = wr.iter().filter(|v| **v != 0.0).count();
+        println!("GP9c Weyl in the work array: {} of {} values differ ({nz} non-zero); sphere samples equal: {}", wr.iter().zip(&wl).filter(|(a, b)| a != b).count(), wr.len(), sr == sl);
+        assert!(nz > 1000 && wr == wl && sr == sl);
+        // the next step overwrites the scratch and still works
+        gz.step_lsrk(dt, &p, eps_ko).unwrap();
+    }
+
     /// GP4: speed of the Z4c right-hand side on the fine Phase C grid (n = 149).
     #[test]
     fn gpu_z4c_rhs_throughput() {
@@ -868,8 +1110,8 @@ pub struct GpuLinear {
     rhs_fn: CudaFunction,
     band_fn: CudaFunction,
     to_z4c_fn: CudaFunction,
-    inv_fn: CudaFunction,
     gam_fn: CudaFunction,
+    lsrk_fn: CudaFunction,
     n: usize,
     h: f64,
     newrad: bool,
@@ -877,25 +1119,36 @@ pub struct GpuLinear {
     r: CudaSlice<f64>,
     stage: Option<CudaSlice<f64>>,
     acc: Option<CudaSlice<f64>>,
-    inv: Option<CudaSlice<f64>>,
+    /// Low-storage mode: the RK work array (26 fields), also the Weyl scratch
+    /// of [`Self::z`] between steps.
+    du: Option<CudaSlice<f64>>,
 }
 
 impl GpuLinear {
     /// Upload a point-major `LinearGrid::raw` (26 fields per point).
+    /// RK4 mode (`step_rk4`, bitwise as `linear_step_rk4`).
     pub fn new(n: usize, h: f64, point_major: &[f64]) -> Result<Self, String> {
+        Self::with_storage(n, h, point_major, false)
+    }
+
+    /// `low_storage`: only `step_lsrk`; memory 26 + 26 + 22 + 1 doubles per
+    /// point (RK4 mode: 4 × 26 + 22 × 2 + 19).
+    pub fn with_storage(n: usize, h: f64, point_major: &[f64], low_storage: bool) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * LIN_NF);
-        let z = GpuZ4c::new(n, h, solver::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * solver::z4c::Z4C_FIELDS])?;
+        let zs = if low_storage { Storage::StateOnly } else { Storage::Rk4 };
+        let z = GpuZ4c::with_storage(n, h, solver::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * solver::z4c::Z4C_FIELDS], zs)?;
         let src = format!("{Z4C_SRC}\n{LINEAR_SRC}");
-        let f = z.gpu.load(&src, &["lin_rhs_interior", "lin_rhs_band", "lin_to_z4c", "gt_inverse", "gamma_tilde"])?;
+        let f = z.gpu.load(&src, &["lin_rhs_interior", "lin_rhs_band", "lin_to_z4c", "gamma_tilde_direct", "lin_lsrk_stage"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let u = z.gpu.stream.clone_htod(&to_field_major(point_major, LIN_NF)).map_err(e)?;
-        let r = z.gpu.stream.alloc_zeros::<f64>(point_major.len()).map_err(e)?;
+        let r = z.gpu.stream.alloc_zeros::<f64>(if low_storage { 1 } else { point_major.len() }).map_err(e)?;
+        let du = if low_storage { Some(z.gpu.stream.alloc_zeros::<f64>(point_major.len()).map_err(e)?) } else { None };
         Ok(Self {
             rhs_fn: f[0].clone(),
             band_fn: f[1].clone(),
             to_z4c_fn: f[2].clone(),
-            inv_fn: f[3].clone(),
-            gam_fn: f[4].clone(),
+            gam_fn: f[3].clone(),
+            lsrk_fn: f[4].clone(),
             z,
             n,
             h,
@@ -904,7 +1157,7 @@ impl GpuLinear {
             r,
             stage: None,
             acc: None,
-            inv: None,
+            du,
         })
     }
 
@@ -941,6 +1194,9 @@ impl GpuLinear {
     /// One RK4 step in the operations and order of `linear_step_rk4`
     /// (k₁ + 2k₂ + 2k₃ + k₄ accumulated left to right, y += dt/6 · sum).
     pub fn step_rk4(&mut self, dt: f64, eps_ko: f64) -> Result<(), String> {
+        if self.du.is_some() {
+            return Err("step_rk4 in low-storage mode".into());
+        }
         let len = self.n * self.n * self.n * LIN_NF;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         if self.stage.is_none() {
@@ -972,21 +1228,59 @@ impl GpuLinear {
     pub fn to_z4c(&mut self) -> Result<(), String> {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let npts = self.n * self.n * self.n;
-        if self.inv.is_none() {
-            self.inv = Some(self.z.gpu.stream.alloc_zeros::<f64>(6 * npts).map_err(e)?);
-        }
         let n = self.n as i32;
         let mut b = self.z.gpu.stream.launch_builder(&self.to_z4c_fn);
         b.arg(&self.u).arg(&mut self.z.u).arg(&n).arg(&self.h);
         unsafe { b.launch(blocks(npts)) }.map_err(e)?;
-        let mut b = self.z.gpu.stream.launch_builder(&self.inv_fn);
-        b.arg(&self.z.u).arg(self.inv.as_mut().unwrap()).arg(&n);
-        unsafe { b.launch(blocks(npts)) }.map_err(e)?;
         let m = self.n - 4;
         let mut b = self.z.gpu.stream.launch_builder(&self.gam_fn);
-        b.arg(&mut self.z.u).arg(self.inv.as_ref().unwrap()).arg(&n).arg(&self.h);
+        b.arg(&mut self.z.u).arg(&n).arg(&self.h);
         let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
         unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
+    }
+
+    /// One step of the low-storage RK ([`LSRK_A`], [`LSRK_B`]); needs low-storage mode.
+    /// Overwrites the Weyl scratch.
+    pub fn step_lsrk(&mut self, dt: f64, eps_ko: f64) -> Result<(), String> {
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let npts = self.n * self.n * self.n;
+        let (n, band, newrad) = (self.n as i32, BAND as i32, self.newrad as i32);
+        let l = (LIN_NF * npts) as i64;
+        let du = self.du.as_mut().ok_or("step_lsrk needs low-storage mode")?;
+        for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
+            let mut k = self.z.gpu.stream.launch_builder(&self.lsrk_fn);
+            k.arg(&self.u).arg(&mut *du).arg(&self.z.w).arg(&n).arg(&band).arg(&self.h).arg(&eps_ko).arg(&newrad).arg(a).arg(&dt);
+            unsafe { k.launch(LaunchConfig { grid_dim: (npts.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
+            let mut k = self.z.gpu.stream.launch_builder(&self.z.axpy_inplace);
+            k.arg(&mut self.u).arg(&*du).arg(b).arg(&l);
+            unsafe { k.launch(blocks(LIN_NF * npts)) }.map_err(e)?;
+        }
+        Ok(())
+    }
+
+    /// Weyl fields of [`Self::z`] (after `to_z4c`): in its own scratch (RK4
+    /// mode) or in the RK work array (low-storage mode).
+    pub fn weyl(&mut self) -> Result<(), String> {
+        match self.du.as_mut() {
+            Some(du) => self.z.weyl_with(du),
+            None => self.z.weyl(),
+        }
+    }
+
+    /// Sphere samples of the Weyl fields from [`Self::weyl`].
+    pub fn sample_sphere(&mut self, id: usize) -> Result<Vec<[f64; 12]>, String> {
+        match self.du.as_ref() {
+            Some(du) => self.z.sample_sphere_with(id, du),
+            None => self.z.sample_sphere(id),
+        }
+    }
+
+    /// Weyl fields, point-major, from [`Self::weyl`].
+    pub fn download_weyl(&self) -> Result<Vec<f64>, String> {
+        match self.du.as_ref() {
+            Some(du) => self.z.download_weyl_from(du),
+            None => self.z.download_weyl(),
+        }
     }
 
     /// The linear fields, point-major (as `LinearGrid::raw`).
@@ -1081,6 +1375,61 @@ mod linear_tests {
         let (nd, d, s) = count_diff(&wc, &wg);
         println!("GP8 Weyl: {nd} of {} values differ, max |Δ| = {d:.1e} (scale {s:.1e})", wc.len());
         assert!(s > 0.0 && d <= 1e-10 * s);
+    }
+
+    /// GP10: the linear code's low-storage RK on the GPU equals a CPU
+    /// reference of the same scheme on `linear_rhs` bit for bit (plain and
+    /// NewRad band); in low-storage mode the Z4c image, Weyl fields and sphere
+    /// samples equal RK4 mode's bit for bit.
+    #[test]
+    fn gpu_linear_lsrk_matches_cpu() {
+        if !gpu_available() {
+            println!("GP10 skipped: no CUDA device");
+            return;
+        }
+        let (n, h, eps_ko, dt) = (27, 0.3, 0.1, 0.075);
+        let cfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko };
+        for radpower in [None, Some(4.0)] {
+            let mut g = test_grid(n, h);
+            g.set_radpower(radpower);
+            let mut gl = GpuLinear::with_storage(n, h, g.raw(), true).unwrap();
+            gl.set_radpower(radpower).unwrap();
+            assert!(gl.step_rk4(dt, eps_ko).is_err());
+            let mut du = vec![0.0; g.raw().len()];
+            for step in 0..3 {
+                for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
+                    let r = linear_rhs(&g, step as f64 * dt, &cfg);
+                    for (d, k) in du.iter_mut().zip(&r) {
+                        *d = if *a == 0.0 { dt * k } else { a * *d + dt * k };
+                    }
+                    for (u, d) in g.raw_mut().iter_mut().zip(&du) {
+                        *u = *u + b * d;
+                    }
+                }
+                gl.step_lsrk(dt, eps_ko).unwrap();
+            }
+            let mut back = vec![0.0; g.raw().len()];
+            gl.download_state(&mut back).unwrap();
+            let (nd, d, _) = count_diff(g.raw(), &back);
+            println!("GP10 LSRK ({radpower:?}), 3 steps: {nd} values differ, max |Δ| = {d:.1e}");
+            assert_eq!(nd, 0);
+        }
+        let g = test_grid(n, h);
+        let sphere = solver::sphere::SphereQuadrature::new(2.0, 8);
+        let nodes: Vec<[f64; 3]> = sphere.nodes.iter().map(|q| q.x).collect();
+        let mut res = Vec::new();
+        for low in [false, true] {
+            let mut gl = GpuLinear::with_storage(n, h, g.raw(), low).unwrap();
+            gl.to_z4c().unwrap();
+            let mut zs = vec![0.0; n * n * n * solver::z4c::Z4C_FIELDS];
+            gl.z.download_state(&mut zs).unwrap();
+            gl.weyl().unwrap();
+            let id = gl.z.register_sphere(&nodes).unwrap();
+            res.push((zs, gl.download_weyl().unwrap(), gl.sample_sphere(id).unwrap()));
+        }
+        let nz = res[0].1.iter().filter(|v| **v != 0.0).count();
+        println!("GP10 low-storage vs RK4 mode: Z4c image equal {}, Weyl equal {} ({nz} non-zero), spheres equal {}", res[0].0 == res[1].0, res[0].1 == res[1].1, res[0].2 == res[1].2);
+        assert!(nz > 1000 && res[0] == res[1]);
     }
 
     /// The CPU map of `phase_c::run_linear_until` (copied, as that closure is private).

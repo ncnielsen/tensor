@@ -50,6 +50,10 @@ pub struct PhaseCConfig {
     /// Evolve on the GPU (crate `gpu`; diagnostics stay on the CPU, on the
     /// fields copied back after every step). Bitwise the same as the CPU.
     pub gpu: bool,
+    /// GPU only: the 5-stage 4th-order low-storage RK of Carpenter & Kennedy
+    /// instead of classical RK4 (about half the GPU memory, 25% more work;
+    /// no longer bitwise the CPU's RK4).
+    pub lsrk: bool,
 }
 
 impl PhaseCConfig {
@@ -72,6 +76,7 @@ impl PhaseCConfig {
             radpower: Some(4.0),
             sample_every: 4,
             gpu: false,
+            lsrk: false,
             checkpoint: None,
             checkpoint_minutes: 15.0,
         }
@@ -571,9 +576,10 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
     // again by address.
     let mut gz = cfg.gpu.then(|| {
         let nf = g.raw().len() / (n * n * n);
-        let mut z = gpu::GpuZ4c::new(n, h, nf, g.raw()).expect("GPU evolution");
+        let storage = if cfg.lsrk { gpu::Storage::LowStorage } else { gpu::Storage::Rk4 };
+        let mut z = gpu::GpuZ4c::with_storage(n, h, nf, g.raw(), storage).expect("GPU evolution");
         z.set_radpower(cfg.radpower).expect("GPU NewRad weights");
-        log("evolving on the GPU");
+        log(if cfg.lsrk { "evolving on the GPU (low-storage RK)" } else { "evolving on the GPU" });
         z
     });
     let mut sphere_ids: Vec<(*const SphereQuadrature, usize)> = Vec::new();
@@ -614,6 +620,7 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
         rec.record(cfg, &g, em, &mut psi4, step, steps, t, dt);
         if step < steps {
             match gz.as_mut() {
+                Some(z) if cfg.lsrk => z.step_lsrk(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
                 Some(z) => z.step_rk4(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
                 None => g.step_rk4(dt, &cfg.params, cfg.eps_ko),
             }
@@ -747,9 +754,9 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
     // only on sample steps (for L_z, the EM energy and the ADM integrals) and
     // for checkpoints.
     let mut gl = cfg.gpu.then(|| {
-        let mut gl = gpu::GpuLinear::new(n, h, lin.raw()).expect("GPU linear evolution");
+        let mut gl = gpu::GpuLinear::with_storage(n, h, lin.raw(), cfg.lsrk).expect("GPU linear evolution");
         gl.set_radpower(cfg.radpower).expect("GPU NewRad weights");
-        log("linear code on the GPU");
+        log(if cfg.lsrk { "linear code on the GPU (low-storage RK)" } else { "linear code on the GPU" });
         gl
     });
     let mut sphere_ids: Vec<(*const SphereQuadrature, usize)> = Vec::new();
@@ -791,7 +798,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
         let clock = std::time::Instant::now();
         let w = match gl.as_mut() {
             Some(gl) => {
-                gl.z.weyl().expect("GPU Weyl");
+                gl.weyl().expect("GPU Weyl");
                 Vec::new()
             }
             None => g.weyl_fields(),
@@ -802,7 +809,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
             match gl.as_mut() {
                 Some(gl) => {
                     let id = sphere_ids.iter().find(|(p, _)| std::ptr::eq(*p, sph)).expect("unregistered sphere").1;
-                    let v = gl.z.sample_sphere(id).expect("GPU sphere sample");
+                    let v = gl.sample_sphere(id).expect("GPU sphere sample");
                     sph.nodes.iter().zip(&v).map(|(q, c)| psi4_from_eb(&c[0..6].try_into().unwrap(), &c[6..12].try_into().unwrap(), q.x)).collect()
                 }
                 None => sample_psi4(&w, n, h, sph),
@@ -814,6 +821,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
         if step < steps {
             let clock = std::time::Instant::now();
             match gl.as_mut() {
+                Some(gl) if cfg.lsrk => gl.step_lsrk(dt, cfg.eps_ko).expect("GPU linear step"),
                 Some(gl) => gl.step_rk4(dt, cfg.eps_ko).expect("GPU linear step"),
                 None => linear_step_rk4(&mut lin, t, dt, &lcfg),
             }
