@@ -1,0 +1,51 @@
+\definecolor{mink}{HTML}{1B2733}
+\definecolor{msoft}{HTML}{4A5866}
+\definecolor{mfaint}{HTML}{C3CCD5}
+\definecolor{mblue}{HTML}{2563A8}
+\definecolor{morange}{HTML}{D9822B}
+\definecolor{mred}{HTML}{A12A0A}
+\definecolor{mgreen}{HTML}{1E6B2D}
+\begin{tikzpicture}[x=0.62cm,y=0.62cm,>=Stealth]
+\useasboundingbox (-4.4,-4.46774) rectangle (7.25685,2.9);
+\draw[draw=msoft,line width=0.60pt,dashed] (-0.600,0.000) -- (6.557,0.000);
+\node[anchor=south, align=center, font=\scriptsize, text=msoft, inner sep=1pt] at (6.557,0.080) {ring plane};
+\draw[draw=mfaint,line width=0.60pt] (2.828,-2.400) -- (2.828,2.100);
+\node[anchor=north, align=center, font=\scriptsize, text=msoft, inner sep=1pt] at (2.828,-2.500) {closest approach\\(distance $b$ from the axis)};
+\draw[draw=mblue,line width=0.98pt] (0.000,-1.633) -- (5.657,1.633);
+\draw[draw=mblue,line width=0.98pt,->] (0.000,-1.633) -- (2.546,-0.163);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.170,-1.803) rectangle (0.170,-1.463);
+\node[anchor=east, align=center, font=\scriptsize, text=mblue, inner sep=1pt] at (-0.350,-1.633) {even emitters fire up};
+\draw[draw=mred,line width=1.65pt,->] (0.637,-1.265) -- (1.286,-0.890);
+\draw[draw=mred,line width=1.65pt,->] (4.370,0.890) -- (5.020,1.265);
+\draw[draw=morange,line width=0.98pt] (0.000,1.633) -- (5.657,-1.633);
+\draw[draw=morange,line width=0.98pt,->] (0.000,1.633) -- (2.546,0.163);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.170,1.463) rectangle (0.170,1.803);
+\node[anchor=east, align=center, font=\scriptsize, text=morange, inner sep=1pt] at (-0.350,1.633) {odd emitters fire down};
+\draw[draw=mred,line width=1.65pt,->] (1.286,0.890) -- (0.637,1.265);
+\draw[draw=mred,line width=1.65pt,->] (5.020,-1.265) -- (4.370,-0.890);
+\node[anchor=south, align=center, font=\scriptsize, text=mred, inner sep=1pt] at (2.828,2.250) {red: photon spin};
+\node[font=\footnotesize, anchor=north] at (1.42843,-3.5) {spin aligned: every spin has $+z$};
+\end{tikzpicture}%
+\hfill
+\begin{tikzpicture}[x=0.62cm,y=0.62cm,>=Stealth]
+\useasboundingbox (-4.4,-4.46774) rectangle (7.25685,2.9);
+\draw[draw=msoft,line width=0.60pt,dashed] (-0.600,0.000) -- (6.557,0.000);
+\node[anchor=south, align=center, font=\scriptsize, text=msoft, inner sep=1pt] at (6.557,0.080) {ring plane};
+\draw[draw=mfaint,line width=0.60pt] (2.828,-2.400) -- (2.828,2.100);
+\node[anchor=north, align=center, font=\scriptsize, text=msoft, inner sep=1pt] at (2.828,-2.500) {closest approach\\(distance $b$ from the axis)};
+\draw[draw=mblue,line width=0.98pt] (0.000,-1.633) -- (5.657,1.633);
+\draw[draw=mblue,line width=0.98pt,->] (0.000,-1.633) -- (2.546,-0.163);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.170,-1.803) rectangle (0.170,-1.463);
+\node[anchor=east, align=center, font=\scriptsize, text=mblue, inner sep=1pt] at (-0.350,-1.633) {even emitters fire up};
+\draw[draw=mred,line width=1.65pt,->] (1.286,-0.890) -- (0.637,-1.265);
+\draw[draw=mred,line width=1.65pt,->] (5.020,1.265) -- (4.370,0.890);
+\draw[draw=morange,line width=0.98pt] (0.000,1.633) -- (5.657,-1.633);
+\draw[draw=morange,line width=0.98pt,->] (0.000,1.633) -- (2.546,0.163);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.170,1.463) rectangle (0.170,1.803);
+\node[anchor=east, align=center, font=\scriptsize, text=morange, inner sep=1pt] at (-0.350,1.633) {odd emitters fire down};
+\draw[draw=mred,line width=1.65pt,->] (0.637,1.265) -- (1.286,0.890);
+\draw[draw=mred,line width=1.65pt,->] (4.370,-0.890) -- (5.020,-1.265);
+\node[anchor=south, align=center, font=\scriptsize, text=mred, inner sep=1pt] at (2.828,2.250) {red: photon spin};
+\node[font=\footnotesize, anchor=north] at (1.42843,-3.5) {spin anti-aligned: every spin has $-z$};
+\end{tikzpicture}%
+

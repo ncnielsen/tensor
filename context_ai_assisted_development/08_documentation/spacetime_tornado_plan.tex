@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{9 December 2026 (version 2.70: out-of-plane pump with photon spin aligned or anti-aligned)}
+\date{9 December 2026 (version 2.71: the machine explained, with figures)}
 
 \begin{document}
 \maketitle
@@ -101,7 +101,8 @@ a spacetime tornado}, N.\,C.~Nielsen) argues as follows.
         can interfere constructively.
   \item A ring of electromagnetic emitters, switched in a software-controlled
         rotating sequence, could produce constructively interfering gravitational
-        waves that set spacetime rotating. Pumping more energy in would build a
+        waves that set spacetime rotating (the machine as simulated:
+        Section~\ref{sec:machine}, Figures~\ref{fig:machine-top}--\ref{fig:machine-tilt}). Pumping more energy in would build a
         tornado-like rotating structure.
   \item This should first be demonstrated in a computer simulation of Einstein's
         and Maxwell's equations; a physical prototype would come later.
@@ -578,6 +579,80 @@ evidence before any further effort is spent.
         strengths and frame-dragging rates.
   \item Write up the result, positive or negative, as an update to the article.
 \end{itemize}
+
+\subsection{The machine}\label{sec:machine}
+
+\emph{Nothing in the machine moves, and nothing physically rotates.} $N=4$ emitters
+stand still on a ring of radius $R=3$ in the $xy$-plane (Figure~\ref{fig:machine-top}).
+Each fires a short pulse of light (a Gaussian wave packet: wavelength $\lambda=1.5$,
+width $\sigma=0.8$) along a chord that misses the centre by the impact parameter $b=1$.
+Every chord is tangent to the circle of radius $b$, and all four are aimed the same way
+round, so every pulse circles the $z$-axis counter-clockwise and carries orbital angular
+momentum $L_z\approx bU$, where $U$ is its energy. The emitters fire one after another,
+counter-clockwise, at $t=0,\ 0.75,\ 1.5,\ 2.25$ (interval $\Delta t$). \emph{What rotates is the
+firing pattern}, like lights chasing round a sign: one turn takes $N\Delta t=3$. With $K$
+turns ($K$ cycles) the pattern repeats. The hypothesis is that the gravitational field
+of the converging, overlapping light follows the rotating pattern and that, pumped
+hard and often enough, spacetime itself keeps rotating after the light has gone (H3).
+
+\emph{The emitters are not simulated.} The simulation contains only the light and the
+geometry of spacetime (source-free Einstein--Maxwell). All pulses of a protocol are
+placed in the starting data, each set back along its chord by its firing time, so they
+pass their emitters at the right moments and reach the centre one after another
+(Figure~\ref{fig:machine-snapshots}). A single solve of Einstein's constraints then makes
+the starting data exact, and the evolution needs no model of the emitter hardware.
+Gravity is measured on spheres around the centre: the storage
+$\mathcal S(r)=J_z(r)-L_z(r)$ (total angular momentum inside $r$ minus the light's) on the
+small spheres $r=1,2$, the gravitational radiation $\Psi_4$ on the spheres $R=8,9$, and the
+total mass and angular momentum on the sphere $9.5$; the outer boundary is a box of
+half-width 15. The strength is $\varepsilon=U_\mathrm{total}/R$ in units $G=c=1$.
+
+\emph{Variants} (Phase D): more turns ($K=2,3$); a faster or slower firing rate
+($\Delta t=0.5,\ 0.375$ and $1.5$); linear or circular polarisation; and the out-of-plane
+pump (Figure~\ref{fig:machine-tilt}), in which even emitters fire $30^\circ$ upwards and odd
+ones $30^\circ$ downwards, with the handedness of each pulse chosen so that the light's spin
+adds to the pump's rotation (aligned) or works against it (anti-aligned). In the plane,
+the spin of the light points along its direction of travel and cannot contribute to the
+rotation about the $z$-axis; tilted out of the plane, it can.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_machine_top.tex}
+\caption{The machine seen from above, to scale. Four fixed emitters (squares) on a ring
+of radius $R=3$ fire in turn, counter-clockwise, at the times shown. Each pulse travels
+along a chord (blue, arrow: direction of travel) that misses the centre by $b=1$ (dashed
+circle; dots: points of closest approach), so all pulses circle the $z$-axis ($\odot$,
+pointing out of the page) the same way. The firing order rotates (orange); nothing else
+does. Right: the whole simulated box (half-width 15) with the storage spheres $r=1,2$
+(green), the radiation spheres $8, 9$ (red) and the mass and angular-momentum sphere $9.5$
+(dashed).}
+\label{fig:machine-top}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_machine_snapshots.tex}
+\caption{The four pulses of one turn ($K=1$), to scale (circles: width $\sigma$; arrows:
+direction of travel; numbers: firing order). At $t=0$ every pulse is placed in the
+starting data, set back by its firing time (pulse 0 is at its emitter, pulse 3 furthest
+back). Around $t=4$ all four overlap near the centre, inside the storage spheres $r=1,2$
+(green), and the gravitational field is strongest. By $t=8$ they fly apart; whatever
+spacetime keeps after this is the storage of H3.}
+\label{fig:machine-snapshots}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_machine_tilt.tex}
+\caption{The out-of-plane spin pump, each pulse seen side-on in its own vertical plane.
+Even emitters stand below the ring plane and fire $30^\circ$ upwards (blue); odd emitters
+stand above it and fire $30^\circ$ downwards (orange). Every pulse still passes the axis at
+distance $b$ in the ring plane, and the pulses carry no net momentum up or down. The
+photon spin (red) lies along or against the direction of travel, set by the
+handedness of the pulse. Left: handedness chosen so every spin points up, with the
+rotation of the pump; right: every spin points down, against it.}
+\label{fig:machine-tilt}
+\end{figure}
 
 \subsection{Gate A: source model, protocols and pre-registered predictions}\label{sec:gatea}
 

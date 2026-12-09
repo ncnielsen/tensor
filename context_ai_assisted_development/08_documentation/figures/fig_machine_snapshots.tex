@@ -1,0 +1,79 @@
+\definecolor{mink}{HTML}{1B2733}
+\definecolor{msoft}{HTML}{4A5866}
+\definecolor{mfaint}{HTML}{C3CCD5}
+\definecolor{mblue}{HTML}{2563A8}
+\definecolor{morange}{HTML}{D9822B}
+\definecolor{mred}{HTML}{A12A0A}
+\definecolor{mgreen}{HTML}{1E6B2D}
+\begin{tikzpicture}[x=0.4cm,y=0.4cm,>=Stealth]
+\useasboundingbox (-6.3,-7.8) rectangle (6.3,6.3);
+\draw[draw=msoft,line width=0.68pt] (0.000,0.000) circle[radius=3.000];
+\draw[draw=mgreen,line width=0.60pt,dashed] (0.000,0.000) circle[radius=1.000];
+\draw[draw=mgreen,line width=0.60pt,dashed] (0.000,0.000) circle[radius=2.000];
+\draw[draw=mink,line width=0.60pt,fill=mink] (2.840,-0.160) rectangle (3.160,0.160);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.160,2.840) rectangle (0.160,3.160);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-3.160,-0.160) rectangle (-2.840,0.160);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.160,-3.160) rectangle (0.160,-2.840);
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (3.000,0.000) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (3.000,0.000) -- (1.916,0.383);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (3.330,-0.117) {0};
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (0.250,3.707) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (0.250,3.707) -- (-0.133,2.623);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (0.367,4.037) {1};
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (-4.414,0.500) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (-4.414,0.500) -- (-3.330,0.117);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (-4.744,0.617) {2};
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (-0.750,-5.121) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (-0.750,-5.121) -- (-0.367,-4.037);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (-0.867,-5.451) {3};
+\node[font=\footnotesize, anchor=north] at (0,-6.3) {$t=0$: starting data};
+\end{tikzpicture}%
+\hfill
+\begin{tikzpicture}[x=0.4cm,y=0.4cm,>=Stealth]
+\useasboundingbox (-6.3,-7.8) rectangle (6.3,6.3);
+\draw[draw=msoft,line width=0.68pt] (0.000,0.000) circle[radius=3.000];
+\draw[draw=mgreen,line width=0.60pt,dashed] (0.000,0.000) circle[radius=1.000];
+\draw[draw=mgreen,line width=0.60pt,dashed] (0.000,0.000) circle[radius=2.000];
+\draw[draw=mink,line width=0.60pt,fill=mink] (2.840,-0.160) rectangle (3.160,0.160);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.160,2.840) rectangle (0.160,3.160);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-3.160,-0.160) rectangle (-2.840,0.160);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.160,-3.160) rectangle (0.160,-2.840);
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (-0.771,1.333) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (-0.771,1.333) -- (-1.855,1.717);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (-0.441,1.217) {0};
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (-1.083,-0.064) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (-1.083,-0.064) -- (-1.467,-1.148);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (-0.967,0.266) {1};
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (-0.643,-0.833) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (-0.643,-0.833) -- (0.441,-1.217);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (-0.973,-0.717) {2};
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (0.583,-1.350) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (0.583,-1.350) -- (0.967,-0.266);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (0.467,-1.680) {3};
+\node[font=\footnotesize, anchor=north] at (0,-6.3) {$t=4$: overlap at the centre};
+\end{tikzpicture}%
+\hfill
+\begin{tikzpicture}[x=0.4cm,y=0.4cm,>=Stealth]
+\useasboundingbox (-6.3,-7.8) rectangle (6.3,6.3);
+\draw[draw=msoft,line width=0.68pt] (0.000,0.000) circle[radius=3.000];
+\draw[draw=mgreen,line width=0.60pt,dashed] (0.000,0.000) circle[radius=1.000];
+\draw[draw=mgreen,line width=0.60pt,dashed] (0.000,0.000) circle[radius=2.000];
+\draw[draw=mink,line width=0.60pt,fill=mink] (2.840,-0.160) rectangle (3.160,0.160);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.160,2.840) rectangle (0.160,3.160);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-3.160,-0.160) rectangle (-2.840,0.160);
+\draw[draw=mink,line width=0.60pt,fill=mink] (-0.160,-3.160) rectangle (0.160,-2.840);
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (-4.542,2.667) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (-4.542,2.667) -- (-5.627,3.050);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (-4.212,2.550) {0};
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (-2.417,-3.835) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (-2.417,-3.835) -- (-2.800,-4.920);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (-2.300,-3.505) {1};
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (3.128,-2.167) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (3.128,-2.167) -- (4.212,-2.550);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (2.798,-2.050) {2};
+\draw[draw=mblue,line width=0.60pt,fill=mblue,fill opacity=0.22] (1.917,2.421) circle[radius=0.800];
+\draw[draw=mblue,line width=0.90pt,->] (1.917,2.421) -- (2.300,3.505);
+\node[anchor=center, align=center, font=\scriptsize, text=mink, inner sep=1pt] at (1.800,2.091) {3};
+\node[font=\footnotesize, anchor=north] at (0,-6.3) {$t=8$: flying apart};
+\end{tikzpicture}%
+
