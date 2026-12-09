@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{9 December 2026 (version 2.71: the machine explained, with figures)}
+\date{9 December 2026 (version 2.72: pump rate 1.5: no storage, but a transient that keeps growing)}
 
 \begin{document}
 \maketitle
@@ -2629,6 +2629,20 @@ light; pumping with photon spin needs packets with an out-of-plane direction. \t
 refuted, provisionally, for every protocol tested so far} (the baseline needed three
 resolutions and two boxes only to confirm the same answer). Still running: pump rates
 $1.5\times$ and $2\times$.
+
+\paragraph{Pump rate 1.5 (9 December 2026).} Interval $0.5$ instead of $0.75$, $K=3$, $h=0.11$
+(the radiated wavelength is 1), half-width 14; $\varepsilon=0.0055\ldots0.25$. \emph{No storage after
+pumping} at any strength (late $|\nu|/\varepsilon\le0.003$). The radiation stays analytic (caps
+energy $b=-1.8$, within $0.2\,b\varepsilon$ of the line at $\varepsilon=0.25$; the angular momentum
+saturates below it). \emph{New:} the transient storage grows turn by turn without
+levelling off. Its peak per turn at $r=2$ is $0.23$, $0.52$, $1.06$ (in units of $\varepsilon$) at
+$\varepsilon=0.0055$ (at $r=1$: $\times7.5$), and grows $\times1.7$ and $\times2.3$ at $\varepsilon=0.08$ and $0.25$, where at
+the baseline rate it levelled off ($0.35$, $0.54$, $0.64$) and fell at strong $\varepsilon$. It is not
+storage, since it vanishes one crossing time after pumping, and part of it is geometric
+(faster firing puts more packets inside the sphere at once). But it is the first protocol in
+which the transient does not saturate within three turns. Open questions: does it level off
+with more turns ($K=6$ at this rate, which needs the low-storage integrator), and does it grow
+faster at rate 2 (queued)? One resolution and one box; a single weak-$\varepsilon$ point.
 
 \paragraph{Out-of-plane pump: pumping with photon spin (design, 9 December 2026).}
 To let the light's own spin contribute to $J_z$, the packets must move out of the plane.

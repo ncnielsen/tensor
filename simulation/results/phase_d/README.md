@@ -113,3 +113,20 @@ t_end = 25, otherwise as `cp1_*`. Coarse check of the initial data (h = 0.39): J
 5.41e-3 (aligned), 4.19e-3 (anti), 4.80e-3 expected orbital part; equal mass. Evaluate each
 with `phase_d_ladder.py simulation/results/phase_d/ sa_eps sa_linear` (and `sn`), then compare
 the late storage of the two.
+
+## Pump rate 1.5× (`r05_*`, 9 Dec 2026)
+
+Interval 0.5 (baseline 0.75), K = 3, h = 0.11, ±14, t_end 26; ε = 0.0055 … 0.25.
+`phase_d_ladder.py simulation/results/phase_d/ r05_eps r05_linear` (table: `ladder_r05_eps.csv`).
+
+* **No storage after pumping** at any ε (late |ν|/ε ≤ 0.003; up to ε = 0.25).
+* **Radiation** analytic: caps energy b = −1.8 / −1.9, within 0.2 bε of the line at ε = 0.25;
+  the J_z radiation falls below the line (saturation). No threshold.
+* **New: the transient grows turn by turn without saturating.** Peak |ν|/ε per turn, r = 2:
+  0.23 → 0.52 → 1.06 at ε = 0.0055 (×4.6; r = 1: ×7.5), ×1.7 at ε = 0.08, ×2.3 at
+  ε = 0.25. At the baseline rate (K = 3) it saturated (0.35 → 0.54 → 0.64) and fell from
+  turn to turn at strong ε. Not storage (it vanishes one crossing time after pumping), and
+  partly geometric (faster firing puts more packets inside the sphere at once), but the
+  first protocol where the transient does not level off within three turns. Open: does it
+  level off with more turns (K = 6 at this rate), and does it grow faster at rate 2×
+  (queued)? One resolution and box only; a single weak-ε point.

@@ -1086,3 +1086,115 @@
    [r05_eps1e-2] FFI ω₀ = 2, R = 9: E = 1.2871e-4, J = 1.9065e-5; caps: E = 6.2485e-5, J = -4.4946e-6
 == r05_eps1e-2 done in 3540 s
 == r05_eps3e-2: n = 257, h = 0.1094, nonlinear, GPU
+   [r05_eps3e-2] n = 257, h = 0.1094, CTT iterations 12, M_ADM(data) = 2.400251e-1
+   [r05_eps3e-2] evolving on the GPU
+   [r05_eps3e-2] step 0/951, t = 0.00, M = 2.464545e-1, J = 2.2546e-1, |Θ| = 0.00e0, α_min = 1.000000
+   [r05_eps3e-2] step 50/951, t = 1.37, M = 2.468710e-1, J = 2.2583e-1, |Θ| = 2.89e-4, α_min = 0.905427
+   [r05_eps3e-2] step 100/951, t = 2.73, M = 2.518119e-1, J = 2.3182e-1, |Θ| = 3.99e-4, α_min = 0.897294
+   [r05_eps3e-2] step 150/951, t = 4.10, M = 2.594744e-1, J = 2.3361e-1, |Θ| = 4.42e-4, α_min = 0.821862
+   [r05_eps3e-2] step 200/951, t = 5.47, M = 2.603466e-1, J = 2.3581e-1, |Θ| = 4.83e-4, α_min = 0.784411
+   [r05_eps3e-2] step 250/951, t = 6.84, M = 2.605877e-1, J = 2.3620e-1, |Θ| = 5.36e-4, α_min = 0.766798
+   [r05_eps3e-2] step 300/951, t = 8.20, M = 2.576306e-1, J = 2.3114e-1, |Θ| = 5.45e-4, α_min = 0.790576
+   [r05_eps3e-2] step 350/951, t = 9.57, M = 2.549256e-1, J = 2.3009e-1, |Θ| = 6.42e-4, α_min = 0.825152
+   [r05_eps3e-2] checkpoint at step 393
+   [r05_eps3e-2] step 400/951, t = 10.94, M = 2.497393e-1, J = 2.3759e-1, |Θ| = 6.58e-4, α_min = 0.869127
+   [r05_eps3e-2] step 450/951, t = 12.30, M = 2.416037e-1, J = 2.2920e-1, |Θ| = 6.72e-4, α_min = 0.894039
+   [r05_eps3e-2] step 500/951, t = 13.67, M = 2.291198e-1, J = 2.4556e-1, |Θ| = 6.84e-4, α_min = 0.911321
+   [r05_eps3e-2] step 550/951, t = 15.04, M = 2.182905e-1, J = 2.4124e-1, |Θ| = 6.82e-4, α_min = 0.920476
+   [r05_eps3e-2] step 600/951, t = 16.41, M = 1.912514e-1, J = 2.0974e-1, |Θ| = 6.72e-4, α_min = 0.927685
+   [r05_eps3e-2] step 650/951, t = 17.77, M = 1.473998e-1, J = 1.6582e-1, |Θ| = 6.24e-4, α_min = 0.933029
+   [r05_eps3e-2] step 700/951, t = 19.14, M = 1.048624e-1, J = 1.1153e-1, |Θ| = 5.52e-4, α_min = 0.937770
+   [r05_eps3e-2] step 750/951, t = 20.51, M = 6.327415e-2, J = 5.5076e-2, |Θ| = 4.93e-4, α_min = 0.941198
+   [r05_eps3e-2] checkpoint at step 787
+   [r05_eps3e-2] step 800/951, t = 21.88, M = 3.270307e-2, J = 1.6641e-2, |Θ| = 4.02e-4, α_min = 0.944323
+   [r05_eps3e-2] step 850/951, t = 23.24, M = 1.825855e-2, J = 1.2278e-2, |Θ| = 3.28e-4, α_min = 0.947029
+   [r05_eps3e-2] step 900/951, t = 24.61, M = 1.297629e-2, J = 1.2591e-2, |Θ| = 3.35e-4, α_min = 0.955690
+   [r05_eps3e-2] step 950/951, t = 25.98, M = 1.247364e-2, J = 1.8026e-2, |Θ| = 3.30e-4, α_min = 0.962464
+   [r05_eps3e-2] R = 8: E_rad = 1.9332e-2, J_rad = 1.0132e-2; caps: E = 2.0764e-3, J = 1.1991e-3
+   [r05_eps3e-2] R = 9: E_rad = 1.6104e-2, J_rad = 9.7149e-3; caps: E = 2.0784e-3, J = 1.4413e-3
+   [r05_eps3e-2] FFI ω₀ = 0.5, R = 8: E = 2.7314e-3, J = 1.1086e-3; caps: E = 1.0905e-3, J = 1.6287e-4
+   [r05_eps3e-2] FFI ω₀ = 0.5, R = 9: E = 2.8738e-3, J = 1.3233e-3; caps: E = 1.2390e-3, J = 2.5656e-4
+   [r05_eps3e-2] FFI ω₀ = 1, R = 8: E = 1.7673e-3, J = 3.4518e-4; caps: E = 7.8396e-4, J = -4.8576e-5
+   [r05_eps3e-2] FFI ω₀ = 1, R = 9: E = 1.8716e-3, J = 4.3738e-4; caps: E = 8.8884e-4, J = 7.3546e-7
+   [r05_eps3e-2] FFI ω₀ = 2, R = 8: E = 9.6962e-4, J = 1.6490e-4; caps: E = 4.2162e-4, J = -2.4161e-5
+   [r05_eps3e-2] FFI ω₀ = 2, R = 9: E = 1.0227e-3, J = 2.0066e-4; caps: E = 4.7597e-4, J = -7.6073e-6
+== r05_eps3e-2 done in 3961 s
+== r05_eps1e-1: n = 257, h = 0.1094, nonlinear, GPU
+   [r05_eps1e-1] n = 257, h = 0.1094, CTT iterations 22, M_ADM(data) = 7.435093e-1
+   [r05_eps1e-1] evolving on the GPU
+   [r05_eps1e-1] step 0/951, t = 0.00, M = 8.057884e-1, J = 7.2066e-1, |Θ| = 0.00e0, α_min = 1.000000
+   [r05_eps1e-1] step 50/951, t = 1.37, M = 8.097192e-1, J = 7.2426e-1, |Θ| = 5.08e-4, α_min = 0.773515
+   [r05_eps1e-1] step 100/951, t = 2.73, M = 8.346665e-1, J = 7.4261e-1, |Θ| = 6.39e-4, α_min = 0.750804
+   [r05_eps1e-1] step 150/951, t = 4.10, M = 8.569808e-1, J = 7.6457e-1, |Θ| = 7.48e-4, α_min = 0.615064
+   [r05_eps1e-1] step 200/951, t = 5.47, M = 8.740558e-1, J = 7.7180e-1, |Θ| = 8.54e-4, α_min = 0.488783
+   [r05_eps1e-1] step 250/951, t = 6.84, M = 8.821416e-1, J = 7.8556e-1, |Θ| = 9.24e-4, α_min = 0.425601
+   [r05_eps1e-1] step 300/951, t = 8.20, M = 8.830507e-1, J = 7.9996e-1, |Θ| = 1.04e-3, α_min = 0.383342
+   [r05_eps1e-1] step 350/951, t = 9.57, M = 8.778955e-1, J = 7.9170e-1, |Θ| = 1.12e-3, α_min = 0.388425
+   [r05_eps1e-1] checkpoint at step 395
+   [r05_eps1e-1] step 400/951, t = 10.94, M = 8.677766e-1, J = 8.0454e-1, |Θ| = 1.26e-3, α_min = 0.412048
+   [r05_eps1e-1] step 450/951, t = 12.30, M = 8.478309e-1, J = 8.6060e-1, |Θ| = 1.38e-3, α_min = 0.438178
+   [r05_eps1e-1] step 500/951, t = 13.67, M = 8.100350e-1, J = 9.0450e-1, |Θ| = 1.51e-3, α_min = 0.443707
+   [r05_eps1e-1] step 550/951, t = 15.04, M = 7.700427e-1, J = 9.1262e-1, |Θ| = 1.68e-3, α_min = 0.476611
+   [r05_eps1e-1] step 600/951, t = 16.41, M = 7.410231e-1, J = 8.6468e-1, |Θ| = 1.79e-3, α_min = 0.584141
+   [r05_eps1e-1] step 650/951, t = 17.77, M = 7.211019e-1, J = 8.3320e-1, |Θ| = 1.83e-3, α_min = 0.670920
+   [r05_eps1e-1] step 700/951, t = 19.14, M = 7.029139e-1, J = 7.7069e-1, |Θ| = 1.82e-3, α_min = 0.727663
+   [r05_eps1e-1] step 750/951, t = 20.51, M = 6.845708e-1, J = 7.5614e-1, |Θ| = 1.77e-3, α_min = 0.766456
+   [r05_eps1e-1] checkpoint at step 789
+   [r05_eps1e-1] step 800/951, t = 21.88, M = 6.385338e-1, J = 7.1663e-1, |Θ| = 1.66e-3, α_min = 0.797754
+   [r05_eps1e-1] step 850/951, t = 23.24, M = 5.750247e-1, J = 6.0808e-1, |Θ| = 1.49e-3, α_min = 0.820558
+   [r05_eps1e-1] step 900/951, t = 24.61, M = 4.916649e-1, J = 5.0764e-1, |Θ| = 1.31e-3, α_min = 0.839538
+   [r05_eps1e-1] step 950/951, t = 25.98, M = 4.253917e-1, J = 3.6023e-1, |Θ| = 1.25e-3, α_min = 0.852411
+   [r05_eps1e-1] R = 8: E_rad = 1.0300e-1, J_rad = 1.7047e-1; caps: E = 1.7038e-2, J = 3.3162e-2
+   [r05_eps1e-1] R = 9: E_rad = 7.0755e-2, J_rad = 7.7288e-2; caps: E = 1.5699e-2, J = 1.9318e-2
+   [r05_eps1e-1] FFI ω₀ = 0.5, R = 8: E = 2.7911e-2, J = 1.0661e-2; caps: E = 1.0968e-2, J = -1.6171e-3
+   [r05_eps1e-1] FFI ω₀ = 0.5, R = 9: E = 2.6797e-2, J = 1.6852e-2; caps: E = 1.1645e-2, J = 1.7823e-3
+   [r05_eps1e-1] FFI ω₀ = 1, R = 8: E = 1.6713e-2, J = 3.7305e-3; caps: E = 6.5639e-3, J = -9.3720e-4
+   [r05_eps1e-1] FFI ω₀ = 1, R = 9: E = 1.6284e-2, J = 5.7888e-3; caps: E = 7.0215e-3, J = 2.5489e-4
+   [r05_eps1e-1] FFI ω₀ = 2, R = 8: E = 8.2091e-3, J = 3.2455e-3; caps: E = 2.9081e-3, J = -2.0447e-5
+   [r05_eps1e-1] FFI ω₀ = 2, R = 9: E = 7.8399e-3, J = 4.1546e-3; caps: E = 3.0635e-3, J = 3.3284e-4
+== r05_eps1e-1 done in 5037 s
+
+thread 'main' (20073) panicked at simulation/examples/phase_d.rs:25:59:
+simulation/runs/phase_d/r2g_linear.run: line 13: unknown key integrator
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+== lin_k3_linear: already done (simulation/results/phase_d/lin_k3_linear.csv), skipped
+== k3_eps1e-6: already done (simulation/results/phase_d/k3_eps1e-6.csv), skipped
+== k3_eps2e-3: already done (simulation/results/phase_d/k3_eps2e-3.csv), skipped
+== k3_eps1e-2: already done (simulation/results/phase_d/k3_eps1e-2.csv), skipped
+== k3_eps3e-2: already done (simulation/results/phase_d/k3_eps3e-2.csv), skipped
+== k3_eps1e-1: already done (simulation/results/phase_d/k3_eps1e-1.csv), skipped
+== lin_k2_linear: already done (simulation/results/phase_d/lin_k2_linear.csv), skipped
+== k2_eps1e-6: already done (simulation/results/phase_d/k2_eps1e-6.csv), skipped
+== k2_eps2e-3: already done (simulation/results/phase_d/k2_eps2e-3.csv), skipped
+== k2_eps1e-2: already done (simulation/results/phase_d/k2_eps1e-2.csv), skipped
+== k2_eps3e-2: already done (simulation/results/phase_d/k2_eps3e-2.csv), skipped
+== k2_eps1e-1: already done (simulation/results/phase_d/k2_eps1e-1.csv), skipped
+== lin_cp1_linear: already done (simulation/results/phase_d/lin_cp1_linear.csv), skipped
+== cp1_eps1e-6: already done (simulation/results/phase_d/cp1_eps1e-6.csv), skipped
+== cp1_eps2e-3: already done (simulation/results/phase_d/cp1_eps2e-3.csv), skipped
+== cp1_eps1e-2: already done (simulation/results/phase_d/cp1_eps1e-2.csv), skipped
+== cp1_eps3e-2: already done (simulation/results/phase_d/cp1_eps3e-2.csv), skipped
+== cp1_eps1e-1: already done (simulation/results/phase_d/cp1_eps1e-1.csv), skipped
+== lin_cm1_linear: already done (simulation/results/phase_d/lin_cm1_linear.csv), skipped
+== cm1_eps1e-6: already done (simulation/results/phase_d/cm1_eps1e-6.csv), skipped
+== cm1_eps2e-3: already done (simulation/results/phase_d/cm1_eps2e-3.csv), skipped
+== cm1_eps1e-2: already done (simulation/results/phase_d/cm1_eps1e-2.csv), skipped
+== cm1_eps3e-2: already done (simulation/results/phase_d/cm1_eps3e-2.csv), skipped
+== cm1_eps1e-1: already done (simulation/results/phase_d/cm1_eps1e-1.csv), skipped
+== lin_r15_linear: already done (simulation/results/phase_d/lin_r15_linear.csv), skipped
+== r15_eps1e-6: already done (simulation/results/phase_d/r15_eps1e-6.csv), skipped
+== r15_eps2e-3: already done (simulation/results/phase_d/r15_eps2e-3.csv), skipped
+== r15_eps1e-2: already done (simulation/results/phase_d/r15_eps1e-2.csv), skipped
+== r15_eps3e-2: already done (simulation/results/phase_d/r15_eps3e-2.csv), skipped
+== r15_eps1e-1: already done (simulation/results/phase_d/r15_eps1e-1.csv), skipped
+== lin_r05_linear: already done (simulation/results/phase_d/lin_r05_linear.csv), skipped
+== r05_eps1e-6: already done (simulation/results/phase_d/r05_eps1e-6.csv), skipped
+== r05_eps2e-3: already done (simulation/results/phase_d/r05_eps2e-3.csv), skipped
+== r05_eps1e-2: already done (simulation/results/phase_d/r05_eps1e-2.csv), skipped
+== r05_eps3e-2: already done (simulation/results/phase_d/r05_eps3e-2.csv), skipped
+== r05_eps1e-1: already done (simulation/results/phase_d/r05_eps1e-1.csv), skipped
+== lin_sa_linear: n = 203, h = 0.1485, linear code
+   [lin_sa_linear] linear: n = 203, h = 0.1485, consistent data (Poisson residual 9.9e-13)
+   [lin_sa_linear] linear code on the GPU
+   [lin_sa_linear] step 0/673, t = 0.00, M = 5.968907e-3, J = 5.4136e-3, |Θ| = 0.00e0, α_min = 0.996497
+   [lin_sa_linear] time per step: metric 2.62 s, Weyl 0.01 s, diagnostics 0.48 s, RK4 0.00 s

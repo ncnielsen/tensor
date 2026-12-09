@@ -8,6 +8,7 @@ wavelength = 1.5
 width = 0.8
 amplitude = 0.300818
 polarisation = circular-
+tilt_degrees = 0
 # grid and evolution
 h = 0.1486
 half = 15
@@ -29,4 +30,5 @@ sample_every = 4
 # execution
 codes = nonlinear
 gpu = true
+integrator = rk4
 checkpoint_minutes = 15

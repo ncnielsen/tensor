@@ -60,3 +60,20 @@
    [lin_r2c_linear] time per step: metric 12.18 s, Weyl 6.68 s, diagnostics 0.65 s, RK4 29.41 s
    [lin_r2c_linear] checkpoint at step 613
    [lin_r2c_linear] checkpoint at step 635
+   [lin_r2c_linear] checkpoint at step 647
+   [lin_r2c_linear] step 650/1309, t = 12.16, M = 2.078319e-2, J = 1.9196e-2, |Θ| = 0.00e0, α_min = 0.988790
+   [lin_r2c_linear] time per step: metric 12.29 s, Weyl 6.71 s, diagnostics 0.65 s, RK4 29.56 s
+   [lin_r2c_linear] checkpoint at step 662
+   [lin_r2c_linear] checkpoint at step 684
+   [lin_r2c_linear] step 700/1309, t = 13.10, M = 2.005288e-2, J = 1.7387e-2, |Θ| = 0.00e0, α_min = 0.989789
+   [lin_r2c_linear] time per step: metric 12.15 s, Weyl 6.67 s, diagnostics 0.64 s, RK4 29.34 s
+   [lin_r2c_linear] checkpoint at step 706
+   [lin_r2c_linear] checkpoint at step 720
+   [lin_r2c_linear] checkpoint at step 732
+   [lin_r2c_linear] checkpoint at step 744
+   [lin_r2c_linear] step 750/1309, t = 14.03, M = 1.715845e-2, J = 1.3307e-2, |Θ| = 0.00e0, α_min = 0.990529
+   [lin_r2c_linear] time per step: metric 12.54 s, Weyl 6.77 s, diagnostics 0.65 s, RK4 29.91 s
+   [lin_r2c_linear] checkpoint at step 765
+   [lin_r2c_linear] checkpoint at step 787
+   [lin_r2c_linear] step 800/1309, t = 14.97, M = 1.213429e-2, J = 7.6596e-3, |Θ| = 0.00e0, α_min = 0.991141
+   [lin_r2c_linear] time per step: metric 12.33 s, Weyl 6.71 s, diagnostics 0.64 s, RK4 29.61 s
