@@ -1,0 +1,13 @@
+# Phase D resolution check of pump rate 3/2 (r05_*): same ladder at h = 0.085 instead of 0.11 (low-storage RK; linear partner 20 GiB). A physical turn-by-turn growth of the transient stays; discretisation error shrinks
+amplitude = 0.042426
+codes = nonlinear
+h = 0.085
+half = 14
+t_end = 26
+n_theta = 24
+inner_radii = 1, 2
+interval = 0.5
+cycles = 3
+adm_radius = 12
+gpu = true
+integrator = lsrk
