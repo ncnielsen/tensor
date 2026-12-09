@@ -309,7 +309,9 @@ r2g linear partner needs 21 of the 24 GiB.
 queues (they checkpoint):
 
 ```bash
-pkill -f /tmp/after_cycles.sh; pkill -f queue_cycles.sh; pkill -f queue_rate2_cpu.sh
+# anchored patterns: an unanchored one also matches the `ssh gpu '...'` shell that runs
+# these commands and kills it first (9 Dec)
+pkill -f "^/bin/bash /tmp/after_cycles.sh"
 pkill -f "^./target-gpu/release/examples/phase_d"      # GPU queue and CPU queue
 ps -eo pid,args | grep "[e]xamples/phase_d"           # must print nothing
 ```
