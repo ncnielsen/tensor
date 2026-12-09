@@ -24,8 +24,8 @@
 
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
-\author{Tensor project --- planning document}
-\date{6 December 2026 (version 2.66: H3 refuted for the baseline protocol at three resolutions and two boxes)}
+\author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
+\date{6 December 2026 (version 2.67: authorship and AI assistance)}
 
 \begin{document}
 \maketitle
@@ -48,6 +48,33 @@ amplitudes involved. The new plan turns the article's idea into falsifiable
 hypotheses, establishes a linear baseline first, and only then runs nonlinear
 Einstein--Maxwell simulations at scaled amplitudes.
 \end{abstract}
+
+\section*{Authorship and AI assistance}
+\addcontentsline{toc}{section}{Authorship and AI assistance}
+
+This project is a collaboration between the author and the AI assistant Claude
+(Anthropic), working in Claude Code, from March 2026.
+
+\emph{The author} conceived the project and its central question, the spacetime tornado;
+sets the direction and the priorities; makes the scientific and design decisions; wrote
+the automatic-differentiation project the tensor library grew from; provides and runs the
+compute machines; and is responsible for the content.
+
+\emph{Claude} did a large share of the intellectual and practical work, under that
+direction. It analysed the physics and turned the idea into the falsifiable hypotheses and
+the research plan in this document; designed the numerical methods, the test cases and
+the acceptance gates; wrote most of the code (with the author, the tensor library; then the
+Einstein--Maxwell solver, constraint-solved initial data, the diagnostics, the GPU port and
+the run and analysis tools: 112 of the repository's 159 commits, all of \texttt{simulation}
+and \texttt{gpu}); planned, ran and monitored the simulations; analysed the results,
+including the negative ones; and drafted most of the text, including this document and the
+project website.
+
+This division of labour is why the project moved as fast as it did: work that would have
+taken one person years took months. Every result can be reproduced from the repository,
+and the tests record what was checked. Under the usual conventions an AI system is not
+listed as an author, because it cannot take responsibility for the work; this section
+describes its contribution instead.
 
 \tableofcontents
 \newpage
