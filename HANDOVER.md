@@ -59,9 +59,7 @@ After each step (one module or one analysis, verified before anything else):
    then `aws cloudfront create-invalidation --distribution-id E25TF7XESKX9OZ --paths "/*"`.
 6. Continue with the next step. Don't stop to ask between routine steps.
 
-**The website is OFFLINE** since 10 Dec, at the user's request. The CloudFront function `ns-offline` returns 503 for everything except `/privacy.html` and `/terms.html`.
-- Keep uploading anyway, so the site is current when it returns.
-- Verify uploads with `aws s3 ls s3://numericalsolution.com/<path>`, not curl.
+**The website is ONLINE** (it was offline 5–9 Dec and on the afternoon of 10 Dec, at the user's request). Verify deploys with curl.
 - The on/off switch is in `HowToDeploy.txt`. Only switch on request.
 
 **All GitHub repos are private** (user's choice). The website's GitHub links 404, and the user accepts that.
