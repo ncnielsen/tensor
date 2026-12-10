@@ -1,5 +1,5 @@
 [package]
-name = "solver"
+name = "numerical-relativity"
 description = "Numerical relativity: Z4c and Maxwell evolution on 3D grids, linear gravity, constraint-solving initial data, gravitational-wave and angular-momentum measurements"
 version.workspace = true
 edition.workspace = true

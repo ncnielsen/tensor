@@ -2,3 +2,4 @@
 /target-gpu
 /simulation/results/phase_c/checkpoints/
 /simulation/results/phase_d/checkpoints/
+/target*/

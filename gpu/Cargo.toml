@@ -1,5 +1,5 @@
 [package]
-name = "gpu"
+name = "numerical-relativity-gpu"
 description = "CUDA backend for the numerical-relativity solver: in-core, low-storage and out-of-core evolution, bit for bit equal to the CPU code"
 version.workspace = true
 edition.workspace = true
@@ -14,5 +14,5 @@ categories.workspace = true
 
 [dependencies]
 rayon = "1"
-solver = { path = "../solver", version = "0.1.0" }
+numerical-relativity = { path = "../solver", version = "0.1.0" }
 cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }

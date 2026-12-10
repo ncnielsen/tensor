@@ -8,7 +8,7 @@
 //!
 //! Usage: `cargo run --release -p simulation --example gw_damping`
 
-use solver::linear::{linear_step_rk4, sym_index, GravitySource, LinearBoundary, LinearConfig, LinearGrid, LIN_FIELDS, OFF_H, OFF_P};
+use numerical_relativity::linear::{linear_step_rk4, sym_index, GravitySource, LinearBoundary, LinearConfig, LinearGrid, LIN_FIELDS, OFF_H, OFF_P};
 use std::f64::consts::PI;
 
 /// Fraction of the energy (amplitude²) left after the wave travels distance 2.

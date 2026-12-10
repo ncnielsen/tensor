@@ -3,7 +3,7 @@
 //! band. A boundary condition inconsistent with the interior evolution shows
 //! as a jump between the last interior points and the band.
 //! Usage: phase_c_bandcheck [h] [half] [amplitude]
-use simulation::phase_c::{initial_grid, PhaseCConfig};
+use numerical_relativity_pump::phase_c::{initial_grid, PhaseCConfig};
 
 fn main() {
     let a: Vec<f64> = std::env::args().skip(1).map(|s| s.parse().unwrap()).collect();

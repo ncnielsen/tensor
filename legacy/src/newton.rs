@@ -1,4 +1,4 @@
-use tensor_core::deriv::jacobian_from_reverse;
+use numerical_relativity_tensor::deriv::jacobian_from_reverse;
 
 // ---------------------------------------------------------------------------
 // Gaussian elimination (runtime n×n)

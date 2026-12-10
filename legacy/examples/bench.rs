@@ -47,7 +47,7 @@ static A: Counting = Counting;
 
 use legacy::adm::Gauge;
 use legacy::grid::{adm_step_rk4, adm_step_rk4_with_gauge, AdmGrid, FdOrder};
-use tensor_core::{
+use numerical_relativity_tensor::{
     christoffel::Christoffel,
     curvature::{riemann, ricci_tensor, ChristoffelDerivative},
     metric::invert_metric,

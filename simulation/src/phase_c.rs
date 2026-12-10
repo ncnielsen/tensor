@@ -3,7 +3,7 @@
 //!
 //! * Every packet is present at t = 0, set back along its path by its firing
 //!   time ([`PumpProtocol::shots`]); one CTT solve
-//!   ([`solver::initial_data::solve_with_momentum`]) gives constraint-
+//!   ([`numerical_relativity::initial_data::solve_with_momentum`]) gives constraint-
 //!   satisfying data for the whole train.
 //! * Z4c + Maxwell evolution (1+log, Gamma-driver, κ₁ = 0.02, Sommerfeld).
 //! * Observables: Ψ₄ on spheres (full sphere and polar caps) with radiated
@@ -12,11 +12,11 @@
 //!   the Z4 constraint variable Θ as a constraint monitor.
 
 use crate::pump::PumpProtocol;
-use solver::initial_data::solve_with_momentum;
-use solver::psi4::{ffi_flux, psi4_from_eb, Psi4Flux};
-use solver::sphere::{interpolate, SphereQuadrature};
-use solver::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
-use solver::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
+use numerical_relativity::initial_data::solve_with_momentum;
+use numerical_relativity::psi4::{ffi_flux, psi4_from_eb, Psi4Flux};
+use numerical_relativity::sphere::{interpolate, SphereQuadrature};
+use numerical_relativity::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
+use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
 
 /// Settings of one Phase C run.
 #[derive(Debug, Clone)]
@@ -60,7 +60,7 @@ pub struct PhaseCConfig {
     /// the checkpoint format is unchanged.
     pub komar: bool,
     /// GPU, nonlinear code: keep the state in host RAM and stream it through the
-    /// GPU in slabs of x-planes (`gpu::OutOfCoreZ4c`; needs `lsrk`). `Some(0)`
+    /// GPU in slabs of x-planes (`numerical_relativity_gpu::OutOfCoreZ4c`; needs `lsrk`). `Some(0)`
     /// chooses the slab from an 18 GB budget, `Some(k)` uses k planes.
     /// Bitwise the same as the in-core GPU run (test GP10).
     pub out_of_core: Option<usize>,
@@ -283,12 +283,12 @@ impl Recorder {
                         let (e, b) = em(ix, iy, iz);
                         u += (e.iter().map(|v| v * v).sum::<f64>() + b.iter().map(|v| v * v).sum::<f64>()) * h * h * h / (8.0 * std::f64::consts::PI);
                         // φ^i S_i √γ d³x, φ = (−y, x, 0), with the momentum density
-                        // S_i = √γ ε_ijk E^j B^k / 4π (solver::maxwell::em_matter) and
+                        // S_i = √γ ε_ijk E^j B^k / 4π (numerical_relativity::maxwell::em_matter) and
                         // √γ = χ^(−3/2) in the nonlinear run; flat (E × B / 4π) in the linear run
                         let dl = if self.curved_em {
-                            let chi = g.get(ix, iy, iz, solver::z4c::Z_CHI);
-                            let gamma: [f64; 6] = std::array::from_fn(|c| g.get(ix, iy, iz, solver::z4c::Z_GT + c) / chi);
-                            let (_, s_i, _, _) = solver::maxwell::em_matter(&e, &b, &gamma);
+                            let chi = g.get(ix, iy, iz, numerical_relativity::z4c::Z_CHI);
+                            let gamma: [f64; 6] = std::array::from_fn(|c| g.get(ix, iy, iz, numerical_relativity::z4c::Z_GT + c) / chi);
+                            let (_, s_i, _, _) = numerical_relativity::maxwell::em_matter(&e, &b, &gamma);
                             (x[0] * s_i[1] - x[1] * s_i[0]) * chi.powf(-1.5) * h * h * h
                         } else {
                             let (sx, sy) = (e[1] * b[2] - e[2] * b[1], e[2] * b[0] - e[0] * b[2]);
@@ -598,9 +598,9 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
             let slab = if planes > 0 {
                 planes
             } else {
-                (4..=n).take_while(|&s| gpu::OutOfCoreZ4c::gpu_bytes(n, nf_all, s) <= 18_000_000_000).last().unwrap_or(4)
+                (4..=n).take_while(|&s| numerical_relativity_gpu::OutOfCoreZ4c::gpu_bytes(n, nf_all, s) <= 18_000_000_000).last().unwrap_or(4)
             };
-            let mut z = gpu::OutOfCoreZ4c::new(n, h, nf_all, g.raw(), slab).expect("GPU out-of-core evolution");
+            let mut z = numerical_relativity_gpu::OutOfCoreZ4c::new(n, h, nf_all, g.raw(), slab).expect("GPU out-of-core evolution");
             z.set_radpower(cfg.radpower).expect("GPU NewRad weights");
             log(&format!("evolving out-of-core on the GPU: slabs of {slab} x-planes (low-storage RK)"));
             Some(z)
@@ -609,8 +609,8 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
     };
     let mut gz = (cfg.gpu && oc.is_none()).then(|| {
         let nf = nf_all;
-        let storage = if cfg.lsrk { gpu::Storage::LowStorage } else { gpu::Storage::Rk4 };
-        let mut z = gpu::GpuZ4c::with_storage(n, h, nf, g.raw(), storage).expect("GPU evolution");
+        let storage = if cfg.lsrk { numerical_relativity_gpu::Storage::LowStorage } else { numerical_relativity_gpu::Storage::Rk4 };
+        let mut z = numerical_relativity_gpu::GpuZ4c::with_storage(n, h, nf, g.raw(), storage).expect("GPU evolution");
         z.set_radpower(cfg.radpower).expect("GPU NewRad weights");
         log(if cfg.lsrk { "evolving on the GPU (low-storage RK)" } else { "evolving on the GPU" });
         z
@@ -711,7 +711,7 @@ pub fn run_linear(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
 
 /// [`run_linear`] with checkpoints, as [`run_until`].
 pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Option<PhaseCResult> {
-    use solver::linear::{
+    use numerical_relativity::linear::{
         linear_step_rk4, set_consistent_gravity_data, sym_index, GravitySource, LinearBoundary, LinearConfig, LinearGrid,
         LIN_FIELDS, OFF_B, OFF_E, OFF_H, OFF_P,
     };
@@ -807,9 +807,9 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
             let slab = if planes > 0 {
                 planes
             } else {
-                (4..=n).take_while(|&s| gpu::OutOfCoreLinear::gpu_bytes(n, s) <= 18_000_000_000).last().unwrap_or(4)
+                (4..=n).take_while(|&s| numerical_relativity_gpu::OutOfCoreLinear::gpu_bytes(n, s) <= 18_000_000_000).last().unwrap_or(4)
             };
-            let mut o = gpu::OutOfCoreLinear::new(n, h, lin.raw(), slab).expect("GPU out-of-core linear evolution");
+            let mut o = numerical_relativity_gpu::OutOfCoreLinear::new(n, h, lin.raw(), slab).expect("GPU out-of-core linear evolution");
             o.set_radpower(cfg.radpower).expect("GPU NewRad weights");
             log(&format!("linear code out-of-core on the GPU: slabs of {slab} x-planes (low-storage RK)"));
             Some(o)
@@ -817,7 +817,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
         _ => None,
     };
     let mut gl = (cfg.gpu && ol.is_none()).then(|| {
-        let mut gl = gpu::GpuLinear::with_storage(n, h, lin.raw(), cfg.lsrk).expect("GPU linear evolution");
+        let mut gl = numerical_relativity_gpu::GpuLinear::with_storage(n, h, lin.raw(), cfg.lsrk).expect("GPU linear evolution");
         gl.set_radpower(cfg.radpower).expect("GPU NewRad weights");
         log(if cfg.lsrk { "linear code on the GPU (low-storage RK)" } else { "linear code on the GPU" });
         gl
@@ -1054,7 +1054,7 @@ mod tests {
     /// at a checkpoint and resumed equals the straight run bit for bit.
     #[test]
     fn out_of_core_matches_in_core_and_resumes() {
-        if !gpu::gpu_available() {
+        if !numerical_relativity_gpu::gpu_available() {
             println!("out-of-core runner test skipped: no CUDA device");
             return;
         }

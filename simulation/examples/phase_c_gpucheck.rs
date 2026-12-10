@@ -4,7 +4,7 @@
 //!
 //! Usage: `phase_c_gpucheck [h] [steps]` (default the coarse grid, h = 0.2, 3 steps).
 
-use simulation::phase_c::{initial_grid, PhaseCConfig};
+use numerical_relativity_pump::phase_c::{initial_grid, PhaseCConfig};
 use std::time::Instant;
 
 fn main() {
@@ -17,7 +17,7 @@ fn main() {
     let (n, hh) = (g.n(), g.h());
     let nf = g.raw().len() / (n * n * n);
     let dt = 0.25 * hh;
-    let mut gz = gpu::GpuZ4c::new(n, hh, nf, g.raw()).expect("GPU");
+    let mut gz = numerical_relativity_gpu::GpuZ4c::new(n, hh, nf, g.raw()).expect("GPU");
     gz.set_radpower(cfg.radpower).unwrap();
     println!("n = {n}, h = {hh:.4}, {nf} fields, {} M values", g.raw().len() / 1_000_000);
     let t = Instant::now();

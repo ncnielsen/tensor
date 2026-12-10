@@ -342,7 +342,7 @@ mod tests {
 /// CUDA source of the Z4c right-hand side.
 pub const Z4C_SRC: &str = include_str!("z4c.cu");
 
-/// Width of the Sommerfeld band (as in `solver::z4c_grid`).
+/// Width of the Sommerfeld band (as in `numerical_relativity::z4c_grid`).
 pub const BAND: usize = 3;
 
 /// Point-major (`p * nf + f`, as in `Z4cGrid::raw`) → field-major (`f * npts + p`).
@@ -528,13 +528,13 @@ impl GpuZ4c {
         self.radpower = power;
         if let Some(pw) = power {
             let (n, h) = (self.n, self.h);
-            let c = |i: usize| solver::boundary::coord(i, n, h);
+            let c = |i: usize| numerical_relativity::boundary::coord(i, n, h);
             let clamp = |i: usize| i.clamp(BAND, n - BAND - 1);
             let mut w = vec![0.0; n * n * n];
             for ix in 0..n {
                 for iy in 0..n {
                     for iz in 0..n {
-                        if !solver::boundary::in_band(ix, iy, iz, n, BAND) {
+                        if !numerical_relativity::boundary::in_band(ix, iy, iz, n, BAND) {
                             continue;
                         }
                         let r = (c(ix).powi(2) + c(iy).powi(2) + c(iz).powi(2)).sqrt();
@@ -550,12 +550,12 @@ impl GpuZ4c {
     }
 
     /// The full right-hand side r = rhs(u): interior, then the boundary band.
-    pub fn rhs(&mut self, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn rhs(&mut self, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.rhs_of(false, p, eps_ko)
     }
 
     /// r = rhs(u), or rhs(stage) if `from_stage`.
-    fn rhs_of(&mut self, from_stage: bool, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    fn rhs_of(&mut self, from_stage: bool, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.rhs_interior_of(from_stage, p, eps_ko)?;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let newrad = self.radpower.is_some() as i32;
@@ -569,11 +569,11 @@ impl GpuZ4c {
     }
 
     /// r = rhs(u) at interior points (band points are left as they are).
-    pub fn rhs_interior(&mut self, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn rhs_interior(&mut self, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.rhs_interior_of(false, p, eps_ko)
     }
 
-    fn rhs_interior_of(&mut self, from_stage: bool, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    fn rhs_interior_of(&mut self, from_stage: bool, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let m = self.n - 2 * BAND;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
@@ -592,7 +592,7 @@ impl GpuZ4c {
     /// `Z4cGrid::step_rk4`: acc = k₁; stage = y + (dt/2)k₁; acc += 2k₂;
     /// stage = y + (dt/2)k₂; acc += 2k₃; stage = y + dt·k₃; acc += k₄;
     /// y += (dt/6)·acc.
-    pub fn step_rk4(&mut self, dt: f64, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step_rk4(&mut self, dt: f64, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let len = self.n * self.n * self.n * self.nf;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         if self.stage.is_none() {
@@ -678,14 +678,14 @@ impl GpuZ4c {
     }
 
     /// Register sphere nodes for [`Self::sample_sphere`]; the interpolation
-    /// stencils are computed here with `solver::sphere::axis_stencil`.
+    /// stencils are computed here with `numerical_relativity::sphere::axis_stencil`.
     pub fn register_sphere(&mut self, nodes: &[[f64; 3]]) -> Result<usize, String> {
         let (n, h) = (self.n, self.h);
         let mut base = Vec::with_capacity(3 * nodes.len());
         let mut wts = Vec::with_capacity(12 * nodes.len());
         for x in nodes {
             for c in x {
-                let (b, w) = solver::sphere::axis_stencil(*c, n, h).ok_or("sphere outside the grid")?;
+                let (b, w) = numerical_relativity::sphere::axis_stencil(*c, n, h).ok_or("sphere outside the grid")?;
                 base.push(b as i32);
                 wts.extend_from_slice(&w);
             }
@@ -699,7 +699,7 @@ impl GpuZ4c {
     }
 
     /// The 12 Weyl components interpolated to the nodes of sphere `id`
-    /// (after [`Self::weyl`]), bitwise as `solver::sphere::interpolate`.
+    /// (after [`Self::weyl`]), bitwise as `numerical_relativity::sphere::interpolate`.
     pub fn sample_sphere(&mut self, id: usize) -> Result<Vec<[f64; 12]>, String> {
         let npts = self.n * self.n * self.n;
         let Self { gpu, sample_fn, n, storage, scratch, du, spheres, .. } = self;
@@ -719,7 +719,7 @@ impl GpuZ4c {
 
     /// One step of the 5-stage 4th-order low-storage RK ([`LSRK_A`], [`LSRK_B`]);
     /// needs [`Storage::LowStorage`]. Overwrites the Weyl scratch.
-    pub fn step_lsrk(&mut self, dt: f64, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         if self.storage != Storage::LowStorage {
             return Err("step_lsrk needs Storage::LowStorage".into());
         }
@@ -934,13 +934,13 @@ impl OutOfCoreZ4c {
         self.radpower = power;
         if let Some(pw) = power {
             let (n, h) = (self.n, self.h);
-            let c = |i: usize| solver::boundary::coord(i, n, h);
+            let c = |i: usize| numerical_relativity::boundary::coord(i, n, h);
             let clamp = |i: usize| i.clamp(BAND, n - BAND - 1);
             let mut w = vec![0.0; n * n * n];
             for ix in 0..n {
                 for iy in 0..n {
                     for iz in 0..n {
-                        if !solver::boundary::in_band(ix, iy, iz, n, BAND) {
+                        if !numerical_relativity::boundary::in_band(ix, iy, iz, n, BAND) {
                             continue;
                         }
                         let r = (c(ix).powi(2) + c(iy).powi(2) + c(iz).powi(2)).sqrt();
@@ -990,7 +990,7 @@ impl OutOfCoreZ4c {
     /// between streams). One ordering is on the host: the new u of slab s goes
     /// back only after slab s+1 has uploaded its halo (an event). Each stage ends
     /// with all streams synchronised, so the next stage reads the finished u, du.
-    pub fn step_lsrk(&mut self, dt: f64, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, self.nf, self.n * self.n);
         let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
@@ -1085,13 +1085,13 @@ impl OutOfCoreZ4c {
 
 /// NewRad weights (r_int/r)^power at the band points of an n³ grid, as `Z4cGrid::set_radpower`.
 fn newrad_weights(n: usize, h: f64, pw: f64) -> Vec<f64> {
-    let c = |i: usize| solver::boundary::coord(i, n, h);
+    let c = |i: usize| numerical_relativity::boundary::coord(i, n, h);
     let clamp = |i: usize| i.clamp(BAND, n - BAND - 1);
     let mut w = vec![0.0; n * n * n];
     for ix in 0..n {
         for iy in 0..n {
             for iz in 0..n {
-                if !solver::boundary::in_band(ix, iy, iz, n, BAND) {
+                if !numerical_relativity::boundary::in_band(ix, iy, iz, n, BAND) {
                     continue;
                 }
                 let r = (c(ix).powi(2) + c(iy).powi(2) + c(iz).powi(2)).sqrt();
@@ -1155,7 +1155,7 @@ impl OutOfCoreLinear {
         let f = gpu.load(&src, &["lin_lsrk_stage_slab", "lsrk_update_slab", "lin_to_z4c_slab", "gamma_tilde_slab", "kphys_slab", "weyl_slab"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let planes = smax + 2 * LIN_IMAGE_HALO;
-        let zf = solver::z4c::Z4C_FIELDS;
+        let zf = numerical_relativity::z4c::Z4C_FIELDS;
         let mut u = Pinned::new(&gpu, nf * n * nn)?;
         u.as_mut().copy_from_slice(&to_field_major(point_major, nf));
         let du = Pinned::new(&gpu, nf * n * nn)?;
@@ -1189,7 +1189,7 @@ impl OutOfCoreLinear {
 
     /// GPU bytes needed for slabs of `slab` planes.
     pub fn gpu_bytes(n: usize, slab: usize) -> usize {
-        let (nn, s, zf) = (n * n, slab + 3, solver::z4c::Z4C_FIELDS);
+        let (nn, s, zf) = (n * n, slab + 3, numerical_relativity::z4c::Z4C_FIELDS);
         let planes = s + 2 * LIN_IMAGE_HALO;
         8 * nn * (2 * LIN_NF * planes + 4 * LIN_NF * s + zf * planes + 6 * planes + 12 * s + n)
     }
@@ -1265,7 +1265,7 @@ impl OutOfCoreLinear {
     /// [`Self::image`] (field-major) if `with_image`. As `GpuLinear::to_z4c` + `weyl`.
     pub fn image_and_weyl(&mut self, with_image: bool) -> Result<(), String> {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
-        let (n, nn, zf) = (self.n, self.n * self.n, solver::z4c::Z4C_FIELDS);
+        let (n, nn, zf) = (self.n, self.n * self.n, numerical_relativity::z4c::Z4C_FIELDS);
         if self.weyl.len() != 12 * n * nn {
             self.weyl = Pinned::new(&self.gpu, 12 * n * nn)?;
         }
@@ -1322,7 +1322,7 @@ impl OutOfCoreLinear {
 
     /// The Z4c image, point-major (as `Z4cGrid::raw`), after `image_and_weyl(true)`.
     pub fn download_image(&self, out: &mut [f64]) -> Result<(), String> {
-        transpose_to_point_major(self.image.as_ref(), solver::z4c::Z4C_FIELDS, out);
+        transpose_to_point_major(self.image.as_ref(), numerical_relativity::z4c::Z4C_FIELDS, out);
         Ok(())
     }
 }
@@ -1330,8 +1330,8 @@ impl OutOfCoreLinear {
 #[cfg(test)]
 mod z4c_tests {
     use super::*;
-    use solver::z4c::{Z4C_FIELDS, Z4cParams};
-    use solver::z4c_grid::{Z4cBoundary, Z4cGrid};
+    use numerical_relativity::z4c::{Z4C_FIELDS, Z4cParams};
+    use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 
     /// A curved, non-stationary vacuum-like state with lapse, shift and every
     /// field perturbed (constraints violated on purpose, so every term of
@@ -1515,14 +1515,14 @@ mod z4c_tests {
                 ndiff += 1;
             }
         }
-        let sphere = solver::sphere::SphereQuadrature::new(2.0, 8);
+        let sphere = numerical_relativity::sphere::SphereQuadrature::new(2.0, 8);
         let nodes: Vec<[f64; 3]> = sphere.nodes.iter().map(|q| q.x).collect();
         let id = gz.register_sphere(&nodes).unwrap();
         let sg = gz.sample_sphere(id).unwrap();
         let mut sdiff = 0usize;
         for (q, v) in nodes.iter().zip(&sg) {
             for c in 0..12 {
-                if solver::sphere::interpolate(&wc, n, h, 12, c, *q).unwrap() != v[c] {
+                if numerical_relativity::sphere::interpolate(&wc, n, h, 12, c, *q).unwrap() != v[c] {
                     sdiff += 1;
                 }
             }
@@ -1619,7 +1619,7 @@ mod z4c_tests {
         println!("GP9b |LSRK − RK4| at t = {t_end}: dt = 0.075, 0.0375, 0.01875 → {:.2e}, {:.2e}, {:.2e} (ratios {:.1}, {:.1})", dist[0], dist[1], dist[2], dist[0] / dist[1], dist[1] / dist[2]);
         assert!(dist[0] / dist[1] > 12.0 && dist[1] / dist[2] > 12.0);
         // (c) Weyl and spheres from the work array
-        let sphere = solver::sphere::SphereQuadrature::new(2.0, 8);
+        let sphere = numerical_relativity::sphere::SphereQuadrature::new(2.0, 8);
         let nodes: Vec<[f64; 3]> = sphere.nodes.iter().map(|q| q.x).collect();
         let mut rk = GpuZ4c::new(n, h, st, &out).unwrap();
         rk.weyl().unwrap();
@@ -1761,10 +1761,10 @@ mod z4c_tests {
 /// CUDA source of the linear code (compiled together with [`Z4C_SRC`]).
 pub const LINEAR_SRC: &str = include_str!("linear.cu");
 
-/// Fields per point of `solver::linear::LinearGrid`.
+/// Fields per point of `numerical_relativity::linear::LinearGrid`.
 pub const LIN_NF: usize = 26;
 
-/// The linear code on the GPU: `solver::linear::linear_step_rk4` (Sommerfeld
+/// The linear code on the GPU: `numerical_relativity::linear::linear_step_rk4` (Sommerfeld
 /// or NewRad band, EM source, no current), and the map of its metric to Z4c
 /// variables (as `phase_c::run_linear_until`), held in [`Self::z`], whose Weyl
 /// and sphere kernels then give Ψ₄. The evolution is bitwise equal to the CPU;
@@ -1802,7 +1802,7 @@ impl GpuLinear {
     pub fn with_storage(n: usize, h: f64, point_major: &[f64], low_storage: bool) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * LIN_NF);
         let zs = if low_storage { Storage::StateOnly } else { Storage::Rk4 };
-        let z = GpuZ4c::with_storage(n, h, solver::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * solver::z4c::Z4C_FIELDS], zs)?;
+        let z = GpuZ4c::with_storage(n, h, numerical_relativity::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * numerical_relativity::z4c::Z4C_FIELDS], zs)?;
         let src = format!("{Z4C_SRC}\n{LINEAR_SRC}");
         let f = z.gpu.load(&src, &["lin_rhs_interior", "lin_rhs_band", "lin_to_z4c", "gamma_tilde_direct", "lin_lsrk_stage"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
@@ -1967,7 +1967,7 @@ impl GpuLinear {
 #[cfg(test)]
 mod linear_tests {
     use super::*;
-    use solver::linear::{linear_rhs, linear_step_rk4, GravitySource, LinearBoundary, LinearConfig, LinearGrid, LIN_FIELDS};
+    use numerical_relativity::linear::{linear_rhs, linear_step_rk4, GravitySource, LinearBoundary, LinearConfig, LinearGrid, LIN_FIELDS};
 
     /// Smooth, non-trivial fields everywhere (every term contributes).
     fn test_grid(n: usize, h: f64) -> LinearGrid {
@@ -2067,7 +2067,7 @@ mod linear_tests {
         let mut want = vec![0.0; g.raw().len()];
         gl.download_state(&mut want).unwrap();
         gl.to_z4c().unwrap();
-        let zf = solver::z4c::Z4C_FIELDS;
+        let zf = numerical_relativity::z4c::Z4C_FIELDS;
         let mut img_want = vec![0.0; n * n * n * zf];
         gl.z.download_state(&mut img_want).unwrap();
         gl.weyl().unwrap();
@@ -2128,13 +2128,13 @@ mod linear_tests {
             assert_eq!(nd, 0);
         }
         let g = test_grid(n, h);
-        let sphere = solver::sphere::SphereQuadrature::new(2.0, 8);
+        let sphere = numerical_relativity::sphere::SphereQuadrature::new(2.0, 8);
         let nodes: Vec<[f64; 3]> = sphere.nodes.iter().map(|q| q.x).collect();
         let mut res = Vec::new();
         for low in [false, true] {
             let mut gl = GpuLinear::with_storage(n, h, g.raw(), low).unwrap();
             gl.to_z4c().unwrap();
-            let mut zs = vec![0.0; n * n * n * solver::z4c::Z4C_FIELDS];
+            let mut zs = vec![0.0; n * n * n * numerical_relativity::z4c::Z4C_FIELDS];
             gl.z.download_state(&mut zs).unwrap();
             gl.weyl().unwrap();
             let id = gl.z.register_sphere(&nodes).unwrap();
@@ -2146,8 +2146,8 @@ mod linear_tests {
     }
 
     /// The CPU map of `phase_c::run_linear_until` (copied, as that closure is private).
-    fn cpu_z4c_image(lin: &LinearGrid) -> solver::z4c_grid::Z4cGrid {
-        use solver::linear::{sym_index, OFF_H, OFF_P};
+    fn cpu_z4c_image(lin: &LinearGrid) -> numerical_relativity::z4c_grid::Z4cGrid {
+        use numerical_relativity::linear::{sym_index, OFF_H, OFF_P};
         let (n, h) = (lin.n(), lin.h());
         let raw = lin.raw();
         let lower = |p: usize, off: usize| -> [f64; 10] {
@@ -2185,7 +2185,7 @@ mod linear_tests {
                 0.0
             }
         };
-        let mut g = solver::z4c_grid::Z4cGrid::new(n, h, solver::z4c_grid::Z4cBoundary::Sommerfeld);
+        let mut g = numerical_relativity::z4c_grid::Z4cGrid::new(n, h, numerical_relativity::z4c_grid::Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| {
             let p = idx(x);
             let mut gam = [0.0; 6];

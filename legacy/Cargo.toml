@@ -7,8 +7,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
-solver = { path = "../solver" }
-tensor-core = { path = "../tensor-core" }
+numerical-relativity = { path = "../solver" }
+numerical-relativity-tensor = { path = "../tensor-core" }
 rayon = "1"
 
 [dev-dependencies]

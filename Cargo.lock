@@ -65,22 +65,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5baebc0774151f905a1a2cc41989300b1e6fbb29aff0ceffa1064fdd3088d582"
 
 [[package]]
-name = "gpu"
-version = "0.1.0"
-dependencies = [
- "cudarc",
- "rayon",
- "solver",
-]
-
-[[package]]
 name = "legacy"
 version = "0.1.0"
 dependencies = [
  "mimalloc",
+ "numerical-relativity",
+ "numerical-relativity-tensor",
  "rayon",
- "solver",
- "tensor-core",
 ]
 
 [[package]]
@@ -112,6 +103,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "numerical-relativity"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "rayon",
+]
+
+[[package]]
+name = "numerical-relativity-gpu"
+version = "0.1.0"
+dependencies = [
+ "cudarc",
+ "numerical-relativity",
+ "rayon",
+]
+
+[[package]]
+name = "numerical-relativity-pump"
+version = "0.1.0"
+dependencies = [
+ "numerical-relativity",
+ "numerical-relativity-gpu",
+ "rayon",
+]
+
+[[package]]
+name = "numerical-relativity-tensor"
+version = "0.1.0"
+
+[[package]]
 name = "rayon"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -136,27 +157,6 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
-
-[[package]]
-name = "simulation"
-version = "0.1.0"
-dependencies = [
- "gpu",
- "rayon",
- "solver",
-]
-
-[[package]]
-name = "solver"
-version = "0.1.0"
-dependencies = [
- "mimalloc",
- "rayon",
-]
-
-[[package]]
-name = "tensor-core"
-version = "0.1.0"
 
 [[package]]
 name = "windows-link"
