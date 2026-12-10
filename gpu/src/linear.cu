@@ -106,7 +106,7 @@ extern "C" __global__ void lin_rhs_band(const double* __restrict__ u, double* __
         for (int f = 0; f < LIN_NF; f++) {
             long fo = (long)f * npts;
             double g[3];
-            grad_axis(u, fo, ix, iy, iz, n, h, g);
+            grad_axis(u, fo, ix, iy, iz, n, 0, h, g);
             double radial = nx * g[0] + ny * g[1] + nz * g[2];
             r[fo + p] = -1.0 * (radial + (u[fo + p] - 0.0) / rr);
         }
@@ -119,8 +119,8 @@ extern "C" __global__ void lin_rhs_band(const double* __restrict__ u, double* __
     long pj = ((long)jx * n + jy) * n + jz;
     for (int f = 0; f < LIN_NF; f++) {
         long fo = (long)f * npts;
-        double k = r[fo + pj] - somm_newrad(u, fo, jx, jy, jz, n, h, 0.0, 1.0);
-        r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, h, 0.0, 1.0) + k * w[p];
+        double k = r[fo + pj] - somm_newrad(u, fo, jx, jy, jz, n, 0, h, 0.0, 1.0);
+        r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, 0, h, 0.0, 1.0) + k * w[p];
     }
 }
 
@@ -236,7 +236,7 @@ extern "C" __global__ void lin_lsrk_stage(const double* __restrict__ u, double* 
         for (int f = 0; f < LIN_NF; f++) {
             long fo = (long)f * npts;
             double g[3];
-            grad_axis(u, fo, ix, iy, iz, n, h, g);
+            grad_axis(u, fo, ix, iy, iz, n, 0, h, g);
             double radial = nx * g[0] + ny * g[1] + nz * g[2];
             rv[f] = -1.0 * (radial + (u[fo + p] - 0.0) / rr);
         }
@@ -249,8 +249,8 @@ extern "C" __global__ void lin_lsrk_stage(const double* __restrict__ u, double* 
         lin_rhs_point(u, jx, jy, jz, n, h, eps_ko, ri);
         for (int f = 0; f < LIN_NF; f++) {
             long fo = (long)f * npts;
-            double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, h, 0.0, 1.0);
-            rv[f] = somm_newrad(u, fo, ix, iy, iz, n, h, 0.0, 1.0) + k * w[p];
+            double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, 0, h, 0.0, 1.0);
+            rv[f] = somm_newrad(u, fo, ix, iy, iz, n, 0, h, 0.0, 1.0) + k * w[p];
         }
     }
     for (int f = 0; f < LIN_NF; f++) {
