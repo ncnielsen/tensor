@@ -47,6 +47,11 @@ import sys
 DIR = (sys.argv[1].rstrip("/") + "/") if len(sys.argv) > 1 else "simulation/results/phase_d/"
 PREFIX = sys.argv[2] if len(sys.argv) > 2 else "eps"
 LINEAR = sys.argv[3] if len(sys.argv) > 3 else "linear"
+# storage measure of the nonlinear runs: S (flat-measure ADM form, default), SK (Komar)
+# or SV (Killing-defect volume integral); the last two need runs with komar = true.
+# The linear partner always contributes its S (it cancels in nu).
+STORAGE = sys.argv[4] if len(sys.argv) > 4 else "S"
+assert STORAGE in ("S", "SK", "SV"), STORAGE
 EPS_FIT = 1.1e-2
 OMEGA0 = "1"
 
@@ -186,7 +191,8 @@ def main():
     inner = [r for r in inner if float(r) < ring]  # the ADM sphere sees the packets leave: not a storage probe
     j0_lin = float(lin[0]["adm_jz"])
     lin_t = [float(r["t"]) for r in lin]
-    print("\n2. Storage sigma(r, t) = S/J0 (nonlinear) - S/J0 (linear), S = J_z(r) - L_z(r)")
+    measure = {"S": "S = J_z(r) - L_z(r)", "SK": "S_K = J_Komar(r) - L_z(r)", "SV": "S_V = Killing-defect volume integral"}[STORAGE]
+    print(f"\n2. Storage sigma(r, t) = {STORAGE}/J0 (nonlinear) - S/J0 (linear), {measure}")
     windows = {}
     for r in inner:
         rr = float(r)
@@ -205,7 +211,7 @@ def main():
                 if abs(lin_t[k] - t) > 1e-9:
                     continue
                 ts.append(t)
-                vs.append(float(row["S_r" + r]) / j0 - float(lin[k]["S_r" + r]) / j0_lin)
+                vs.append(float(row[STORAGE + "_r" + r]) / j0 - float(lin[k]["S_r" + r]) / j0_lin)
             sig[(p["name"], r)] = (ts, vs)
     # The weakest run (eps <= 1e-4) carries no resolvable physical storage:
     # its sigma is the difference between the two codes' numerics, which is
@@ -282,7 +288,7 @@ def main():
                 print(f"      eps {p['eps']:9.2e}: " + "  ".join(f"turn {k + 1} {pk:.3f}" for k, pk in enumerate(peaks)) + f"   last/first {grow:.2f}")
     if table:
         keys = list(dict.fromkeys(k for row in table for k in row))
-        with open(DIR + f"ladder_{PREFIX}.csv", "w", newline="") as f:
+        with open(DIR + f"ladder_{PREFIX}{'' if STORAGE == 'S' else '_' + STORAGE}.csv", "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=keys)
             w.writeheader()
             w.writerows(table)

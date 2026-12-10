@@ -85,6 +85,9 @@ impl RunSpec {
         let _ = writeln!(s, "cap_cos = {}", c.cap_cos);
         let _ = writeln!(s, "adm_radius = {}", c.adm_radius);
         let _ = writeln!(s, "inner_radii = {}", list(&c.inner_radii));
+        if c.komar {
+            let _ = writeln!(s, "komar = true");
+        }
         let _ = writeln!(s, "sample_every = {}", c.sample_every);
         let _ = writeln!(s, "# execution");
         let _ = writeln!(s, "codes = {}", codes.join(", "));
@@ -152,6 +155,7 @@ impl RunSpec {
                 "cap_cos" => c.cap_cos = f()?,
                 "adm_radius" => c.adm_radius = f()?,
                 "inner_radii" => c.inner_radii = l()?,
+                "komar" => c.komar = b()?,
                 "sample_every" => c.sample_every = u()?,
                 "codes" => {
                     spec.nonlinear = false;
@@ -229,10 +233,21 @@ pub fn write_outputs(dir: &Path, name: &str, cfg: &PhaseCConfig, r: &PhaseCResul
     for r_l in &lradii {
         head += &format!(",S_r{r_l}");
     }
+    // Komar columns (run-file key `komar`, nonlinear code): J_K, the storage
+    // S_K = J_K − L_z and the Killing-defect storage S_V on each inner sphere
+    let ni = cfg.inner_radii.len();
+    let komar = r.samples.first().is_some_and(|s| s.inner_jz.len() == 3 * ni);
+    if komar {
+        for (pre, _) in [("jk_r", 0), ("SK_r", 1), ("SV_r", 2)] {
+            for r_in in &cfg.inner_radii {
+                head += &format!(",{pre}{r_in}");
+            }
+        }
+    }
     writeln!(f, "{head}")?;
     for s in &r.samples {
         let mut line = format!("{},{:.10e},{:.10e},{:.6e},{:.10},{:.10e}", s.t, s.adm_mass, s.adm_jz, s.theta_rms, s.alpha_min, s.em_energy);
-        for j in &s.inner_jz {
+        for j in &s.inner_jz[..ni] {
             line += &format!(",{j:.10e}");
         }
         for k in 0..cfg.radii.len() {
@@ -241,9 +256,21 @@ pub fn write_outputs(dir: &Path, name: &str, cfg: &PhaseCConfig, r: &PhaseCResul
         for l in &s.em_jz {
             line += &format!(",{l:.10e}");
         }
-        let jz: Vec<f64> = s.inner_jz.iter().copied().chain([s.adm_jz]).collect();
+        let jz: Vec<f64> = s.inner_jz[..ni].iter().copied().chain([s.adm_jz]).collect();
         for (j, l) in jz.iter().zip(&s.em_jz) {
             line += &format!(",{:.10e}", j - l);
+        }
+        if komar {
+            let (jk, sv) = (&s.inner_jz[ni..2 * ni], &s.inner_jz[2 * ni..3 * ni]);
+            for j in jk {
+                line += &format!(",{j:.10e}");
+            }
+            for (j, l) in jk.iter().zip(&s.em_jz) {
+                line += &format!(",{:.10e}", j - l);
+            }
+            for v in sv {
+                line += &format!(",{v:.10e}");
+            }
         }
         writeln!(f, "{line}")?;
     }
@@ -337,10 +364,13 @@ mod tests {
         spec.cfg.inner_radii = vec![0.5, 1.0, 2.0];
         spec.cfg.gpu = true;
         spec.cfg.lsrk = true;
+        spec.cfg.komar = true;
         let text = spec.to_text();
         let again = RunSpec::parse(&text).unwrap();
         assert_eq!(again.to_text(), text);
         assert!(again.cfg.lsrk && text.contains("integrator = lsrk"));
+        assert!(again.cfg.komar && text.contains("komar = true"));
+        assert!(!RunSpec::parse("amplitude = 1").unwrap().cfg.komar, "no Komar columns by default");
         spec.cfg.protocol.polarisation = Polarisation::SpinAnti;
         spec.cfg.protocol.tilt_degrees = 45.0;
         let text = spec.to_text();
@@ -375,7 +405,7 @@ mod tests {
     /// J_z − L_z.
     #[test]
     fn short_run_end_to_end() {
-        let text = "h = 0.4\nhalf = 10\nt_end = 0.8\nradii = 8\nn_theta = 8\nadm_radius = 8.5\ninner_radii = 1, 2\nsample_every = 2\ncodes = nonlinear, linear\namplitude = 0.05\n";
+        let text = "h = 0.4\nhalf = 10\nt_end = 0.8\nradii = 8\nn_theta = 8\nadm_radius = 8.5\ninner_radii = 1, 2\nsample_every = 2\ncodes = nonlinear, linear\namplitude = 0.05\nkomar = true\n";
         let spec = RunSpec::parse(text).unwrap();
         let dir = std::env::temp_dir().join(format!("phase_d_r3_{}", std::process::id()));
         run_spec(&spec, &dir, "r3", |l| println!("{l}")).unwrap();
@@ -391,6 +421,19 @@ mod tests {
                 assert!(row.iter().all(|v| v.is_finite()), "{name}: NaN in output");
                 let (j, l, s) = (row[col("jz_r2")], row[col("lz_r2")], row[col("S_r2")]);
                 assert!((s - (j - l)).abs() <= 1e-9 * j.abs().max(l.abs()).max(1e-30));
+            }
+            // Komar columns only for the nonlinear code; S_K = J_K − L_z
+            assert_eq!(head.contains(&"SV_r2"), name == "r3", "{name}: Komar columns");
+            if name == "r3" {
+                for row in &rows {
+                    let (jk, l, sk) = (row[col("jk_r2")], row[col("lz_r2")], row[col("SK_r2")]);
+                    assert!((sk - (jk - l)).abs() <= 1e-9 * jk.abs().max(l.abs()).max(1e-30));
+                }
+                let r0 = &rows[0];
+                println!(
+                    "R3 Komar at t = 0: r = 2: J_ADM-form {:.4e}, J_K {:.4e}, L_z {:.4e}; S = {:.3e}, S_K = {:.3e}, S_V = {:.3e}",
+                    r0[col("jz_r2")], r0[col("jk_r2")], r0[col("lz_r2")], r0[col("S_r2")], r0[col("SK_r2")], r0[col("SV_r2")]
+                );
             }
             let last = rows.last().unwrap();
             println!(

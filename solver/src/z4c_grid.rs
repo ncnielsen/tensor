@@ -537,6 +537,129 @@ impl Z4cGrid {
         integral * radius * radius / (8.0 * std::f64::consts::PI)
     }
 
+    /// Physical γ_ij, γ^ij, K_ij (lower), K and √γ at one point.
+    fn adm_point(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], [f64; 6], f64, f64) {
+        let u = &self.data[self.base(ix, iy, iz)..self.base(ix, iy, iz) + F];
+        let chi = u[Z_CHI];
+        let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
+        let gamma: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c] / chi);
+        let k: [f64; 6] = std::array::from_fn(|c| u[Z_AT + c] / chi + gamma[c] * ktr / 3.0);
+        let ginv = crate::z4c::inverse(&gamma);
+        (gamma, ginv, k, ktr, crate::z4c::det(&gamma).sqrt())
+    }
+
+    /// Komar angular momentum about z on the coordinate sphere `radius`:
+    /// J_K = (1/8π) ∮ K_ij φ^i s^j dA, with s the unit normal and dA the area
+    /// element of the curved 3-metric, φ = (−y, x, 0) tangent to the slice. On a
+    /// coordinate sphere s^j dA = √γ γ^jk n_k dA_flat (n the flat unit normal),
+    /// so the integrand is √γ K_i^k φ^i n_k; the trace term of the ADM form
+    /// drops out because φ^i n_i = 0. With an exact axial Killing vector J_K
+    /// would equal the matter angular momentum inside the sphere (no
+    /// gravitational storage possible); without one, J_K − L_z(r) is
+    /// [`Self::killing_defect_storage`] up to the momentum-constraint residual.
+    /// Differs from [`Self::adm_angular_momentum_z`] (flat measure, flat normal,
+    /// trace term) at second order in ε, the order of the storage itself.
+    pub fn komar_angular_momentum_z(&self, radius: f64, n_theta: usize) -> f64 {
+        let n = self.n;
+        let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
+        let shell = 4.0 * self.h;
+        let f: Vec<f64> = (0..n * n * n)
+            .into_par_iter()
+            .map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                let x = [pts[ix], pts[iy], pts[iz]];
+                let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+                if r == 0.0 || (r - radius).abs() > shell {
+                    return 0.0;
+                }
+                let (_, ginv, k, _, sqrtg) = self.adm_point(ix, iy, iz);
+                let phi = [-x[1], x[0], 0.0];
+                let mut s = 0.0;
+                for i in 0..3 {
+                    for j in 0..3 {
+                        for l in 0..3 {
+                            s += k[sym6(i, j)] * ginv[sym6(j, l)] * phi[i] * x[l] / r;
+                        }
+                    }
+                }
+                sqrtg * s
+            })
+            .collect();
+        let sphere = crate::sphere::SphereQuadrature::new(radius, n_theta);
+        let integral = sphere.integrate_field(&f, n, self.h, 1, 0).expect("sphere outside the grid");
+        integral * radius * radius / (8.0 * std::f64::consts::PI)
+    }
+
+    /// Storage as a volume integral of the non-axisymmetry of the 3-metric,
+    /// inside each radius (same sharp cut-off as the EM L_z):
+    /// S_V(r) = (1/16π) ∫_{|x|<r} √γ (K^ij − K γ^ij) (L_φ γ)_ij d³x,
+    /// (L_φ γ)_ij = φ^k ∂_k γ_ij + γ_kj ∂_i φ^k + γ_ik ∂_j φ^k. From the
+    /// momentum constraint D_j(K^j_i − δ^j_i K) = 8π S_i, Gauss' theorem gives
+    /// J_K(r) = L_z(r) + S_V(r) + (constraint residual): gravity can hold
+    /// angular momentum only where the geometry is not axisymmetric, and S_V
+    /// says where. Derivatives 4th order; points within two cells of the
+    /// boundary are skipped (the radii lie well inside the box).
+    pub fn killing_defect_storage(&self, radii: &[f64]) -> Vec<f64> {
+        let rmax = radii.iter().cloned().fold(0.0, f64::max);
+        let (lo, hi) = (self.deriv_range().start, self.deriv_range().end);
+        let idx: Vec<(usize, usize, usize)> = (lo..hi)
+            .flat_map(|a| (lo..hi).flat_map(move |b| (lo..hi).map(move |c| (a, b, c))))
+            .filter(|&(a, b, c)| {
+                let x = self.point(a, b, c);
+                x[0] * x[0] + x[1] * x[1] + x[2] * x[2] <= rmax * rmax
+            })
+            .collect();
+        let dphi = |i: usize, k: usize| -> f64 {
+            // ∂_i φ^k for φ = (−y, x, 0)
+            match (i, k) {
+                (1, 0) => -1.0,
+                (0, 1) => 1.0,
+                _ => 0.0,
+            }
+        };
+        let h3 = self.h * self.h * self.h;
+        idx.par_iter()
+            .map(|&(ix, iy, iz)| {
+                let x = self.point(ix, iy, iz);
+                let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+                let (gamma, ginv, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
+                let chi = self.get(ix, iy, iz, Z_CHI);
+                let phi = [-x[1], x[0], 0.0];
+                // ∂_a γ_ij = ∂_a γ̃_ij / χ − γ_ij ∂_a χ / χ
+                let dchi: [f64; 3] = std::array::from_fn(|a| self.d1(ix, iy, iz, a, Z_CHI));
+                let mut lie = [0.0; 6];
+                for c in 0..6 {
+                    for a in 0..3 {
+                        let dg = self.d1(ix, iy, iz, a, Z_GT + c) / chi - gamma[c] * dchi[a] / chi;
+                        lie[c] += phi[a] * dg;
+                    }
+                }
+                let pairs = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
+                for (c, &(i, j)) in pairs.iter().enumerate() {
+                    for kk in 0..3 {
+                        lie[c] += gamma[sym6(kk, j)] * dphi(i, kk) + gamma[sym6(i, kk)] * dphi(j, kk);
+                    }
+                }
+                // K^ij = γ^ia γ^jb K_ab; contract (K^ij − K γ^ij) with (L_φγ)_ij
+                let mut kup = [0.0; 6];
+                for (c, &(i, j)) in pairs.iter().enumerate() {
+                    for a in 0..3 {
+                        for b in 0..3 {
+                            kup[c] += ginv[sym6(i, a)] * ginv[sym6(j, b)] * k[sym6(a, b)];
+                        }
+                    }
+                }
+                let mut s = 0.0;
+                for (c, &(i, j)) in pairs.iter().enumerate() {
+                    let w = if i == j { 1.0 } else { 2.0 };
+                    s += w * (kup[c] - ktr * ginv[c]) * lie[c];
+                }
+                let dv = sqrtg * s * h3 / (16.0 * std::f64::consts::PI);
+                radii.iter().map(|r| if r2 <= r * r { dv } else { 0.0 }).collect::<Vec<f64>>()
+            })
+            .reduce(|| vec![0.0; radii.len()], |a, b| a.iter().zip(&b).map(|(x, y)| x + y).collect())
+    }
+
     /// The right-hand side of every field (no dissipation), e.g. to read
     /// off constraint residuals of initial data: with Θ = 0, ∂_tΘ is ½α times
     /// the Hamiltonian-constraint residual.
@@ -959,6 +1082,55 @@ mod tests {
     /// + ε_kjl S^l n^k n_i) (traceless, divergence-free). Its angular-momentum
     /// integral equals S_z exactly on every sphere, and the x and y spin
     /// components must not leak into J_z.
+    #[test]
+    fn komar_angular_momentum_of_conformal_bowen_york_spin() {
+        // γ = ψ⁴δ with a spherical ψ (φ = ∂_φ is Killing), K_ij = ψ⁻² K̃_ij of
+        // Bowen–York spin: the Komar integrand √γ K_i^k φ^i n_k is ψ-free, so
+        // J_K = S_z on every sphere, and L_φγ = 0 so the Killing-defect
+        // storage vanishes. The flat-measure ADM form is off by ψ⁻² ≈ 6%.
+        let spin = [0.05, -0.03, 0.2];
+        let levi = |a: usize, b: usize, c: usize| -> f64 {
+            match (a, b, c) {
+                (0, 1, 2) | (1, 2, 0) | (2, 0, 1) => 1.0,
+                (0, 2, 1) | (2, 1, 0) | (1, 0, 2) => -1.0,
+                _ => 0.0,
+            }
+        };
+        let psi = |r: f64| 1.0 + 0.3 * (-r * r / 4.0).exp();
+        let data = move |x: [f64; 3]| {
+            let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+            let nv = [x[0] / r, x[1] / r, x[2] / r];
+            let p4 = psi(r).powi(4);
+            let mut k = [0.0; 6];
+            for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
+                let mut v = 0.0;
+                for kk in 0..3 {
+                    for l in 0..3 {
+                        v += levi(kk, i, l) * spin[l] * nv[kk] * nv[j] + levi(kk, j, l) * spin[l] * nv[kk] * nv[i];
+                    }
+                }
+                k[c] = 3.0 / (r * r * r) * v / (psi(r) * psi(r));
+            }
+            ([p4, 0.0, 0.0, p4, 0.0, p4], k, 1.0, [0.0; 3])
+        };
+        let (half, n) = (6.0, 64);
+        let h = 2.0 * half / (n - 1) as f64;
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(data);
+        let (k2, k3) = (g.komar_angular_momentum_z(2.0, 12), g.komar_angular_momentum_z(3.0, 12));
+        let a3 = g.adm_angular_momentum_z(3.0, 12);
+        let sv = g.killing_defect_storage(&[2.0, 3.0]);
+        println!("Komar J_z of conformal Bowen–York spin S_z = {}: r = 2: {k2:.8}, r = 3: {k3:.8}; flat-measure ADM r = 3: {a3:.6}; S_V = {sv:?}", spin[2]);
+        for j in [k2, k3] {
+            assert!((j / spin[2] - 1.0).abs() < 1e-3, "Komar J_z = {j}");
+        }
+        assert!((a3 / spin[2] - 1.0).abs() > 0.03, "the flat-measure form should miss the conformal factor");
+        // S_V sums the 1/r³ field of the puncture; L_φγ = 0 up to truncation
+        for v in sv {
+            assert!(v.abs() < 1e-3 * spin[2], "Killing-defect storage {v}");
+        }
+    }
+
     #[test]
     fn adm_angular_momentum_of_bowen_york_spin() {
         let spin = [0.05, -0.03, 0.2];

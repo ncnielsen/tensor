@@ -11,3 +11,4 @@ cycles = 3
 adm_radius = 12
 gpu = true
 integrator = lsrk
+komar = true

@@ -54,6 +54,11 @@ pub struct PhaseCConfig {
     /// instead of classical RK4 (about half the GPU memory, 25% more work;
     /// no longer bitwise the CPU's RK4).
     pub lsrk: bool,
+    /// Also record the Komar J_z and the Killing-defect storage S_V on the
+    /// inner spheres (nonlinear code only; run-file key `komar`). They are
+    /// appended to `Sample::inner_jz` (J_z, then J_K, then S_V per radius), so
+    /// the checkpoint format is unchanged.
+    pub komar: bool,
 }
 
 impl PhaseCConfig {
@@ -77,6 +82,7 @@ impl PhaseCConfig {
             sample_every: 4,
             gpu: false,
             lsrk: false,
+            komar: false,
             checkpoint: None,
             checkpoint_minutes: 15.0,
         }
@@ -252,6 +258,11 @@ impl Recorder {
             s.adm_mass = g.adm_mass(cfg.adm_radius, cfg.n_theta);
             s.adm_jz = g.adm_angular_momentum_z(cfg.adm_radius, cfg.n_theta);
             s.inner_jz = cfg.inner_radii.iter().map(|&r| g.adm_angular_momentum_z(r, cfg.n_theta)).collect();
+            if cfg.komar && self.curved_em {
+                let jk: Vec<f64> = cfg.inner_radii.iter().map(|&r| g.komar_angular_momentum_z(r, cfg.n_theta)).collect();
+                s.inner_jz.extend(jk);
+                s.inner_jz.extend(g.killing_defect_storage(&cfg.inner_radii));
+            }
             let (mut sum, mut cnt, mut amin, mut u) = (0.0, 0usize, f64::INFINITY, 0.0);
             let radii_l: Vec<f64> = cfg.inner_radii.iter().copied().chain([cfg.adm_radius]).collect();
             let mut lz = vec![0.0; radii_l.len()];

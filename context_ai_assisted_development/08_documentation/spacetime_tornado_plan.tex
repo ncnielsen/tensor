@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{10 December 2026 (version 2.74: notation and units of the experiments)}
+\date{10 December 2026 (version 2.75: Komar and Killing-defect storage measures)}
 
 \begin{document}
 \maketitle
@@ -709,11 +709,13 @@ $R_\mathrm{ADM}$ & sphere for the total mass and angular momentum & $L$ & 9.5 (1
 $J_z(r)$ & total angular momentum about $z$ inside the sphere $r$, from the extrinsic curvature on its surface & $L^2$ (i.e.\ $c^3L^2/G$) & \\
 $L_z(r)$ & angular momentum of the light inside $r$ (volume integral of $x\times$ Poynting) & $L^2$ & \\
 $\mathcal S(r,t)$ & storage: $J_z(r)-L_z(r)$, the angular momentum held by spacetime itself; zero at first order in $\varepsilon$ & $L^2$ & \\
+$J_K(r)$ & Komar angular momentum on the sphere $r$: $\frac1{8\pi}\oint K_{ij}\phi^i s^j\,\dd A$ with the curved normal and area (runs with \texttt{komar}) & $L^2$ & \\
+$\mathcal S_K$, $\mathcal S_V$ & storage as $J_K-L_z$, and as the Killing-defect volume integral (paragraph ``Komar check'') & $L^2$ & \\
 $J_0$ & total angular momentum of the starting data ($J_\mathrm{ADM}$ at $t=0$) & $L^2$ & \\
 $\Sigma(r,t)$ & $\mathcal S/J_0$ (nonlinear run) $-\,\mathcal S/J_0$ (linear run); printed as \texttt{sigma} & 1 & \\
 $\nu(r,t)$ & storage beyond linear theory: $\Sigma(\varepsilon)-\Sigma(\varepsilon_\mathrm{ref})$; quoted as $\nu/\varepsilon$ (constant if second order) & 1 & $|\nu/\varepsilon|\lesssim1$ \\
 floor & late $|\Sigma(\varepsilon_\mathrm{ref})|$: the smallest storage that can be resolved & 1 & $10^{-4}$ to $10^{-3}$ \\
-persists & late mean $|\nu|$ (one crossing time $2r$ after $t_p$) $>3\times$floor and $>10\%$ of its peak & & \\
+persists & late mean $|\nu|$ (from one ring crossing time, $2R$, after $t_p$) $>3\times$floor and $>10\%$ of its peak & & \\
 $M$, $J$ & ADM mass and angular momentum on $R_\mathrm{ADM}$ & $L$, $L^2$ & \\
 $\Psi_4$ & Weyl scalar: outgoing gravitational radiation & $1/L^2$ & \\
 $\omega_0$ & low-frequency cut of the fixed-frequency integration (FFI) of $\Psi_4$ & $c/L$ & 1, 2 \\
@@ -2571,7 +2573,7 @@ codes' numerics, the same at every $\varepsilon$; the weakest run ($\varepsilon\
 the \emph{storage beyond linear theory} is $\nu(\varepsilon)=\Sigma(\varepsilon)-\Sigma(\varepsilon_\mathrm{ref})$, second order if
 $\nu\propto\varepsilon$. Pumping of the sphere $r$ ends at the last closest approach plus
 $\sqrt{r^2-b^2}+3\sigma_\mathrm{packet}$; storage \emph{persists} if the mean $|\nu|$ one light-crossing time
-($2r$) later exceeds three times the floor (late $|\Sigma(\varepsilon_\mathrm{ref})|$) and 10\% of its peak during
+($2R$, the ring's diameter) later exceeds three times the floor (late $|\Sigma(\varepsilon_\mathrm{ref})|$) and 10\% of its peak during
 pumping. (3) \emph{Verdict} per the falsification criteria, provisional until three
 resolutions and two boxes agree (X2).
 
@@ -2727,6 +2729,36 @@ growth scales as a second-order effect, so it is not noise. The earlier mismatch
 saturation above $\varepsilon\approx0.01$. Discretisation error of the nonlinear terms scales
 the same way, so the resolution check ($h=0.085$, queued) still decides between a physical
 build-up and a numerical one.
+
+\paragraph{Komar check of the storage (design, 10 December 2026).} In general relativity the
+angular momentum inside a finite sphere has no unique definition, so the growing transient could
+depend on how $J_z(r)$ is measured. The production measure is the ADM form
+$\frac1{8\pi}\oint(K_{ij}-K\gamma_{ij})\phi^in^j\,\dd A$ with the \emph{flat} normal and area, which is
+exact only far away. Two further measures are now recorded on the inner spheres (run-file key
+\texttt{komar}, nonlinear code):
+(i) the \emph{Komar} angular momentum $J_K(r)=\frac1{8\pi}\oint K_{ij}\phi^is^j\,\dd A$ with the
+curved unit normal $s$ and area element; on a coordinate sphere the integrand is
+$\sqrt\gamma\,K_i{}^k\phi^in_k$, and the trace term drops because $\phi^in_i=0$. The flat form misses
+the conformal factor at second order in $\varepsilon$, the order of the storage itself: on Bowen--York
+spin data with $\psi=1+0.3e^{-r^2/4}$, $J_K$ returns the spin to $10^{-5}$ at $r=2$ and $3$,
+while the flat form is $6\%$ low.
+(ii) the \emph{Killing-defect storage}
+$\mathcal S_V(r)=\frac1{16\pi}\int_{|x|<r}\sqrt\gamma\,(K^{ij}-K\gamma^{ij})(\mathcal L_\phi\gamma)_{ij}\,\dd^3x$.
+Gauss' theorem applied to the momentum constraint gives
+$J_K(r)=L_z(r)+\mathcal S_V(r)+\frac1{8\pi}\int\sqrt\gamma\,\phi^i\mathcal M_i$, where $\mathcal M_i$ is the
+momentum-constraint residual. Gravity can hold angular momentum only where the 3-geometry is not
+axisymmetric, and $\mathcal S_V$ shows where. It is free of constraint violation by
+construction, so $\mathcal S_K-\mathcal S_V$ measures the constraint-violation part directly. For
+conformally flat, maximal data (our starting data) $(\mathcal L_\phi\gamma)_{ij}\propto\gamma_{ij}$ and
+$\mathcal S_V\equiv0$: the pipeline test gives $10^{-25}$ at $t=0$, while $\mathcal S$ and $\mathcal S_K$ give
+$-2.3$ and $-2.4\times10^{-6}$ at $h=0.4$, which is therefore pure numerical error.
+\emph{The test:} the rate-1.5 weak points are rerun with \texttt{komar} (\texttt{r05k\_*}:
+$\varepsilon_\mathrm{ref}$, $0.0028$, $0.0055$; 3\,h). The resolution check \texttt{r05f\_*} records both
+measures too. Read with \texttt{phase\_d\_ladder.py} and a fourth argument \texttt{SK} or \texttt{SV}.
+If the turn-by-turn growth appears in $\mathcal S_V$ with the same size, it is geometry: physical
+or truncation error, which the resolution check separates. If it is absent from $\mathcal S_V$, it
+is constraint violation, a numerical artefact. $\mathcal S_V$ still depends on the slicing and on
+the choice of $\phi$; a run with a different gauge is the next lever if needed.
 
 \paragraph{Out-of-plane pump: pumping with photon spin (design, 9 December 2026).}
 To let the light's own spin contribute to $J_z$, the packets must move out of the plane.

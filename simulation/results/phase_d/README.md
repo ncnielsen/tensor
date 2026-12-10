@@ -166,3 +166,26 @@ in units of ε:
 * This rules out noise, not discretisation error: truncation error of the nonlinear terms
   also scales as ε². The resolution check (`r05f_*`) decides between physics and
   discretisation.
+
+## Komar check of the storage (design and queue, 10 Dec 2026)
+
+Is the turn-by-turn growth at rate 1.5 an artefact of how J_z(r) is measured? Two new
+measures on the inner spheres, run-file key `komar = true` (nonlinear code; columns
+`jk_r*`, `SK_r*`, `SV_r*` appended to the time series):
+
+* **J_K, Komar:** (1/8π)∮ K_ij φ^i s^j dA with the curved normal and area,
+  integrand √γ K_i^k φ^i n_k. The production J_z uses the flat normal and area, which
+  misses the conformal factor at second order. Unit test: Bowen–York spin on
+  ψ = 1 + 0.3e^{−r²/4}; J_K = spin to 1e-5, flat form 6% low.
+* **S_V, Killing-defect storage:** (1/16π)∫√γ (K^ij − Kγ^ij)(L_φγ)_ij d³x inside r. The
+  momentum constraint gives J_K = L_z + S_V + (constraint residual). So S_V is the storage
+  with no constraint violation in it, and S_K − S_V is the constraint-violation part. It
+  vanishes identically for conformally flat maximal data. Pipeline test at t = 0: S_V = 1e-25,
+  against S_K = −2.4e-6 (h = 0.4), which is pure numerical error.
+
+Runs: `r05k_eps1e-6`, `r05k_eps1e-3`, `r05k_eps2e-3` (as r05, plus komar; ~3 h, after
+k6r05), and the `r05f_*` nonlinear points (h = 0.085) now with komar too. Analysis:
+`phase_d_ladder.py DIR r05k_eps r05_linear SV` (or `SK`). The linear partner cancels in ν.
+
+Reading: growth present in S_V at the same size → geometric, so physical or truncation
+(r05f decides). Absent from S_V → constraint violation, i.e. numerical.
