@@ -1,5 +1,17 @@
 [package]
 name = "numerical-relativity-tensor"
-version = "0.1.0"
-edition = "2024"
-license = "MIT OR Apache-2.0"
+description = "Tensor algebra and curvature for numerical relativity: Christoffel, Riemann, Ricci, Einstein, covariant derivatives; finite-difference derivatives on stable Rust, Enzyme autodiff with the `autodiff` feature (nightly)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../README.md"
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+# Exact derivatives through Enzyme (nightly Rust with Enzyme; build with RUSTFLAGS="-Zautodiff=Enable").
+autodiff = []

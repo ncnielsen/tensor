@@ -320,7 +320,7 @@ different letters.
 | 4. GPU evolvers (in-core and out-of-core, Z4c and linear) | done, with restore from checkpoints | (this commit) |
 | 5. Constraint monitor (`Z4cGrid::constraints`, `ConstraintNorms` observer; H and M converge at order 4.2 / 4.0), atomic CSV and run-file writes, provenance files with the build commit, checkpoint removed only after outputs (reviews A6, C1, C2, C6) | done | (this commit) |
 | 6. Pump crate on the public API (runners on `Simulation`); `nr-run` crate (`run`, `check`, `convert`; parses all files before running, review C5); TOML run files (format 1) read through the same parser as format 0, all 124 repository run files convert losslessly; `harmonic` gauge key (review A8) | done; a TOML file run by `nr-run` gives CSVs byte-identical to `main` | (this commit) |
-| 7. `numerical-relativity-tensor` on stable (finite-difference derivatives) | | |
+| 7. `numerical-relativity-tensor` on stable: Enzyme behind the `autodiff` feature, 4th-order finite differences (`jacobian_fd4`) by default; Kretschmann test (48M²/r⁶ to 3e-8) and pair-symmetry test (review E5) | done; stable 58 tests, nightly with Enzyme 67 + legacy | (this commit) |
 | 8. rustdoc, examples, Einstein Toolkit table checked, `cargo publish --dry-run` | | |
 
 **Design refinement found while building step 3.** The GPU crate depends on the core, so the

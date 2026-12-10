@@ -1,4 +1,4 @@
-#![feature(autodiff)]
+#![cfg_attr(feature = "autodiff", feature(autodiff))]
 #![allow(unused_features)]
 
 pub mod tensor;

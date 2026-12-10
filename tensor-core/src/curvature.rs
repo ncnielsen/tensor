@@ -244,9 +244,12 @@ pub fn einstein_tensor(ricci: &Tensor<0, 2>, scalar: f64, g: &Tensor<0, 2>) -> T
 
 #[cfg(test)]
 mod tests {
+    // helpers used only by the Enzyme tests (feature `autodiff`)
+    #![cfg_attr(not(feature = "autodiff"), allow(unused_imports, dead_code))]
     use super::*;
     use crate::deriv::{jacobian_from_reverse, metric_partials_from_jacobian};
     use crate::metric::invert_metric;
+    #[cfg(feature = "autodiff")]
     use core::autodiff::autodiff_reverse;
 
     const TOL: f64 = 1e-10;
@@ -256,7 +259,7 @@ mod tests {
     // Enzyme-annotated metric functions
     // -----------------------------------------------------------------------
 
-    #[autodiff_reverse(d_schwarzschild, Duplicated, Duplicated)]
+    #[cfg_attr(feature = "autodiff", autodiff_reverse(d_schwarzschild, Duplicated, Duplicated))]
     fn schwarzschild_metric(coords: &[f64; 4], out: &mut [f64; 16]) {
         let r = coords[1];
         let theta = coords[2];
@@ -270,7 +273,7 @@ mod tests {
         out[15] = r * r * theta.sin() * theta.sin();
     }
 
-    #[autodiff_reverse(d_flrw, Duplicated, Duplicated)]
+    #[cfg_attr(feature = "autodiff", autodiff_reverse(d_flrw, Duplicated, Duplicated))]
     fn flrw_metric(coords: &[f64; 4], out: &mut [f64; 16]) {
         let t = coords[0];
         let big_h = 0.1_f64;
@@ -295,6 +298,7 @@ mod tests {
         let g = Tensor::<0, 2>::from_vec(4, g_flat.to_vec());
         let g_inv = invert_metric(&g);
 
+        #[cfg(feature = "autodiff")]
         let jac = jacobian_from_reverse(4, 16, |i| {
             let mut dx = [0.0f64; 4];
             let mut out = [0.0f64; 16];
@@ -303,6 +307,8 @@ mod tests {
             d_schwarzschild(coords, &mut dx, &mut out, &mut dout);
             dx.to_vec()
         });
+        #[cfg(not(feature = "autodiff"))]
+        let jac = crate::deriv::jacobian_fd4(|c, o| schwarzschild_metric(&[c[0], c[1], c[2], c[3]], o.try_into().unwrap()), coords, 16, 1e-3);
         let partials = metric_partials_from_jacobian(&jac, 4);
         let gamma = Christoffel::from_metric(&g_inv, &partials);
         (g, g_inv, gamma)
@@ -314,6 +320,7 @@ mod tests {
         let g = Tensor::<0, 2>::from_vec(4, g_flat.to_vec());
         let g_inv = invert_metric(&g);
 
+        #[cfg(feature = "autodiff")]
         let jac = jacobian_from_reverse(4, 16, |i| {
             let mut dx = [0.0f64; 4];
             let mut out = [0.0f64; 16];
@@ -322,6 +329,8 @@ mod tests {
             d_flrw(coords, &mut dx, &mut out, &mut dout);
             dx.to_vec()
         });
+        #[cfg(not(feature = "autodiff"))]
+        let jac = crate::deriv::jacobian_fd4(|c, o| flrw_metric(&[c[0], c[1], c[2], c[3]], o.try_into().unwrap()), coords, 16, 1e-3);
         let partials = metric_partials_from_jacobian(&jac, 4);
         let gamma = Christoffel::from_metric(&g_inv, &partials);
         (g, g_inv, gamma)
@@ -408,6 +417,63 @@ mod tests {
     // -----------------------------------------------------------------------
     // Schwarzschild: Riemann ≠ 0 (spacetime IS curved)
     // -----------------------------------------------------------------------
+
+    /// A known value (review E5): the Kretschmann scalar R_abcd R^abcd = 48 M²/r⁶ of
+    /// Schwarzschild (M = 1, r = 10), and the pair symmetry R_abcd = R_cdab, which the
+    /// construction of R^a_bcd does not impose, so the test can fail.
+    #[test]
+    fn schwarzschild_kretschmann_and_pair_symmetry() {
+        let c = [0.0, 10.0, 1.0, 0.3];
+        let (g, g_inv, gamma) = schwarzschild_pipeline(&c);
+        let dgamma = ChristoffelDerivative::from_fd(schwarzschild_christoffel_at, &c, 1e-4);
+        let riem = riemann(&gamma, &dgamma);
+        let up = |a: usize, b: usize, cc: usize, d: usize| riem.component(&[a, b, cc, d]);
+        let gl = |a: usize, b: usize| g.component(&[a, b]);
+        let gu = |a: usize, b: usize| g_inv.component(&[a, b]);
+        // R_abcd = g_ae R^e_bcd
+        let mut low = [[[[0.0; 4]; 4]; 4]; 4];
+        for a in 0..4 {
+            for b in 0..4 {
+                for cc in 0..4 {
+                    for d in 0..4 {
+                        low[a][b][cc][d] = (0..4).map(|e| gl(a, e) * up(e, b, cc, d)).sum();
+                    }
+                }
+            }
+        }
+        let mut k = 0.0;
+        let mut asym: f64 = 0.0;
+        let mut scale: f64 = 0.0;
+        for a in 0..4 {
+            for b in 0..4 {
+                for cc in 0..4 {
+                    for d in 0..4 {
+                        // R^abcd = g^ae g^bf g^cg g^dh R_efgh (diagonal metric here, but kept general)
+                        let mut raised = 0.0;
+                        for e in 0..4 {
+                            for f in 0..4 {
+                                for gg in 0..4 {
+                                    for hh in 0..4 {
+                                        let w = gu(a, e) * gu(b, f) * gu(cc, gg) * gu(d, hh);
+                                        if w != 0.0 {
+                                            raised += w * low[e][f][gg][hh];
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        k += low[a][b][cc][d] * raised;
+                        asym = asym.max((low[a][b][cc][d] - low[cc][d][a][b]).abs());
+                        scale = scale.max(low[a][b][cc][d].abs());
+                    }
+                }
+            }
+        }
+        let exact = 48.0 / 10f64.powi(6);
+        println!("Kretschmann at r = 10: {k:.10e} (exact {exact:.10e}, rel. error {:.2e}); max |R_abcd − R_cdab| = {asym:.2e} (scale {scale:.2e})", (k / exact - 1.0).abs());
+        assert!((k / exact - 1.0).abs() < 1e-4, "Kretschmann {k} vs {exact}");
+        assert!(asym < 1e-6 * scale);
+    }
 
     #[test]
     fn schwarzschild_riemann_nonzero() {
@@ -691,6 +757,7 @@ mod tests {
     // from_metric_analytic agrees with from_fd for Schwarzschild
     // -----------------------------------------------------------------------
 
+    #[cfg(feature = "autodiff")]
     #[test]
     fn analytic_deriv_matches_fd_schwarzschild() {
         let r = 10.0_f64;
