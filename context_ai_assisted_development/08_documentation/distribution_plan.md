@@ -154,9 +154,22 @@ Example run files ship in the repo, including the exact files behind every publi
   - It overlaps only with our `tensor-core`, which does the same with Enzyme. It does not overlap with our solver, GPU or simulation crates.
   - Consequence for D8: `tensor-core` is the least distinctive crate, and the only one that needs nightly plus Enzyme. Publishing it is optional; the evolution code is what is new.
 - **`waveformrs` 0.2.0**: gravitational-wave waveform models (LALSimulation). Different field: no evolution.
-- No crate on crates.io evolves Einstein's equations (searched 10 Dec 2026 for "numerical-relativity").
+- **"spacetime" search** (143 crates, 10 Dec 2026). Most belong to SpacetimeDB (a database: `spacetime`, `spacetimedb`, `spacetimedsl`, …) or to an unrelated "Spacetime" runtime framework (`spacetime-core`, `-crypto`, `-io`, … 2.0.0). The bare name `spacetime` is reserved by SpacetimeDB, so "spacetime-*" names would be confused with them. The physics crates:
+  - `tensor-calc` 0.1.3 ("World's first Rust-based Einstein field equation solver"): **symbolic**. It finds exact solutions such as Schwarzschild and Reissner–Nordström from an ansatz. No numerical evolution.
+  - `diffable` 0.5.1: differential-geometry framework with forward-mode autodiff (the base of `autograv`).
+  - `nalgebra-spacetime` 0.5.0: special relativity only (boosts, four-momenta, light cones).
+  - `nullgeo`/`nullgeo-cli` 0.2.0: null-geodesic ray tracing in given (analytic) spacetimes.
+  - `sagittariusas` 0.0.3: Sgr A* engine on the Kerr metric (accretion, jets, lensing, shadow).
+  - `hisab-mimamsa` 1.0.0: formulas (Schwarzschild radius, Hawking temperature, Lorentz factor, cosmology).
+  - `gravitational` 0.2.6: gravitational-wave strain conventions and detector noise curves.
+  - `amari-relativistic`: geometric-algebra charged-particle relativity.
+  - `minkowski-space`: 2+1 special relativity.
+  - `causal-triangulations`, `simplicial`: quantum-gravity and Regge discretisations.
+  - `finite_light_bevy`: special-relativistic rendering.
+- **Conclusion:** no crate on crates.io evolves Einstein's equations numerically: no 3+1, no BSSN/Z4c, no Einstein–Maxwell, no GPU. Searched 10 Dec 2026 for "numerical-relativity", "spacetime", "general relativity", "einstein equations" and "relativity". The bare name `relativity` is a placeholder crate (0.0.0).
 
 ## 10. Change log of this document
 
 - 10 Dec 2026: created from the outline agreed in conversation. No decisions taken yet.
 - 10 Dec 2026: D3: the user leans towards a `numerical-relativity` name family; names checked free on crates.io. Added section 9 (related crates: autograv, waveformrs).
+- 10 Dec 2026: section 9 extended with the "spacetime" search (SpacetimeDB dominates; physics crates are symbolic, analytic-metric or special-relativity only).
