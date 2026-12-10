@@ -74,6 +74,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "legacy"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "rayon",
+ "solver",
+ "tensor-core",
+]
+
+[[package]]
 name = "libloading"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -142,7 +152,6 @@ version = "0.1.0"
 dependencies = [
  "mimalloc",
  "rayon",
- "tensor-core",
 ]
 
 [[package]]
