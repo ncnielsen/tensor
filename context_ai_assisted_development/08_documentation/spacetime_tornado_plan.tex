@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{10 December 2026 (version 2.73: spin pump done; the growing transient scales as second order)}
+\date{10 December 2026 (version 2.74: notation and units of the experiments)}
 
 \begin{document}
 \maketitle
@@ -603,9 +603,9 @@ pass their emitters at the right moments and reach the centre one after another
 the starting data exact, and the evolution needs no model of the emitter hardware.
 Gravity is measured on spheres around the centre: the storage
 $\mathcal S(r)=J_z(r)-L_z(r)$ (total angular momentum inside $r$ minus the light's) on the
-small spheres $r=1,2$, the gravitational radiation $\Psi_4$ on the spheres $R=8,9$, and the
+small spheres $r=1,2$, the gravitational radiation $\Psi_4$ on the spheres $R_\mathrm{ext}=8,9$, and the
 total mass and angular momentum on the sphere $9.5$; the outer boundary is a box of
-half-width 15. The strength is $\varepsilon=U_\mathrm{total}/R$ in units $G=c=1$.
+half-width 15. The strength is $\varepsilon=U_\mathrm{total}/R$ in units $G=c=1$. Every symbol, with its units and values, is listed in Table~\ref{tab:notation} at the end of this section.
 
 \emph{Variants} (Phase D): more turns ($K=2,3$); a faster or slower firing rate
 ($\Delta t=0.5,\ 0.375$ and $1.5$); linear or circular polarisation; and the out-of-plane
@@ -653,6 +653,78 @@ handedness of the pulse. Left: handedness chosen so every spin points up, with t
 rotation of the pump; right: every spin points down, against it.}
 \label{fig:machine-tilt}
 \end{figure}
+
+
+\paragraph{Notation and units.} All quantities are in geometric units, $G=c=1$, with Gaussian
+electromagnetic units. One length $L$ is left free: every length and time is a multiple of
+$L$, and the equations do not fix it, so a run describes every size at once. The ring radius
+$R=3$ means $3L$, and $L$ is whatever the reader chooses. Converting to SI with $L=1$\,m:
+time $L/c=3.34$\,ns, mass $c^2L/G=1.35\times10^{27}$\,kg, energy $c^4L/G=1.21\times10^{44}$\,J and angular
+momentum $c^3L^2/G=4.04\times10^{35}$\,J\,s. So the weakest pump in the ladders ($\varepsilon\approx0.002$,
+$U_\mathrm{total}=\varepsilon R=0.006$) is $7\times10^{41}$\,J of light in a ring 3\,m across, and the strongest
+($\varepsilon=0.25$) is $9\times10^{43}$\,J. For $L=1$\,km, energies are $1000$ times larger and times $1000$
+times longer. Only the dimensionless strength $\varepsilon$ decides how nonlinear gravity is
+(Section~\ref{sec:scales}). Lengths below are in units of $L$ and times in units of $L/c$; ``1'' marks a
+dimensionless number.
+
+\begingroup\small
+\begin{longtable}{@{}p{0.13\textwidth}p{0.47\textwidth}p{0.11\textwidth}p{0.22\textwidth}@{}}
+\caption{Notation and units of the pump experiments.}\label{tab:notation}\\
+\toprule
+Symbol & Meaning & Units & Values \\
+\midrule\endfirsthead
+\toprule
+Symbol & Meaning & Units & Values \\
+\midrule\endhead
+\multicolumn{4}{@{}l}{\emph{The machine}}\\*
+$N$ & number of emitters on the ring & 1 & 4 \\
+$R$ & ring radius (the emitters' circle); also the size in $\varepsilon$ & $L$ & 3 \\
+$b$ & impact parameter: distance by which each chord misses the centre & $L$ & 1 \\
+$\Delta t$ & interval between consecutive firings; one turn takes $N\Delta t$ & $L/c$ & 0.75 (baseline); 1.5, 0.5, 0.375 \\
+rate & firing rate relative to the baseline, $0.75/\Delta t$ & 1 & 1; 0.5, 1.5, 2 \\
+$K$ & number of turns (cycles) of the firing pattern; $NK$ pulses in all & 1 & 1; 2, 3, 6 \\
+$\theta$ & tilt of the out-of-plane pump (even emitters up, odd down) & degrees & 0; 30 \\
+\multicolumn{4}{@{}l}{\emph{One pulse of light}}\\*
+$\lambda$, $k$ & wavelength of the light; $k=2\pi/\lambda$ & $L$, $1/L$ & 1.5 \\
+$\sigma$ & Gaussian width of the pulse ($e^{-|x-c|^2/\sigma^2}$) & $L$ & 0.8 \\
+$m$ & polarisation vector: linear, circular $\pm$, spin aligned or anti-aligned & 1 & linear \\
+$A$ & amplitude of the potential $\psi$ of one pulse; the field strength is about $kA$ (units $1/L$) & 1 & $10^{-3}$ to 0.3 \\
+$U$ & energy of one pulse, $\propto A^2$ (formula in Section~\ref{sec:gatea}) & $L$ (energy $c^4L/G$) & \\
+$U_\mathrm{total}$ & energy of all $NK$ pulses & $L$ & $\varepsilon R$ \\
+\multicolumn{4}{@{}l}{\emph{Strength}}\\*
+$\varepsilon$ & $U_\mathrm{total}/R=GU_\mathrm{total}/(c^4R)$: the dimensionless strength of gravity. Metric perturbation $\sim\varepsilon$; a black hole needs $\varepsilon\gtrsim0.5$. The run-file names (\texttt{eps2e-3} \dots) are nominal; the analysis prints the measured $\varepsilon$ & 1 & $10^{-6}$ (reference) to 0.25 \\
+$\varepsilon_\mathrm{ref}$ & the weakest run of a ladder ($\varepsilon\le10^{-4}$): it measures the difference between the two codes' numerics & 1 & $10^{-6}$ \\
+\multicolumn{4}{@{}l}{\emph{The simulation}}\\*
+$h$ & grid spacing (same in $x$, $y$, $z$); points per radiated wavelength $\approx10$ & $L$ & 0.15; 0.11, 0.085, 0.075 \\
+half-width & the box is $[-\text{half},\text{half}]^3$ & $L$ & 15; 12.5 to 18 \\
+$n$ & grid points per axis, $2\,\text{half}/h+1$ & 1 & 203 to 347 \\
+$t$, $t_\mathrm{end}$ & time; end of the run & $L/c$ & $t_\mathrm{end}=25$ to 32 \\
+$t_p$ & end of pumping for the sphere $r$: last closest approach plus the time to cross $r$ & $L/c$ & \\
+$n_\theta$ & quadrature rings on each measuring sphere & 1 & 24 \\
+\multicolumn{4}{@{}l}{\emph{Measuring spheres}}\\*
+$r$ & inner (storage) spheres, inside the ring & $L$ & 1, 2 \\
+$R_\mathrm{ext}$ & radiation (extraction) spheres; written $R=8$, $9$ in the result sections & $L$ & 8, 9 \\
+$R_\mathrm{ADM}$ & sphere for the total mass and angular momentum & $L$ & 9.5 (14 to 16 in large boxes) \\
+\multicolumn{4}{@{}l}{\emph{Observables}}\\*
+$J_z(r)$ & total angular momentum about $z$ inside the sphere $r$, from the extrinsic curvature on its surface & $L^2$ (i.e.\ $c^3L^2/G$) & \\
+$L_z(r)$ & angular momentum of the light inside $r$ (volume integral of $x\times$ Poynting) & $L^2$ & \\
+$\mathcal S(r,t)$ & storage: $J_z(r)-L_z(r)$, the angular momentum held by spacetime itself; zero at first order in $\varepsilon$ & $L^2$ & \\
+$J_0$ & total angular momentum of the starting data ($J_\mathrm{ADM}$ at $t=0$) & $L^2$ & \\
+$\Sigma(r,t)$ & $\mathcal S/J_0$ (nonlinear run) $-\,\mathcal S/J_0$ (linear run); printed as \texttt{sigma} & 1 & \\
+$\nu(r,t)$ & storage beyond linear theory: $\Sigma(\varepsilon)-\Sigma(\varepsilon_\mathrm{ref})$; quoted as $\nu/\varepsilon$ (constant if second order) & 1 & $|\nu/\varepsilon|\lesssim1$ \\
+floor & late $|\Sigma(\varepsilon_\mathrm{ref})|$: the smallest storage that can be resolved & 1 & $10^{-4}$ to $10^{-3}$ \\
+persists & late mean $|\nu|$ (one crossing time $2r$ after $t_p$) $>3\times$floor and $>10\%$ of its peak & & \\
+$M$, $J$ & ADM mass and angular momentum on $R_\mathrm{ADM}$ & $L$, $L^2$ & \\
+$\Psi_4$ & Weyl scalar: outgoing gravitational radiation & $1/L^2$ & \\
+$\omega_0$ & low-frequency cut of the fixed-frequency integration (FFI) of $\Psi_4$ & $c/L$ & 1, 2 \\
+$\Delta(\varepsilon)$ & radiated energy or $J_z$: nonlinear over linear (scaled as $A^4$) minus 1 & 1 & \\
+$a$, $b$ & fit $\Delta=a+b\varepsilon$ over the weak runs; $a$ is the codes' offset, $b$ the second-order slope & 1 & $b\approx-2$ \\
+excess & $\Delta-(a+b\varepsilon)$ at strong $\varepsilon$, in units of $b\varepsilon$; a threshold (H4) would show here & 1 & \\
+\bottomrule
+\end{longtable}
+\endgroup
+The symbol $\sigma$ also appears as the Kreiss--Oliger dissipation strength in the numerics
+sections; there it is a coefficient of the scheme, not the pulse width.
 
 \subsection{Gate A: source model, protocols and pre-registered predictions}\label{sec:gatea}
 
@@ -2493,13 +2565,13 @@ and full spheres, fitted as $a+b\varepsilon$ over $\varepsilon\le10^{-2}$; the l
 over that trend in units of $b\varepsilon$, the signature of a threshold (H4).
 (2) \emph{Storage:} the plan's $\Delta=(\mathcal S-\varepsilon\mathcal S_1)/(\varepsilon\mathcal S_1)$ is ill-posed, because
 $\mathcal S_1$ vanishes at first order (only the numerical floor remains). The tool uses
-$\sigma(r,t)=\mathcal S/J_0$ (nonlinear) $-\,\mathcal S/J_0$ (linear), with $J_0$ the train's angular momentum.
-The mini ladder below showed that $\sigma$ is dominated by the difference between the two
+$\Sigma(r,t)=\mathcal S/J_0$ (nonlinear) $-\,\mathcal S/J_0$ (linear), with $J_0$ the total angular momentum $J_\mathrm{ADM}$ of the starting data (Table~\ref{tab:notation}; the tool prints $\Sigma$ as \texttt{sigma}).
+The mini ladder below showed that $\Sigma$ is dominated by the difference between the two
 codes' numerics, the same at every $\varepsilon$; the weakest run ($\varepsilon\le10^{-4}$) measures it, and
-the \emph{storage beyond linear theory} is $\nu(\varepsilon)=\sigma(\varepsilon)-\sigma(\varepsilon_\mathrm{ref})$, second order if
+the \emph{storage beyond linear theory} is $\nu(\varepsilon)=\Sigma(\varepsilon)-\Sigma(\varepsilon_\mathrm{ref})$, second order if
 $\nu\propto\varepsilon$. Pumping of the sphere $r$ ends at the last closest approach plus
 $\sqrt{r^2-b^2}+3\sigma_\mathrm{packet}$; storage \emph{persists} if the mean $|\nu|$ one light-crossing time
-($2R$) later exceeds three times the floor (late $|\sigma(\varepsilon_\mathrm{ref})|$) and 10\% of its peak during
+($2r$) later exceeds three times the floor (late $|\Sigma(\varepsilon_\mathrm{ref})|$) and 10\% of its peak during
 pumping. (3) \emph{Verdict} per the falsification criteria, provisional until three
 resolutions and two boxes agree (X2).
 
@@ -2700,7 +2772,7 @@ times per halving of $\Delta t$ (4th order). The Weyl fields and sphere samples 
 array equal those of RK4 mode bit for bit. Production check, $\varepsilon=10^{-2}$ ladder point
 and its linear partner redone with the new integrator: the radiated energy changes by
 $2.5\times10^{-4}$ (relative), alike in both codes, so the Gate C ratio $\Delta$ changes by at most
-$2\times10^{-4}$, against values of 3--23\%. The storage $\sigma$ changes by at most 0.4\% of its peak
+$2\times10^{-4}$, against values of 3--23\%. The storage $\Sigma$ changes by at most 0.4\% of its peak
 at $r=1,2$. The integrator is far below every signal Phase D judges.
 
 \emph{Pump rate 2} (interval $0.375$, $K=3$, $h=0.075$, half-width 12.5, $t_\mathrm{end}=24.5$; the late
