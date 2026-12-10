@@ -147,7 +147,7 @@ When the results arrive, report the three tests (ε-scaling, K = 6 levelling, re
 |---|---|
 | **Today, Thu 10 Dec, 20:00** | Remind the user to log iconia into Linux, then do the **resume procedure** below (including the rebuild). |
 | Fri 11 Dec, 14:27 | Stop procedure. My old reminder text says "Phase C"; that is out of date, use the Phase D recipe below. |
-| Fri 11 Dec, 20:00 | Remind the user, then resume (no rebuild needed unless code changed). |
+| Fri 11 Dec, 20:00 | Remind the user, then resume. **Rebuild target-gpu first**: the running binary predates out-of-core, and f75_*/r05x_* need `out_of_core`. Sync simulation/src, simulation/examples, gpu/src, solver/src, runs; run `phase_d --check` on all queued files. |
 
 **Stop procedure.** Use anchored patterns only: an unanchored pkill matched and killed the ssh shell itself once.
 ```bash
