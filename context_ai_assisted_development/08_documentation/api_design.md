@@ -319,7 +319,7 @@ different letters.
 | 3. `Simulation` + `Evolver` + `Observer` + checkpoints (v3: configuration stored, mismatch refused) | done; pump runners rebuilt on it; regression gate passed: CSVs byte-identical to `main` on CPU, GPU RK4, GPU LSRK and out-of-core | (this commit) |
 | 4. GPU evolvers (in-core and out-of-core, Z4c and linear) | done, with restore from checkpoints | (this commit) |
 | 5. Constraint monitor (`Z4cGrid::constraints`, `ConstraintNorms` observer; H and M converge at order 4.2 / 4.0), atomic CSV and run-file writes, provenance files with the build commit, checkpoint removed only after outputs (reviews A6, C1, C2, C6) | done | (this commit) |
-| 6. Pump crate on the public API; `nr-run` crate; TOML run files and converter | | |
+| 6. Pump crate on the public API (runners on `Simulation`); `nr-run` crate (`run`, `check`, `convert`; parses all files before running, review C5); TOML run files (format 1) read through the same parser as format 0, all 124 repository run files convert losslessly; `harmonic` gauge key (review A8) | done; a TOML file run by `nr-run` gives CSVs byte-identical to `main` | (this commit) |
 | 7. `numerical-relativity-tensor` on stable (finite-difference derivatives) | | |
 | 8. rustdoc, examples, Einstein Toolkit table checked, `cargo publish --dry-run` | | |
 

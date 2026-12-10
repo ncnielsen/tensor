@@ -18,3 +18,4 @@ exclude = ["results/", "runs/phase_b/", "runs/phase_c/", "*.log", "*.sh"]
 numerical-relativity = { path = "../solver", version = "0.1.0" }
 numerical-relativity-gpu = { path = "../gpu", version = "0.1.0" }
 rayon = "1"
+toml = "0.8"

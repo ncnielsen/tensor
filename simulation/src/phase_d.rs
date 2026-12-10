@@ -80,6 +80,9 @@ impl RunSpec {
         let _ = writeln!(s, "kappa2 = {}", c.params.kappa2);
         let _ = writeln!(s, "eta = {}", c.params.eta);
         let _ = writeln!(s, "evolve_lapse = {}", c.params.evolve_lapse);
+        if c.params.harmonic {
+            let _ = writeln!(s, "harmonic = true");
+        }
         let _ = writeln!(s, "evolve_shift = {}", c.params.evolve_shift);
         let _ = writeln!(s, "radpower = {}", c.radpower.map_or("none".to_string(), |v| format!("{v}")));
         let _ = writeln!(s, "# diagnostics");
@@ -167,6 +170,8 @@ impl RunSpec {
                 "kappa2" => c.params.kappa2 = f()?,
                 "eta" => c.params.eta = f()?,
                 "evolve_lapse" => c.params.evolve_lapse = b()?,
+                // harmonic slicing ∂_t α = −α² K̂ instead of 1+log (review A8)
+                "harmonic" => c.params.harmonic = b()?,
                 "evolve_shift" => c.params.evolve_shift = b()?,
                 "radpower" => c.radpower = if val == "none" { None } else { Some(f()?) },
                 "radii" => c.radii = l()?,
