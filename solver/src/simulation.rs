@@ -216,6 +216,34 @@ pub struct View<'a> {
     pub sample_step: bool,
 }
 
+/// Records the Hamiltonian and momentum constraints inside a sphere on sample steps
+/// (see [`Z4cGrid::constraints`]): (t, H_rms, |M|_rms, (1/8π)∫√γ φ·M).
+pub struct ConstraintNorms {
+    pub radius: f64,
+    pub samples: Vec<[f64; 4]>,
+}
+
+impl ConstraintNorms {
+    pub fn new(radius: f64) -> Self {
+        Self { radius, samples: Vec::new() }
+    }
+}
+
+impl Observer for ConstraintNorms {
+    fn observe(&mut self, view: &View, _psi4: &mut dyn FnMut(&SphereQuadrature) -> Vec<[f64; 2]>) {
+        if view.sample_step {
+            let c = view.grid.constraints(self.radius);
+            self.samples.push([view.t, c.hamiltonian_rms, c.momentum_rms, c.phi_momentum]);
+        }
+    }
+    fn checkpoint_state(&self) -> Vec<f64> {
+        self.samples.iter().flatten().copied().collect()
+    }
+    fn restore(&mut self, state: &[f64]) {
+        self.samples = state.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
+    }
+}
+
 /// Z4c, plus any matter of the grid, on the CPU.
 pub struct CpuZ4c {
     grid: Z4cGrid,
@@ -433,7 +461,8 @@ impl Simulation {
         self.evolver.as_ref()
     }
 
-    /// Run to the end; the checkpoint (if any) is removed when done.
+    /// Run to the end. The checkpoint (if any) is kept: remove it with [`remove_checkpoint`]
+    /// once the results are safely written (a kill in between then loses nothing).
     pub fn run(&mut self, log: impl FnMut(&str)) -> Result<()> {
         self.run_until(log, None).map(|_| ())
     }
@@ -507,9 +536,6 @@ impl Simulation {
                 }
             }
         }
-        if let Some(ck) = &self.checkpoint {
-            Checkpoint::remove(&ck.path);
-        }
         Ok(true)
     }
 
@@ -522,6 +548,11 @@ impl Simulation {
     pub fn into_observers(self) -> Vec<Box<dyn Observer>> {
         self.observers
     }
+}
+
+/// Remove a checkpoint and its `.prev` (call after the run's results are written).
+pub fn remove_checkpoint(path: &Path) {
+    Checkpoint::remove(path);
 }
 
 /// Checkpoint file: header, configuration text, meta numbers, observer states, evolved data.

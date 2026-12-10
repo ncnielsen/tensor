@@ -657,7 +657,10 @@ mod tests {
             assert!(go(&c2, Some(4)).is_none());
             assert!(c2.checkpoint.as_ref().unwrap().exists());
             let resumed = go(&c2, None).unwrap();
-            assert!(!c2.checkpoint.as_ref().unwrap().exists(), "checkpoint not removed");
+            // the runner keeps the checkpoint until the caller has written the results (review C2)
+            assert!(c2.checkpoint.as_ref().unwrap().exists(), "checkpoint removed before the results were written");
+            numerical_relativity::simulation::remove_checkpoint(c2.checkpoint.as_ref().unwrap());
+            assert!(!c2.checkpoint.as_ref().unwrap().exists());
             assert_eq!(straight.samples.len(), resumed.samples.len());
             for (a, b) in straight.samples.iter().zip(&resumed.samples) {
                 assert_eq!(a.t, b.t);

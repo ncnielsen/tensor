@@ -318,7 +318,7 @@ different letters.
 | 4b. User matter on the GPU (`GpuMatter`, `verify_matter`, `MATTER_NF`) | done; GP13 CPU = GPU = out-of-core bit for bit | bc804f9 |
 | 3. `Simulation` + `Evolver` + `Observer` + checkpoints (v3: configuration stored, mismatch refused) | done; pump runners rebuilt on it; regression gate passed: CSVs byte-identical to `main` on CPU, GPU RK4, GPU LSRK and out-of-core | (this commit) |
 | 4. GPU evolvers (in-core and out-of-core, Z4c and linear) | done, with restore from checkpoints | (this commit) |
-| 5. Constraint-norm observer, CSV sink with provenance and atomic writes | | |
+| 5. Constraint monitor (`Z4cGrid::constraints`, `ConstraintNorms` observer; H and M converge at order 4.2 / 4.0), atomic CSV and run-file writes, provenance files with the build commit, checkpoint removed only after outputs (reviews A6, C1, C2, C6) | done | (this commit) |
 | 6. Pump crate on the public API; `nr-run` crate; TOML run files and converter | | |
 | 7. `numerical-relativity-tensor` on stable (finite-difference derivatives) | | |
 | 8. rustdoc, examples, Einstein Toolkit table checked, `cargo publish --dry-run` | | |

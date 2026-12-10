@@ -252,7 +252,9 @@ impl RunSpec {
 /// inner radii and the ADM radius as extra columns at the end).
 pub fn write_outputs(dir: &Path, name: &str, cfg: &PhaseCConfig, r: &PhaseCResult, seconds: f64, mut log: impl FnMut(&str)) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
-    let mut f = std::fs::File::create(dir.join(format!("{name}.csv")))?;
+    let csv_path = dir.join(format!("{name}.csv"));
+    let tmp_path = dir.join(format!("{name}.csv.tmp"));
+    let mut f = std::fs::File::create(&tmp_path)?;
     let mut head = String::from("t,adm_mass,adm_jz,theta_rms,alpha_min,em_energy");
     for r_in in &cfg.inner_radii {
         head += &format!(",jz_r{r_in}");
@@ -310,6 +312,10 @@ pub fn write_outputs(dir: &Path, name: &str, cfg: &PhaseCConfig, r: &PhaseCResul
     }
     let summary = dir.join("summary.csv");
     let new = !summary.exists();
+    // the time series appears complete or not at all (review C2)
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(&tmp_path, &csv_path)?;
     let mut sf = std::fs::OpenOptions::new().create(true).append(true).open(&summary)?;
     if new {
         writeln!(sf, "name,n,h,amplitude,M_ctt,radius,E_rad,J_rad,E_caps,J_caps,seconds")?;
@@ -354,7 +360,6 @@ pub fn write_outputs(dir: &Path, name: &str, cfg: &PhaseCConfig, r: &PhaseCResul
 /// outputs to `dir`. The run file itself is copied to `<dir>/<name>.run`.
 pub fn run_spec(spec: &RunSpec, dir: &Path, name: &str, mut log: impl FnMut(&str)) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
-    std::fs::write(dir.join(format!("{name}.run")), spec.to_text())?;
     let jobs: Vec<(String, bool)> = [(spec.nonlinear, false), (spec.linear, true)]
         .iter()
         .filter(|j| j.0)
@@ -370,12 +375,18 @@ pub fn run_spec(spec: &RunSpec, dir: &Path, name: &str, mut log: impl FnMut(&str
             log(&format!("== {job}: already done ({}), skipped", dir.join(format!("{job}.csv")).display()));
             continue;
         }
-        cfg.checkpoint = Some(ckpt);
+        // the run-file copy describes the CSV next to it: write it only when a job really runs
+        // (review C1), atomically
+        write_atomic(&dir.join(format!("{name}.run")), spec.to_text().as_bytes())?;
+        cfg.checkpoint = Some(ckpt.clone());
         let start = std::time::Instant::now();
         log(&format!("== {job}: n = {}, h = {:.4}, {}", cfg.n(), cfg.spacing(), if linear { "linear code" } else if cfg.gpu { "nonlinear, GPU" } else { "nonlinear, CPU" }));
         let r = if linear { run_linear(&cfg, |l| log(&format!("   [{job}] {l}"))) } else { run(&cfg, |l| log(&format!("   [{job}] {l}"))) };
         let secs = start.elapsed().as_secs_f64();
         write_outputs(dir, &job, &cfg, &r, secs, |l| log(&format!("   [{job}] {l}")))?;
+        write_atomic(&dir.join(format!("{job}.provenance.txt")), provenance(spec).as_bytes())?;
+        // only now, with the outputs on disk, the checkpoint goes (review C2)
+        numerical_relativity::simulation::remove_checkpoint(&ckpt);
         log(&format!("== {job} done in {secs:.0} s"));
     }
     Ok(())
@@ -486,4 +497,23 @@ mod tests {
         assert!(lines.iter().filter(|l| l.contains("already done")).count() == 2, "{lines:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// Write a file atomically: to `<path>.tmp`, then rename.
+fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = std::path::PathBuf::from(tmp);
+    std::fs::write(&tmp, bytes)?;
+    std::fs::rename(&tmp, path)
+}
+
+/// Where a result came from (review C6): crate version, git commit at build time, run file.
+fn provenance(spec: &RunSpec) -> String {
+    format!(
+        "numerical-relativity-pump {}\ngit commit {}\n\n{}",
+        env!("CARGO_PKG_VERSION"),
+        option_env!("NR_GIT_COMMIT").unwrap_or("unknown"),
+        spec.to_text()
+    )
 }

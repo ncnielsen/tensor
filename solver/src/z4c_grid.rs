@@ -16,6 +16,19 @@ use rayon::prelude::*;
 const BAND: usize = 3;
 const F: usize = Z4C_FIELDS;
 
+/// Constraint violation inside a sphere ([`Z4cGrid::constraints`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ConstraintReport {
+    /// RMS of the Hamiltonian constraint H.
+    pub hamiltonian_rms: f64,
+    /// RMS of |M| = √(γ^ij M_i M_j).
+    pub momentum_rms: f64,
+    /// (1/8π)∫√γ φ^i M_i d³x with φ = ∂_φ: the residual of J_K = L_z + S_V + residual.
+    pub phi_momentum: f64,
+    /// Grid points used.
+    pub points: usize,
+}
+
 /// Boundary treatment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Z4cBoundary {
@@ -74,6 +87,217 @@ impl Z4cGrid {
     /// power; None restores the plain condition.
     pub fn set_radpower(&mut self, power: Option<f64>) {
         self.radpower = power;
+    }
+
+    /// Hamiltonian and momentum constraints inside |x| ≤ `radius` (review A6), from the
+    /// physical metric and extrinsic curvature by 4th-order differences:
+    /// H = R + K² − K_ij K^ij − 16πρ, M_i = D_j K^j_i − D_i K − 8πS_i (ρ, S_i from the
+    /// matter, if any). Also (1/8π)∫√γ φ^i M_i d³x, φ = ∂_φ, the residual term of
+    /// J_K = L_z + S_V + residual. Points closer than 4 cells to the edge are skipped.
+    pub fn constraints(&self, radius: f64) -> ConstraintReport {
+        let (n, h) = (self.n, self.h);
+        let npts = n * n * n;
+        // physical γ_ij and K_ij everywhere (12 per point)
+        let mut gk = vec![0.0; 12 * npts];
+        gk.par_chunks_mut(12 * n * n).enumerate().for_each(|(ix, slab)| {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let (g, _, k, _, _) = self.adm_point(ix, iy, iz);
+                    let o = 12 * (iy * n + iz);
+                    slab[o..o + 6].copy_from_slice(&g);
+                    slab[o + 6..o + 12].copy_from_slice(&k);
+                }
+            }
+        });
+        let at = |ix: usize, iy: usize, iz: usize, c: usize| gk[12 * ((ix * n + iy) * n + iz) + c];
+        let d1 = |ix: usize, iy: usize, iz: usize, a: usize, c: usize| {
+            let s = |o: isize| {
+                let mut q = [ix as isize, iy as isize, iz as isize];
+                q[a] += o;
+                at(q[0] as usize, q[1] as usize, q[2] as usize, c)
+            };
+            (-s(2) + 8.0 * s(1) - 8.0 * s(-1) + s(-2)) / (12.0 * h)
+        };
+        let d2 = |ix: usize, iy: usize, iz: usize, a: usize, b: usize, c: usize| {
+            if a == b {
+                let s = |o: isize| {
+                    let mut q = [ix as isize, iy as isize, iz as isize];
+                    q[a] += o;
+                    at(q[0] as usize, q[1] as usize, q[2] as usize, c)
+                };
+                (-s(2) + 16.0 * s(1) - 30.0 * s(0) + 16.0 * s(-1) - s(-2)) / (12.0 * h * h)
+            } else {
+                let s = |oa: isize, ob: isize| {
+                    let mut q = [ix as isize, iy as isize, iz as isize];
+                    q[a] += oa;
+                    q[b] += ob;
+                    at(q[0] as usize, q[1] as usize, q[2] as usize, c)
+                };
+                let w = [(-2isize, 1.0), (-1, -8.0), (1, 8.0), (2, -1.0)];
+                let mut v = 0.0;
+                for (oa, wa) in w {
+                    for (ob, wb) in w {
+                        v += wa * wb * s(oa, ob);
+                    }
+                }
+                v / (144.0 * h * h)
+            }
+        };
+        let sym = |i: usize, j: usize| [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j];
+        let lo = 4usize;
+        let hi = n - 4;
+        let (mut h2, mut m2, mut phim, mut count) = (0.0, 0.0, 0.0, 0usize);
+        for ix in lo..hi {
+            for iy in lo..hi {
+                for iz in lo..hi {
+                    let x = [self.coord(ix), self.coord(iy), self.coord(iz)];
+                    if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > radius * radius {
+                        continue;
+                    }
+                    let (g, gi, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
+                    let gl = |i: usize, j: usize| g[sym(i, j)];
+                    let gu = |i: usize, j: usize| gi[sym(i, j)];
+                    let kl = |i: usize, j: usize| k[sym(i, j)];
+                    let mut dg = [[0.0; 6]; 3];
+                    let mut dk = [[0.0; 6]; 3];
+                    let mut ddg = [[[0.0; 6]; 3]; 3];
+                    for a in 0..3 {
+                        for c in 0..6 {
+                            dg[a][c] = d1(ix, iy, iz, a, c);
+                            dk[a][c] = d1(ix, iy, iz, a, 6 + c);
+                            for b in a..3 {
+                                let v = d2(ix, iy, iz, a, b, c);
+                                ddg[a][b][c] = v;
+                                ddg[b][a][c] = v;
+                            }
+                        }
+                    }
+                    // Γ_kij (lowered), Γ^k_ij, ∂_l Γ^k_ij
+                    let mut gl3 = [[[0.0; 3]; 3]; 3];
+                    let mut dgl3 = [[[[0.0; 3]; 3]; 3]; 3];
+                    for kk in 0..3 {
+                        for i in 0..3 {
+                            for j in 0..3 {
+                                gl3[kk][i][j] = 0.5 * (dg[i][sym(kk, j)] + dg[j][sym(kk, i)] - dg[kk][sym(i, j)]);
+                                for l in 0..3 {
+                                    dgl3[l][kk][i][j] = 0.5 * (ddg[l][i][sym(kk, j)] + ddg[l][j][sym(kk, i)] - ddg[l][kk][sym(i, j)]);
+                                }
+                            }
+                        }
+                    }
+                    let mut gam = [[[0.0; 3]; 3]; 3];
+                    let mut dgam = [[[[0.0; 3]; 3]; 3]; 3];
+                    for kk in 0..3 {
+                        for i in 0..3 {
+                            for j in 0..3 {
+                                let mut v = 0.0;
+                                for m in 0..3 {
+                                    v += gu(kk, m) * gl3[m][i][j];
+                                }
+                                gam[kk][i][j] = v;
+                                for l in 0..3 {
+                                    let mut w = 0.0;
+                                    for m in 0..3 {
+                                        // ∂_l γ^km = −γ^ka γ^mb ∂_l γ_ab
+                                        let mut dgu = 0.0;
+                                        for a in 0..3 {
+                                            for b in 0..3 {
+                                                dgu -= gu(kk, a) * gu(m, b) * dg[l][sym(a, b)];
+                                            }
+                                        }
+                                        w += dgu * gl3[m][i][j] + gu(kk, m) * dgl3[l][m][i][j];
+                                    }
+                                    dgam[l][kk][i][j] = w;
+                                }
+                            }
+                        }
+                    }
+                    // R_ij = ∂_k Γ^k_ij − ∂_j Γ^k_ik + Γ^k_kl Γ^l_ij − Γ^k_jl Γ^l_ik
+                    let mut rs = 0.0;
+                    for i in 0..3 {
+                        for j in 0..3 {
+                            let mut r = 0.0;
+                            for kk in 0..3 {
+                                r += dgam[kk][kk][i][j] - dgam[j][kk][i][kk];
+                                for l in 0..3 {
+                                    r += gam[kk][kk][l] * gam[l][i][j] - gam[kk][j][l] * gam[l][i][kk];
+                                }
+                            }
+                            rs += gu(i, j) * r;
+                        }
+                    }
+                    let mut kk2 = 0.0;
+                    for i in 0..3 {
+                        for j in 0..3 {
+                            for a in 0..3 {
+                                for b in 0..3 {
+                                    kk2 += gu(i, a) * gu(j, b) * kl(i, j) * kl(a, b);
+                                }
+                            }
+                        }
+                    }
+                    let (rho, s_i) = match self.matter.as_deref() {
+                        Some(m) => {
+                            let b = self.base(ix, iy, iz);
+                            let u = &self.data[b..b + F];
+                            let p = crate::matter::MatterPoint {
+                                fields: &self.data[b + F..b + self.stride],
+                                gamma: g,
+                                alpha: u[Z_ALPHA],
+                                beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
+                                ktr,
+                                x,
+                            };
+                            let se = m.stress_energy(&p);
+                            (se.rho, se.s_i)
+                        }
+                        None => (0.0, [0.0; 3]),
+                    };
+                    let ham = rs + ktr * ktr - kk2 - 16.0 * std::f64::consts::PI * rho;
+                    // M_i = γ^jk (∂_k K_ji − Γ^m_kj K_mi − Γ^m_ki K_jm) − ∂_i K − 8π S_i
+                    let mut mom = [0.0; 3];
+                    for i in 0..3 {
+                        let mut v = 0.0;
+                        for j in 0..3 {
+                            for kk in 0..3 {
+                                let mut t = dk[kk][sym(j, i)];
+                                for m in 0..3 {
+                                    t -= gam[m][kk][j] * kl(m, i) + gam[m][kk][i] * kl(j, m);
+                                }
+                                v += gu(j, kk) * t;
+                            }
+                        }
+                        // ∂_i K = ∂_i γ^jk K_jk + γ^jk ∂_i K_jk
+                        let mut dtr = 0.0;
+                        for j in 0..3 {
+                            for kk in 0..3 {
+                                let mut dgu = 0.0;
+                                for a in 0..3 {
+                                    for b in 0..3 {
+                                        dgu -= gu(j, a) * gu(kk, b) * dg[i][sym(a, b)];
+                                    }
+                                }
+                                dtr += dgu * kl(j, kk) + gu(j, kk) * dk[i][sym(j, kk)];
+                            }
+                        }
+                        mom[i] = v - dtr - 8.0 * std::f64::consts::PI * s_i[i];
+                    }
+                    let mut mm = 0.0;
+                    for i in 0..3 {
+                        for j in 0..3 {
+                            mm += gu(i, j) * mom[i] * mom[j];
+                        }
+                    }
+                    let _ = gl;
+                    h2 += ham * ham;
+                    m2 += mm;
+                    phim += sqrtg * (-x[1] * mom[0] + x[0] * mom[1]) * h * h * h / (8.0 * std::f64::consts::PI);
+                    count += 1;
+                }
+            }
+        }
+        let c = count.max(1) as f64;
+        ConstraintReport { hamiltonian_rms: (h2 / c).sqrt(), momentum_rms: (m2 / c).sqrt(), phi_momentum: phim, points: count }
     }
 
     /// The NewRad power of the outer boundary (None: plain Sommerfeld).
@@ -1193,6 +1417,78 @@ mod tests {
         let (jk, sv) = res[2];
         assert!(jk.abs() > 1e-3 * spin[2], "the stretched data must hold angular momentum inside r: J_K = {jk}");
         assert!((sv / jk - 1.0).abs() < 0.02, "S_V = {sv}, J_K = {jk}");
+    }
+
+    /// Constraint monitor (review A6): on data satisfying the constraints exactly, H and M
+    /// fall with resolution at about 4th order; a rescaled K (which breaks H) is detected.
+    #[test]
+    fn constraint_monitor_converges_on_exact_data() {
+        // Schwarzschild, isotropic, time-symmetric, puncture at c (outside the measured ball):
+        // ψ = 1 + M/(2|x − c|), γ = ψ⁴δ, K = 0  →  H = 0, M = 0.
+        let c = [0.0, 0.0, 4.5];
+        let schw = move |x: [f64; 3]| {
+            let r = ((x[0] - c[0]).powi(2) + (x[1] - c[1]).powi(2) + (x[2] - c[2]).powi(2)).sqrt();
+            let p4 = (1.0 + 0.5 / (2.0 * r)).powi(4);
+            ([p4, 0.0, 0.0, p4, 0.0, p4], [0.0; 6], 1.0, [0.0; 3])
+        };
+        // Bowen–York spin in flat space (momentum constraint satisfied, H = −K_ij K^ij ≠ 0),
+        // puncture at c as well
+        let levi = |a: usize, b: usize, cc: usize| -> f64 {
+            match (a, b, cc) {
+                (0, 1, 2) | (1, 2, 0) | (2, 0, 1) => 1.0,
+                (0, 2, 1) | (2, 1, 0) | (1, 0, 2) => -1.0,
+                _ => 0.0,
+            }
+        };
+        let by = move |scale: f64| {
+            move |x: [f64; 3]| {
+                let y = [x[0] - c[0], x[1] - c[1], x[2] - c[2]];
+                let r = (y[0] * y[0] + y[1] * y[1] + y[2] * y[2]).sqrt();
+                let nv = [y[0] / r, y[1] / r, y[2] / r];
+                let spin = [0.0, 0.0, 0.3];
+                let mut k = [0.0; 6];
+                for (cc, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
+                    let mut v = 0.0;
+                    for kk in 0..3 {
+                        for l in 0..3 {
+                            v += levi(kk, i, l) * spin[l] * nv[kk] * nv[j] + levi(kk, j, l) * spin[l] * nv[kk] * nv[i];
+                        }
+                    }
+                    k[cc] = scale * 3.0 / (r * r * r) * v;
+                }
+                ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], k, 1.0, [0.0; 3])
+            }
+        };
+        let mut hs = Vec::new();
+        let mut ms = Vec::new();
+        for n in [41, 61] {
+            let half = 5.0;
+            let h = 2.0 * half / (n - 1) as f64;
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(schw);
+            let a = g.constraints(2.5);
+            let mut bg = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            bg.fill_from_adm(by(1.0));
+            let m = bg.constraints(2.5);
+            println!("constraints, n = {n}: Schwarzschild H_rms {:.3e} M_rms {:.3e}; Bowen–York M_rms {:.3e} (H_rms {:.3e}), ∫φ·M/8π {:.3e}, {} points", a.hamiltonian_rms, a.momentum_rms, m.momentum_rms, m.hamiltonian_rms, m.phi_momentum, a.points);
+            hs.push(a.hamiltonian_rms);
+            ms.push(m.momentum_rms);
+            assert!(a.momentum_rms < 1e-12, "K = 0 has no momentum constraint violation");
+        }
+        let ord = |e: &[f64]| (e[0] / e[1]).ln() / (60.0f64 / 40.0).ln();
+        println!("constraints: order H {:.2}, order M {:.2}", ord(&hs), ord(&ms));
+        assert!(ord(&hs) > 3.0 && ord(&ms) > 3.0);
+        // detection: flat Bowen–York data violate H = −K_ij K^ij ≠ 0 (no conformal factor
+        // solved); the monitor must report it, at a level that does not fall with resolution
+        let mut hb = Vec::new();
+        for n in [41, 61] {
+            let h = 10.0 / (n - 1) as f64;
+            let mut b = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            b.fill_from_adm(by(1.0));
+            hb.push(b.constraints(2.5).hamiltonian_rms);
+        }
+        println!("constraints, Bowen–York without conformal factor: H_rms {:.3e}, {:.3e} (a real violation stays)", hb[0], hb[1]);
+        assert!(hb[1] > 1e-5 && (hb[0] / hb[1] - 1.0).abs() < 0.05);
     }
 
     #[test]
