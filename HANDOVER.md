@@ -47,7 +47,7 @@ Where this document and the code disagree, the code wins. Tell the user if you f
 
 After each step (one module or one analysis, verified before anything else):
 1. Check it works: tests or results.
-2. Update the plan `.tex`. Build in `08_documentation` with `latexmk -pdf -interaction=nonstopmode -halt-on-error spacetime_tornado_plan.tex`, then `latexmk -c`. Bump the version (next is **v2.76**).
+2. Update the plan `.tex`. Build in `08_documentation` with `latexmk -pdf -interaction=nonstopmode -halt-on-error spacetime_tornado_plan.tex`, then `latexmk -c`. Bump the version (next is **v2.77**).
 3. Update the website: `progress.html` (dated entry), `goal.html` / `plan.html` if affected, test count in `index.html`. Copy the PDF to `papers/`.
 4. Commit and push **both** repos, directly on `main`. End every commit message with:
    ```
@@ -105,7 +105,7 @@ Peak |ν|/ε per turn:
 
 | Runs | Question | Reading |
 |---|---|---|
-| `k6r05_*` (K = 6) | Does the growth level off, keep growing, or run away? | 4 of 5 done; `eps5e-2` remains |
+| `k6r05_*` (K = 6) | Does the growth level off, keep growing, or run away? | **Answered (10 Dec): it levels off after 3 turns (one ring crossing)**, see the results README. `eps5e-2` remains. |
 | `r05k_*` (Komar measures) | Is the growth in the geometry? | Growth in **S_V** → geometric (physics or truncation; r05f decides). No growth in S_V → constraint violation, i.e. numerical. |
 | `r05f_*` (h = 0.085, finer) | Resolution | Physical growth stays the same; numerical error shrinks ≈1.7–2×. **This is the decisive one.** |
 | `r2g_*` (GPU, LSRK) / `r2c_*` (CPU, RK4), rate 2 | Faster pumping | Genuine growth should be stronger. The two also cross-check the integrators (`compare_integrators.py`). |
