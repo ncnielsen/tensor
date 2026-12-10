@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{10 December 2026 (version 2.78: defocused pulses and the focus fix; out-of-core GPU evolution)}
+\date{10 December 2026 (version 2.79: defocused pulses and the focus fix; out-of-core GPU evolution; ADM evolution only a test cross-check)}
 
 \begin{document}
 \maketitle
@@ -888,7 +888,8 @@ Crate / module & Responsibility \\
   fluxes through spheres. \\
 \texttt{solver::z4c} & Z4c (or BSSN) evolution with matter source
   $(\rho, j_i, S_{ij})$, 1+log slicing and Gamma-driver shift, upwind stencils
-  for the shift advection terms. ADM remains as the reference path. \\
+  for the shift advection terms. The production code for all Phase C and D runs; the earlier ADM
+  evolution survives only as a cross-check in the test suite. \\
 \texttt{solver::maxwell} & 3+1 Maxwell on the curved slice with divergence
   cleaning; produces \texttt{AdmMatter}. \\
 \texttt{solver::initial\_data} & Conformal (York) method for the Einstein--Maxwell
