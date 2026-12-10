@@ -709,6 +709,12 @@ impl GpuZ4c {
         unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
     }
 
+    /// Replace the evolved fields by point-major data (e.g. from a checkpoint).
+    pub fn upload_state(&mut self, point_major: &[f64]) -> Result<(), String> {
+        assert_eq!(point_major.len(), self.u.len());
+        self.gpu.stream.memcpy_htod(&to_field_major(point_major, self.nf), &mut self.u).map_err(|e| format!("{e:?}"))
+    }
+
     /// The evolved fields, point-major (as `Z4cGrid::raw`).
     pub fn download_state(&self, out: &mut [f64]) -> Result<(), String> {
         let v = self.gpu.stream.clone_dtoh(&self.u).map_err(|e| format!("{e:?}"))?;
@@ -1171,6 +1177,18 @@ impl OutOfCoreZ4c {
         self.weyl.as_ref()
     }
 
+    /// Replace the evolved fields by point-major data (e.g. from a checkpoint).
+    pub fn upload_state(&mut self, point_major: &[f64]) {
+        use rayon::prelude::*;
+        let (nf, npts) = (self.nf, self.n * self.n * self.n);
+        assert_eq!(point_major.len(), nf * npts);
+        self.u.as_mut().par_chunks_mut(npts).enumerate().for_each(|(fi, col)| {
+            for (p, x) in col.iter_mut().enumerate() {
+                *x = point_major[p * nf + fi];
+            }
+        });
+    }
+
     /// The evolved fields, point-major (as `Z4cGrid::raw`).
     pub fn download_state(&self, out: &mut [f64]) -> Result<(), String> {
         use rayon::prelude::*;
@@ -1417,6 +1435,11 @@ impl OutOfCoreLinear {
         self.weyl.as_ref()
     }
 
+    /// Replace the linear fields by point-major data (e.g. from a checkpoint).
+    pub fn upload_state(&mut self, point_major: &[f64]) {
+        self.u.as_mut().copy_from_slice(&to_field_major(point_major, LIN_NF));
+    }
+
     /// The linear fields, point-major (as `LinearGrid::raw`).
     pub fn download_state(&self, out: &mut [f64]) -> Result<(), String> {
         transpose_to_point_major(self.u.as_ref(), LIN_NF, out);
@@ -1427,6 +1450,295 @@ impl OutOfCoreLinear {
     pub fn download_image(&self, out: &mut [f64]) -> Result<(), String> {
         transpose_to_point_major(self.image.as_ref(), numerical_relativity::z4c::Z4C_FIELDS, out);
         Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Evolvers for numerical_relativity::simulation::Simulation
+// ---------------------------------------------------------------------------
+
+pub mod evolvers {
+    //! GPU evolvers for [`Simulation`](numerical_relativity::simulation::Simulation):
+    //! Z4c (+ matter) and the linear code, in-core or out-of-core. The state stays on the
+    //! GPU (or streams through it); the host view is updated only on sample steps, and the
+    //! Weyl fields are sampled on the registered spheres every step, as in the runner.
+    use super::*;
+    use numerical_relativity::linear::{LinearGrid, OFF_B, OFF_E};
+    use numerical_relativity::psi4::{psi4_from_eb, sample_psi4};
+    use numerical_relativity::simulation::{Error, Evolver, Integrator, Result};
+    use numerical_relativity::sphere::SphereQuadrature;
+    use numerical_relativity::z4c::Z4cParams;
+    use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
+
+    fn be(e: String) -> Error {
+        Error::Backend(e)
+    }
+
+    fn psi4_of(sphere: &SphereQuadrature, v: &[[f64; 12]]) -> Vec<[f64; 2]> {
+        sphere.nodes.iter().zip(v).map(|(q, c)| psi4_from_eb(&c[0..6].try_into().unwrap(), &c[6..12].try_into().unwrap(), q.x)).collect()
+    }
+
+    fn key(s: &SphereQuadrature) -> u64 {
+        numerical_relativity::simulation::sphere_key(s)
+    }
+
+    fn em_of(g: &Z4cGrid, ix: usize, iy: usize, iz: usize) -> ([f64; 3], [f64; 3]) {
+        if !g.has_maxwell() {
+            return ([0.0; 3], [0.0; 3]);
+        }
+        ([0, 1, 2].map(|c| g.get(ix, iy, iz, Z_E + c)), [0, 1, 2].map(|c| g.get(ix, iy, iz, Z_B + c)))
+    }
+
+    /// Z4c (+ the host grid's matter) evolved in GPU memory.
+    pub struct GpuZ4cEvolver {
+        z: GpuZ4c,
+        host: Z4cGrid,
+        params: Z4cParams,
+        integrator: Integrator,
+        eps_ko: f64,
+        spheres: Vec<(u64, usize)>,
+    }
+
+    impl GpuZ4cEvolver {
+        /// From the host grid (initial data, matter, NewRad power). Maxwell or vacuum use the
+        /// built-in kernels; other matter needs `matter` with its CUDA source.
+        pub fn new(host: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64, matter: Option<&dyn GpuMatter>) -> Result<Self> {
+            let (n, h) = (host.n(), host.h());
+            let nf = host.raw().len() / (n * n * n);
+            let storage = if integrator == Integrator::LowStorageRk4 { Storage::LowStorage } else { Storage::Rk4 };
+            let mut z = match matter {
+                Some(m) => GpuZ4c::with_matter(n, h, host.raw(), storage, m),
+                None => GpuZ4c::with_storage(n, h, nf, host.raw(), storage),
+            }
+            .map_err(be)?;
+            z.set_radpower(host.radpower()).map_err(be)?;
+            Ok(Self { z, host, params, integrator, eps_ko, spheres: Vec::new() })
+        }
+    }
+
+    impl Evolver for GpuZ4cEvolver {
+        fn describe(&self) -> String {
+            format!("Z4c on the GPU ({:?})", self.integrator)
+        }
+        fn host(&self) -> &Z4cGrid {
+            &self.host
+        }
+        fn em(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 3], [f64; 3]) {
+            em_of(&self.host, ix, iy, iz)
+        }
+        fn register_sphere(&mut self, s: &SphereQuadrature) -> Result<()> {
+            let nodes: Vec<[f64; 3]> = s.nodes.iter().map(|q| q.x).collect();
+            let id = self.z.register_sphere(&nodes).map_err(be)?;
+            self.spheres.push((key(s), id));
+            Ok(())
+        }
+        fn before_observe(&mut self, step: usize, sample_step: bool) -> Result<()> {
+            if sample_step && step > 0 {
+                self.z.download_state(self.host.raw_mut()).map_err(be)?;
+            }
+            self.z.weyl().map_err(be)
+        }
+        fn psi4(&mut self, s: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
+            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::Config("sphere not registered".into()))?.1;
+            let v = self.z.sample_sphere(id).map_err(be)?;
+            Ok(psi4_of(s, &v))
+        }
+        fn step(&mut self, _t: f64, dt: f64) -> Result<()> {
+            match self.integrator {
+                Integrator::LowStorageRk4 => self.z.step_lsrk(dt, &self.params, self.eps_ko),
+                Integrator::Rk4 => self.z.step_rk4(dt, &self.params, self.eps_ko),
+            }
+            .map_err(be)
+        }
+        fn checkpoint_data(&mut self) -> Result<Vec<f64>> {
+            self.z.download_state(self.host.raw_mut()).map_err(be)?;
+            Ok(self.host.raw().to_vec())
+        }
+        fn restore(&mut self, data: &[f64]) -> Result<()> {
+            self.host.raw_mut().copy_from_slice(data);
+            self.z.upload_state(data).map_err(be)
+        }
+    }
+
+    /// Z4c (+ matter) out-of-core: the state in host memory, streamed through the GPU.
+    pub struct OutOfCoreZ4cEvolver {
+        z: OutOfCoreZ4c,
+        host: Z4cGrid,
+        params: Z4cParams,
+        eps_ko: f64,
+    }
+
+    impl OutOfCoreZ4cEvolver {
+        /// `slab`: x-planes per slab (0: largest that fits an 18 GB budget). Low-storage RK only.
+        pub fn new(host: Z4cGrid, params: Z4cParams, eps_ko: f64, slab: usize, matter: Option<&dyn GpuMatter>) -> Result<Self> {
+            let (n, h) = (host.n(), host.h());
+            let nf = host.raw().len() / (n * n * n);
+            let slab = if slab > 0 { slab } else { (4..=n).take_while(|&s| OutOfCoreZ4c::gpu_bytes(n, nf, s) <= 18_000_000_000).last().unwrap_or(4) };
+            let mut z = match matter {
+                Some(m) => OutOfCoreZ4c::with_matter(n, h, host.raw(), slab, m),
+                None => OutOfCoreZ4c::new(n, h, nf, host.raw(), slab),
+            }
+            .map_err(be)?;
+            z.set_radpower(host.radpower()).map_err(be)?;
+            Ok(Self { z, host, params, eps_ko })
+        }
+    }
+
+    impl Evolver for OutOfCoreZ4cEvolver {
+        fn describe(&self) -> String {
+            "Z4c out-of-core on the GPU (low-storage RK)".into()
+        }
+        fn host(&self) -> &Z4cGrid {
+            &self.host
+        }
+        fn em(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 3], [f64; 3]) {
+            em_of(&self.host, ix, iy, iz)
+        }
+        fn register_sphere(&mut self, _s: &SphereQuadrature) -> Result<()> {
+            Ok(())
+        }
+        fn before_observe(&mut self, step: usize, sample_step: bool) -> Result<()> {
+            if sample_step && step > 0 {
+                self.z.download_state(self.host.raw_mut()).map_err(be)?;
+            }
+            self.z.weyl().map_err(be)
+        }
+        fn psi4(&mut self, s: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
+            Ok(sample_psi4(self.z.weyl_fields(), self.host.n(), self.host.h(), s))
+        }
+        fn step(&mut self, _t: f64, dt: f64) -> Result<()> {
+            self.z.step_lsrk(dt, &self.params, self.eps_ko).map_err(be)
+        }
+        fn checkpoint_data(&mut self) -> Result<Vec<f64>> {
+            self.z.download_state(self.host.raw_mut()).map_err(be)?;
+            Ok(self.host.raw().to_vec())
+        }
+        fn restore(&mut self, data: &[f64]) -> Result<()> {
+            self.host.raw_mut().copy_from_slice(data);
+            self.z.upload_state(data);
+            Ok(())
+        }
+    }
+
+    /// The linear code on the GPU (in-core), observed through its Z4c image.
+    pub struct GpuLinearEvolver {
+        gl: GpuLinear,
+        lin: LinearGrid,
+        image: Z4cGrid,
+        low_storage: bool,
+        eps_ko: f64,
+        spheres: Vec<(u64, usize)>,
+    }
+
+    impl GpuLinearEvolver {
+        pub fn new(lin: LinearGrid, low_storage: bool, eps_ko: f64, radpower: Option<f64>) -> Result<Self> {
+            let (n, h) = (lin.n(), lin.h());
+            let mut gl = GpuLinear::with_storage(n, h, lin.raw(), low_storage).map_err(be)?;
+            gl.set_radpower(radpower).map_err(be)?;
+            let image = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            Ok(Self { gl, lin, image, low_storage, eps_ko, spheres: Vec::new() })
+        }
+    }
+
+    impl Evolver for GpuLinearEvolver {
+        fn describe(&self) -> String {
+            format!("linear Maxwell + gravity on the GPU ({})", if self.low_storage { "low-storage RK" } else { "RK4" })
+        }
+        fn host(&self) -> &Z4cGrid {
+            &self.image
+        }
+        fn em(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 3], [f64; 3]) {
+            let l = &self.lin;
+            ([0, 1, 2].map(|c| l.get(ix, iy, iz, OFF_E + c)), [0, 1, 2].map(|c| l.get(ix, iy, iz, OFF_B + c)))
+        }
+        fn register_sphere(&mut self, s: &SphereQuadrature) -> Result<()> {
+            let nodes: Vec<[f64; 3]> = s.nodes.iter().map(|q| q.x).collect();
+            let id = self.gl.z.register_sphere(&nodes).map_err(be)?;
+            self.spheres.push((key(s), id));
+            Ok(())
+        }
+        fn before_observe(&mut self, _step: usize, sample_step: bool) -> Result<()> {
+            self.gl.to_z4c().map_err(be)?;
+            if sample_step {
+                self.gl.download_state(self.lin.raw_mut()).map_err(be)?;
+                self.gl.z.download_state(self.image.raw_mut()).map_err(be)?;
+            }
+            self.gl.weyl().map_err(be)
+        }
+        fn psi4(&mut self, s: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
+            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::Config("sphere not registered".into()))?.1;
+            let v = self.gl.sample_sphere(id).map_err(be)?;
+            Ok(psi4_of(s, &v))
+        }
+        fn step(&mut self, _t: f64, dt: f64) -> Result<()> {
+            if self.low_storage { self.gl.step_lsrk(dt, self.eps_ko) } else { self.gl.step_rk4(dt, self.eps_ko) }.map_err(be)
+        }
+        fn checkpoint_data(&mut self) -> Result<Vec<f64>> {
+            self.gl.download_state(self.lin.raw_mut()).map_err(be)?;
+            Ok(self.lin.raw().to_vec())
+        }
+        fn restore(&mut self, data: &[f64]) -> Result<()> {
+            self.lin.raw_mut().copy_from_slice(data);
+            self.gl.upload_state(data).map_err(be)
+        }
+    }
+
+    /// The linear code out-of-core, observed through its Z4c image.
+    pub struct OutOfCoreLinearEvolver {
+        o: OutOfCoreLinear,
+        lin: LinearGrid,
+        image: Z4cGrid,
+        eps_ko: f64,
+    }
+
+    impl OutOfCoreLinearEvolver {
+        pub fn new(lin: LinearGrid, eps_ko: f64, radpower: Option<f64>, slab: usize) -> Result<Self> {
+            let (n, h) = (lin.n(), lin.h());
+            let slab = if slab > 0 { slab } else { (4..=n).take_while(|&s| OutOfCoreLinear::gpu_bytes(n, s) <= 18_000_000_000).last().unwrap_or(4) };
+            let mut o = OutOfCoreLinear::new(n, h, lin.raw(), slab).map_err(be)?;
+            o.set_radpower(radpower).map_err(be)?;
+            let image = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            Ok(Self { o, lin, image, eps_ko })
+        }
+    }
+
+    impl Evolver for OutOfCoreLinearEvolver {
+        fn describe(&self) -> String {
+            "linear Maxwell + gravity out-of-core on the GPU (low-storage RK)".into()
+        }
+        fn host(&self) -> &Z4cGrid {
+            &self.image
+        }
+        fn em(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 3], [f64; 3]) {
+            let l = &self.lin;
+            ([0, 1, 2].map(|c| l.get(ix, iy, iz, OFF_E + c)), [0, 1, 2].map(|c| l.get(ix, iy, iz, OFF_B + c)))
+        }
+        fn register_sphere(&mut self, _s: &SphereQuadrature) -> Result<()> {
+            Ok(())
+        }
+        fn before_observe(&mut self, _step: usize, sample_step: bool) -> Result<()> {
+            self.o.image_and_weyl(sample_step).map_err(be)?;
+            if sample_step {
+                self.o.download_state(self.lin.raw_mut()).map_err(be)?;
+                self.o.download_image(self.image.raw_mut()).map_err(be)?;
+            }
+            Ok(())
+        }
+        fn psi4(&mut self, s: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
+            Ok(sample_psi4(self.o.weyl_fields(), self.image.n(), self.image.h(), s))
+        }
+        fn step(&mut self, _t: f64, dt: f64) -> Result<()> {
+            self.o.step_lsrk(dt, self.eps_ko).map_err(be)
+        }
+        fn checkpoint_data(&mut self) -> Result<Vec<f64>> {
+            self.o.download_state(self.lin.raw_mut()).map_err(be)?;
+            Ok(self.lin.raw().to_vec())
+        }
+        fn restore(&mut self, data: &[f64]) -> Result<()> {
+            self.lin.raw_mut().copy_from_slice(data);
+            self.o.upload_state(data);
+            Ok(())
+        }
     }
 }
 
@@ -2262,6 +2574,11 @@ impl GpuLinear {
     }
 
     /// The linear fields, point-major (as `LinearGrid::raw`).
+    /// Replace the linear fields by point-major data (e.g. from a checkpoint).
+    pub fn upload_state(&mut self, point_major: &[f64]) -> Result<(), String> {
+        self.z.gpu.stream.memcpy_htod(&to_field_major(point_major, LIN_NF), &mut self.u).map_err(|e| format!("{e:?}"))
+    }
+
     pub fn download_state(&self, out: &mut [f64]) -> Result<(), String> {
         let v = self.z.gpu.stream.clone_dtoh(&self.u).map_err(|e| format!("{e:?}"))?;
         assert_eq!(out.len(), v.len());
