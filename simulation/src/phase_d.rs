@@ -26,7 +26,7 @@
 //! same command.
 
 use crate::phase_c::{run, run_linear, PhaseCConfig, PhaseCResult};
-use crate::pump::Polarisation;
+use crate::pump::{Focus, Polarisation};
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::Path;
@@ -68,6 +68,9 @@ impl RunSpec {
         let _ = writeln!(s, "amplitude = {}", p.amplitude);
         let _ = writeln!(s, "polarisation = {pol}");
         let _ = writeln!(s, "tilt_degrees = {}", p.tilt_degrees);
+        if p.focus == Focus::Emitter {
+            let _ = writeln!(s, "focus = emitter");
+        }
         let _ = writeln!(s, "# grid and evolution");
         let _ = writeln!(s, "h = {}", c.h);
         let _ = writeln!(s, "half = {}", c.half);
@@ -140,6 +143,13 @@ impl RunSpec {
                     }
                 }
                 "tilt_degrees" => c.protocol.tilt_degrees = f()?,
+                "focus" => {
+                    c.protocol.focus = match val {
+                        "start" => Focus::Start,
+                        "emitter" => Focus::Emitter,
+                        _ => return Err(err("not start/emitter")),
+                    }
+                }
                 "h" => c.h = f()?,
                 "half" => c.half = f()?,
                 "t_end" => c.t_end = f()?,
@@ -373,10 +383,12 @@ mod tests {
         assert!(!RunSpec::parse("amplitude = 1").unwrap().cfg.komar, "no Komar columns by default");
         spec.cfg.protocol.polarisation = Polarisation::SpinAnti;
         spec.cfg.protocol.tilt_degrees = 45.0;
+        spec.cfg.protocol.focus = Focus::Emitter;
         let text = spec.to_text();
         let again = RunSpec::parse(&text).unwrap();
         assert_eq!(again.to_text(), text);
         assert!(again.cfg.protocol.polarisation == Polarisation::SpinAnti && again.cfg.protocol.tilt_degrees == 45.0);
+        assert_eq!(again.cfg.protocol.focus, Focus::Emitter);
         assert!(RunSpec::parse("amplitude = 1\npolarisation = spin-aligned").unwrap_err().contains("tilt"));
         assert!(RunSpec::parse("amplitude = 1\ntilt_degrees = 30\nemitters = 3").unwrap_err().contains("even"));
         assert_eq!(again.cfg.protocol.amplitude, 0.042426);

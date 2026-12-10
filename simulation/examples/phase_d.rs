@@ -27,12 +27,15 @@ fn main() {
         if check {
             let c = &spec.cfg;
             let p = &c.protocol;
-            let far = p.shots().iter().map(|s| s.packet.centre.iter().map(|x| x * x).sum::<f64>().sqrt()).fold(0.0, f64::max);
+            let ext = p.extent();
             println!(
-                "{name}: n = {}, h = {:.4}, half = {}, t_end = {}, K = {}, A = {}, {:?}, packets to r = {far:.2} (+3σ = {:.2}), ADM sphere {}, codes {}{}",
-                c.n(), c.spacing(), c.half, c.t_end, p.cycles, p.amplitude, p.polarisation, far + 3.0 * p.width, c.adm_radius,
+                "{name}: n = {}, h = {:.4}, half = {}, t_end = {}, K = {}, A = {}, {:?}, focus {:?}, train extent {ext:.2} (centres + 3 widths at t = 0), ADM sphere {}, codes {}{}",
+                c.n(), c.spacing(), c.half, c.t_end, p.cycles, p.amplitude, p.polarisation, p.focus, c.adm_radius,
                 if spec.nonlinear { "nonlinear " } else { "" }, if spec.linear { "linear" } else { "" }
             );
+            if p.focus == simulation::pump::Focus::Emitter && ext > c.half {
+                failed.push(format!("{name}: the train (extent {ext:.2}) does not fit the box (half {})", c.half));
+            }
             continue;
         }
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_spec(&spec, dir, &name, |l| println!("{l}"))));
@@ -50,5 +53,7 @@ fn main() {
     }
     if !failed.is_empty() {
         println!("== failed: {}", failed.join(", "));
+        // non-zero exit so scripts (and the queue's --check guard) see it (review C7)
+        std::process::exit(1);
     }
 }

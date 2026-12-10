@@ -36,7 +36,8 @@
 //! at t = 0 packet n sits a distance t_n behind its emitter along its
 //! direction of travel and passes the emitter at t ≈ t_n.
 
-use crate::spectral::{one_way_magnetic_field, C};
+use crate::spectral::{dft3, wavenumber, C};
+use rayon::prelude::*;
 use solver::linear::{LinearBoundary, LinearGrid, OFF_B, OFF_E};
 use std::f64::consts::PI;
 
@@ -194,6 +195,19 @@ pub struct PumpProtocol {
     /// passes the z-axis at distance b in the plane z = 0. θ = 0: the
     /// planar ring.
     pub tilt_degrees: f64,
+    /// Where each packet has its Gaussian waist (focus). [`Focus::Start`]: at its
+    /// starting point at t = 0, set back by t_n (the original protocol; later
+    /// packets reach the centre strongly defocused). [`Focus::Emitter`]: at its
+    /// emitter, reached at t = t_n, so every turn is the same.
+    pub focus: Focus,
+}
+
+/// Position of each packet's waist, see [`PumpProtocol::focus`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Focus {
+    #[default]
+    Start,
+    Emitter,
 }
 
 /// The Phase B baseline of the research plan (Gate A).
@@ -210,6 +224,7 @@ impl Default for PumpProtocol {
             amplitude: 1.0,
             polarisation: Polarisation::Linear,
             tilt_degrees: 0.0,
+            focus: Focus::Start,
         }
     }
 }
@@ -222,6 +237,10 @@ pub struct Shot {
     pub fire_time: f64,
     /// Time at which the packet is closest to the z-axis (distance b).
     pub closest_approach_time: f64,
+    /// The packet at t = 0 is the Gaussian packet centred at
+    /// `packet.centre + d·focus_delay` (its waist), propagated back in time by
+    /// `focus_delay`: 0 for [`Focus::Start`], t_n for [`Focus::Emitter`].
+    pub focus_delay: f64,
     pub packet: WavePacket,
 }
 
@@ -259,6 +278,10 @@ impl PumpProtocol {
                     emitter: j,
                     fire_time: t_n,
                     closest_approach_time: t_n + to_axis,
+                    focus_delay: match self.focus {
+                        Focus::Start => 0.0,
+                        Focus::Emitter => t_n,
+                    },
                     packet: WavePacket::new(centre, d, self.wavelength, self.width, self.amplitude, self.polarisation),
                 }
             })
@@ -269,23 +292,7 @@ impl PumpProtocol {
     /// (index (ix·n + iy)·n + iz). B is built spectrally so every packet is
     /// one-way. Packets must be well inside the box.
     pub fn fields(&self, n: usize, h: f64) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
-        let shots = self.shots();
-        let npts = n * n * n;
-        let mut e_c = [vec![C::default(); npts], vec![C::default(); npts], vec![C::default(); npts]];
-        for p in 0..npts {
-            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
-            let x = [solver::boundary::coord(ix, n, h), solver::boundary::coord(iy, n, h), solver::boundary::coord(iz, n, h)];
-            for s in &shots {
-                let e = s.packet.complex_e(x);
-                for c in 0..3 {
-                    e_c[c][p] = e_c[c][p].add(e[c]);
-                }
-            }
-        }
-        let b_c = one_way_magnetic_field(&e_c, n, h);
-        let e = (0..npts).map(|p| [e_c[0][p].re, e_c[1][p].re, e_c[2][p].re]).collect();
-        let b = (0..npts).map(|p| [b_c[0][p].re, b_c[1][p].re, b_c[2][p].re]).collect();
-        (e, b)
+        train_fields(&self.shots(), n, h)
     }
 
     /// Write the train's E and B into a Sommerfeld-mode linear grid
@@ -337,15 +344,109 @@ impl PumpProtocol {
             }
     }
 
-    /// Radius containing every packet at t = 0 (centres plus 3σ).
+    /// Radius containing every packet at t = 0: centre plus 3 widths, with the
+    /// width of a packet propagated back from its waist by `focus_delay`,
+    /// σ√(1 + (τ/z_R)²), z_R = kσ²/2.
     pub fn extent(&self) -> f64 {
-        self.shots().iter().map(|s| norm(s.packet.centre)).fold(0.0, f64::max) + 3.0 * self.width
+        let zr = PI / self.wavelength * self.width * self.width;
+        self.shots()
+            .iter()
+            .map(|s| norm(s.packet.centre) + 3.0 * self.width * (1.0 + (s.focus_delay / zr).powi(2)).sqrt())
+            .fold(0.0, f64::max)
     }
 
     /// Dimensionless strength ε = U_total/R (G = c = 1).
     pub fn strength(&self) -> f64 {
         self.energy() / self.ring_radius
     }
+}
+
+/// E and B at t = 0 of a train of shots on an n³ grid-centred grid of spacing h
+/// (index (ix·n + iy)·n + iz), built in Fourier space.
+///
+/// A packet E_c = ∇ψ × m with ψ = A e^{−|x−c|²/σ²} e^{ik·(x−c)} has the transform
+/// Ê(q) = i (q × m) A (πσ²)^{3/2} e^{−σ²|q−k|²/4} e^{−iq·c}; the grid DFT of its
+/// samples is that divided by h³, times e^{iq·x₀} for the grid origin x₀. A shot
+/// with focus delay τ is the packet with its waist at c = centre + d·τ, propagated
+/// back by τ: each mode times e^{+i|q|τ} (one-way, positive frequency). B is the
+/// one-way field q̂ × Ê. One inverse DFT per component; the physical fields are
+/// the real parts. Exact in vacuum up to periodic images, so packets must lie well
+/// inside the box ([`PumpProtocol::extent`]).
+pub fn train_fields(shots: &[Shot], n: usize, h: f64) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
+    let npts = n * n * n;
+    let x0 = solver::boundary::coord(0, n, h);
+    let qs: Vec<f64> = (0..n).map(|m| wavenumber(m, n, h)).collect();
+    struct P {
+        c: [f64; 3],
+        k: [f64; 3],
+        m: [C; 3],
+        s2: f64,
+        pref: f64,
+        tau: f64,
+    }
+    let ps: Vec<P> = shots
+        .iter()
+        .map(|s| {
+            let w = &s.packet;
+            let d = w.direction();
+            let tau = s.focus_delay;
+            let c = [w.centre[0] + d[0] * tau, w.centre[1] + d[1] * tau, w.centre[2] + d[2] * tau];
+            let s2 = w.sigma * w.sigma;
+            P { c, k: w.k, m: w.pol, s2, pref: w.amplitude * (PI * s2).powf(1.5) / (h * h * h), tau }
+        })
+        .collect();
+    let mut eh: Vec<[C; 3]> = vec![[C::default(); 3]; npts];
+    eh.par_iter_mut().enumerate().for_each(|(p, out)| {
+        let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+        let q = [qs[ix], qs[iy], qs[iz]];
+        let qn = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]).sqrt();
+        let mut acc = [C::default(); 3];
+        for pk in &ps {
+            let dq2 = (q[0] - pk.k[0]).powi(2) + (q[1] - pk.k[1]).powi(2) + (q[2] - pk.k[2]).powi(2);
+            let ex = -pk.s2 * dq2 / 4.0;
+            if ex < -60.0 {
+                continue;
+            }
+            let g = pk.pref * ex.exp();
+            // phase: −q·c (packet position) + q·x₀ (grid origin, all three axes) + |q|τ (back-propagation)
+            let ph = -(q[0] * pk.c[0] + q[1] * pk.c[1] + q[2] * pk.c[2]) + x0 * (q[0] + q[1] + q[2]) + qn * pk.tau;
+            let psi = C::new(g * ph.cos(), g * ph.sin());
+            // i (q × m) ψ̂
+            let qxm = [
+                pk.m[2].scale(q[1]).sub(pk.m[1].scale(q[2])),
+                pk.m[0].scale(q[2]).sub(pk.m[2].scale(q[0])),
+                pk.m[1].scale(q[0]).sub(pk.m[0].scale(q[1])),
+            ];
+            for c in 0..3 {
+                acc[c] = acc[c].add(C::new(0.0, 1.0).mul(qxm[c]).mul(psi));
+            }
+        }
+        *out = acc;
+    });
+    let mut e_c = [vec![C::default(); npts], vec![C::default(); npts], vec![C::default(); npts]];
+    let mut b_c = [vec![C::default(); npts], vec![C::default(); npts], vec![C::default(); npts]];
+    for p in 0..npts {
+        let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+        let q = [qs[ix], qs[iy], qs[iz]];
+        let qn = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]).sqrt();
+        let e = eh[p];
+        for c in 0..3 {
+            e_c[c][p] = e[c];
+        }
+        if qn > 0.0 {
+            let u = [q[0] / qn, q[1] / qn, q[2] / qn];
+            b_c[0][p] = e[2].scale(u[1]).sub(e[1].scale(u[2]));
+            b_c[1][p] = e[0].scale(u[2]).sub(e[2].scale(u[0]));
+            b_c[2][p] = e[1].scale(u[0]).sub(e[0].scale(u[1]));
+        }
+    }
+    drop(eh);
+    for comp in e_c.iter_mut().chain(b_c.iter_mut()) {
+        dft3(comp, n, true);
+    }
+    let e = (0..npts).map(|p| [e_c[0][p].re, e_c[1][p].re, e_c[2][p].re]).collect();
+    let b = (0..npts).map(|p| [b_c[0][p].re, b_c[1][p].re, b_c[2][p].re]).collect();
+    (e, b)
 }
 
 // ---------------------------------------------------------------------------
@@ -355,7 +456,115 @@ impl PumpProtocol {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::spectral::one_way_magnetic_field;
     use solver::linear::{linear_step_rk4, GravitySource, LinearConfig};
+
+    /// The original construction: sum of complex_e on the grid, one-way B by DFT.
+    fn fields_direct(shots: &[Shot], n: usize, h: f64) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
+        let npts = n * n * n;
+        let mut e_c = [vec![C::default(); npts], vec![C::default(); npts], vec![C::default(); npts]];
+        for p in 0..npts {
+            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+            let x = [solver::boundary::coord(ix, n, h), solver::boundary::coord(iy, n, h), solver::boundary::coord(iz, n, h)];
+            for s in shots {
+                let e = s.packet.complex_e(x);
+                for c in 0..3 {
+                    e_c[c][p] = e_c[c][p].add(e[c]);
+                }
+            }
+        }
+        let b_c = one_way_magnetic_field(&e_c, n, h);
+        let e = (0..npts).map(|p| [e_c[0][p].re, e_c[1][p].re, e_c[2][p].re]).collect();
+        let b = (0..npts).map(|p| [b_c[0][p].re, b_c[1][p].re, b_c[2][p].re]).collect();
+        (e, b)
+    }
+
+    fn max_rel_diff(a: &[[f64; 3]], b: &[[f64; 3]]) -> f64 {
+        let scale = a.iter().flat_map(|v| v.iter()).fold(0.0f64, |m, x| m.max(x.abs()));
+        a.iter().zip(b).flat_map(|(u, v)| (0..3).map(move |c| (u[c] - v[c]).abs())).fold(0.0, f64::max) / scale
+    }
+
+    #[test]
+    fn fourier_train_reproduces_the_direct_construction() {
+        // Focus::Start through train_fields must give the original fields: the
+        // baseline train (4 packets) and a tilted circular one, at production-like h.
+        for p in [PumpProtocol::default(), PumpProtocol { cycles: 2, tilt_degrees: 30.0, polarisation: Polarisation::SpinAligned, ..PumpProtocol::default() }] {
+            let (n, h) = (104, 0.2); // box ±10.3: the last packet reaches about 7.7
+            let shots = p.shots();
+            let (e1, b1) = train_fields(&shots, n, h);
+            let (e0, b0) = fields_direct(&shots, n, h);
+            let (de, db) = (max_rel_diff(&e0, &e1), max_rel_diff(&b0, &b1));
+            println!("Fourier train vs direct (K = {}, tilt {}): max |ΔE|/max|E| = {de:.2e}, |ΔB| = {db:.2e}", p.cycles, p.tilt_degrees);
+            // residual: periodic images of the outermost packets (1e-10 for the baseline)
+            assert!(de < 1e-6 && db < 1e-6, "ΔE {de}, ΔB {db}");
+        }
+    }
+
+    #[test]
+    fn emitter_focus_reaches_its_waist_at_the_emitter() {
+        // One shot fired at t_n = 6 with Focus::Emitter: at t = 0 it is a converging,
+        // widened packet; propagated forward exactly by 6 it must be the Gaussian
+        // packet with its waist at the emitter.
+        let p = PumpProtocol { emitters: 1, cycles: 3, interval: 3.0, ring_radius: 1.5, impact_parameter: 0.5, focus: Focus::Emitter, ..PumpProtocol::default() };
+        let shot = p.shots()[2];
+        assert_eq!(shot.focus_delay, 6.0);
+        let (n, h) = (96, 0.25);
+        let npts = n * n * n;
+        let (e, b) = train_fields(&[shot], n, h);
+        // widened at t = 0: compare the field maximum with the focused packet's
+        let at_waist = Shot { focus_delay: 0.0, packet: WavePacket { centre: [shot.packet.centre[0] + shot.packet.direction()[0] * 6.0, shot.packet.centre[1] + shot.packet.direction()[1] * 6.0, shot.packet.centre[2]], ..shot.packet }, ..shot };
+        let (ew, bw) = fields_direct(&[at_waist], n, h);
+        let peak = |f: &[[f64; 3]]| f.iter().map(|v| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()).fold(0.0, f64::max);
+        println!("emitter focus: peak |E| at t = 0 is {:.3} of the focused packet's", peak(&e) / peak(&ew));
+        assert!(peak(&e) < 0.4 * peak(&ew), "the packet should start defocused");
+        // propagate (E, B) forward by 6: one-way modes, E_c(q) e^{−i|q|t}; rebuild E_c from the
+        // real fields via the one-way relation E_c = E + i(q̂ × B)·… is not needed: use train_fields'
+        // own spectrum instead, i.e. compare against a shot with delay 0 advanced in the other order.
+        let mut ec = [vec![C::default(); npts], vec![C::default(); npts], vec![C::default(); npts]];
+        for pidx in 0..npts {
+            for c in 0..3 {
+                // for a one-way positive-frequency field, E_c = E − i (q̂ × B)ˆ… in Fourier space;
+                // here simply E + i·H[E], built below from E and B
+                ec[c][pidx] = C::new(e[pidx][c], 0.0);
+            }
+        }
+        // for a one-way field, Ê_c(q) = Ê(q) − q̂ × B̂(q) (transverse parts)
+        let mut bc = [vec![C::default(); npts], vec![C::default(); npts], vec![C::default(); npts]];
+        for pidx in 0..npts {
+            for c in 0..3 {
+                bc[c][pidx] = C::new(b[pidx][c], 0.0);
+            }
+        }
+        for comp in ec.iter_mut().chain(bc.iter_mut()) {
+            dft3(comp, n, false);
+        }
+        for pidx in 0..npts {
+            let (ix, iy, iz) = (pidx / (n * n), (pidx / n) % n, pidx % n);
+            let q = [wavenumber(ix, n, h), wavenumber(iy, n, h), wavenumber(iz, n, h)];
+            let qn = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]).sqrt();
+            if qn == 0.0 {
+                continue;
+            }
+            let u = [q[0] / qn, q[1] / qn, q[2] / qn];
+            let bb = [bc[0][pidx], bc[1][pidx], bc[2][pidx]];
+            let uxb = [bb[2].scale(u[1]).sub(bb[1].scale(u[2])), bb[0].scale(u[2]).sub(bb[2].scale(u[0])), bb[1].scale(u[0]).sub(bb[0].scale(u[1]))];
+            let t = 6.0;
+            let ph = C::new((qn * t).cos(), -(qn * t).sin());
+            for c in 0..3 {
+                // E − q̂×B is the positive-frequency (complex) one-way field E_c
+                ec[c][pidx] = ec[c][pidx].sub(uxb[c]).mul(ph);
+            }
+        }
+        for comp in ec.iter_mut() {
+            dft3(comp, n, true);
+        }
+        let later: Vec<[f64; 3]> = (0..npts).map(|q| [ec[0][q].re, ec[1][q].re, ec[2][q].re]).collect();
+        let d = max_rel_diff(&ew, &later);
+        println!("emitter focus, propagated by t_n = 6: max |ΔE|/max|E| against the focused packet = {d:.2e}");
+        // residual: periodic images of the widened packet at t = 0 (box ±12)
+        assert!(d < 1e-5, "{d}");
+        let _ = bw;
+    }
 
     /// Energy, momentum P = ∫E×B/4π, L_z = ∫(x × (E×B))_z/4π and energy
     /// centroid of the EM fields on a grid.

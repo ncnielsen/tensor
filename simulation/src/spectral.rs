@@ -113,7 +113,7 @@ pub fn dft3(data: &mut [C], n: usize, inverse: bool) {
 }
 
 /// Angular wavenumber of DFT index m on n points with spacing h.
-fn wavenumber(m: usize, n: usize, h: f64) -> f64 {
+pub fn wavenumber(m: usize, n: usize, h: f64) -> f64 {
     let mm = if m <= n / 2 { m as f64 } else { m as f64 - n as f64 };
     2.0 * PI * mm / (n as f64 * h)
 }
