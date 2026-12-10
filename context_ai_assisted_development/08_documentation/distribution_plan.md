@@ -2,7 +2,7 @@
 
 **Status:** planning only, nothing implemented yet. Living document: update the decisions
 log (section 1) whenever the user supplies a decision. Created 10 Dec 2026; last updated
-10 Dec 2026.
+10 Dec 2026 (D3 leaning, related crates).
 
 **Goal:** other people can install the code and run their own simulations: the pump
 experiments, or their own source configurations. That needs a documented, versioned and
@@ -18,7 +18,7 @@ Fill these in as the user decides; each one unblocks the steps that name it.
 |---|---|---|---|---|
 | D1 | Licence (dual MIT/Apache-2.0, the Rust default, or GPL for copyleft) | open | | |
 | D2 | Make the code repo public again (needed for crates.io and docs.rs) | open | | |
-| D3 | Crate name family (check crates.io availability) | open | candidates: `spacetime-tensor`, `spacetime-solver`, `spacetime-gpu`, `spacetime-pump` | |
+| D3 | Crate name family (check crates.io availability) | leaning (user) | `numerical-relativity` family ("spacetime" is crowded on crates.io). Free on crates.io as of 10 Dec 2026: `numerical-relativity`, `numerical-relativity-core`, `numerical-relativity-solver`, `numerical-relativity-gpu` (also `nr-solver`). Not yet decided which crate gets which name. | 10 Dec 2026 |
 | D4 | Name of the installable program | open | candidate: `spacetime-pump` | |
 | D5 | Publish on crates.io, or GitHub releases only | open | | |
 | D6 | API docs on docs.rs, or self-hosted under `/docs/api/` | open | depends on D5 | |
@@ -146,6 +146,17 @@ Example run files ship in the repo, including the exact files behind every publi
 
 ---
 
-## 9. Change log of this document
+## 9. Related crates (prior art)
+
+- **`autograv` 0.1.2** (crates.io, Aug 2026; about 55 downloads): "a tensor calculus engine for numerical relativity", built on `diffable`'s forward-mode autodiff (Taylor jets), a port of a Python library.
+  - It evaluates Christoffel symbols, torsion, Riemann, Ricci, the Ricci scalar, Kretschmann, Einstein and the stress-energy tensor of an analytic metric at a point. Generic dimension, `f64`.
+  - It has no time evolution, no 3+1, no Maxwell coupling and no GPU.
+  - It overlaps only with our `tensor-core`, which does the same with Enzyme. It does not overlap with our solver, GPU or simulation crates.
+  - Consequence for D8: `tensor-core` is the least distinctive crate, and the only one that needs nightly plus Enzyme. Publishing it is optional; the evolution code is what is new.
+- **`waveformrs` 0.2.0**: gravitational-wave waveform models (LALSimulation). Different field: no evolution.
+- No crate on crates.io evolves Einstein's equations (searched 10 Dec 2026 for "numerical-relativity").
+
+## 10. Change log of this document
 
 - 10 Dec 2026: created from the outline agreed in conversation. No decisions taken yet.
+- 10 Dec 2026: D3: the user leans towards a `numerical-relativity` name family; names checked free on crates.io. Added section 9 (related crates: autograv, waveformrs).
