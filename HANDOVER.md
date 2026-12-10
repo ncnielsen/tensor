@@ -221,9 +221,9 @@ The pass criteria for the resolution series were fixed beforehand, in the result
   - End-to-end runs give identical CSVs, apart from last-digit noise in CPU-summed columns. Two identical in-core runs show the same noise (non-deterministic rayon sums).
 - **Speed:**
   - Measured on iconia: GP12, `cargo test -p gpu gpu_out_of_core_throughput -- --ignored`.
-  - The PCIe link is **Gen 3 x16**. Out-of-core reaches ~9.6 GB/s, about 5.5× slower than in-core at n = 201.
-  - Projection at n = 475: ~50 s per step, ~14 h per run.
-- **Next optimisations:** overlap uploads and downloads (duplex, up to 2×), and keep part of the grid resident on the GPU (~1.6×).
+  - The PCIe link is **Gen 3 x16**. Pipelined on three streams (double-buffered slabs), out-of-core reaches ~18.5 GB/s, 2.7× the in-core time at n = 201 (card shared with a production run).
+  - Projection at n = 475: ~25 s per step, ~7 h per run.
+- **Next optimisation (optional):** keep part of the grid resident on the GPU (~1.6×).
 - **Test plan:** the full list was given to the user on 10 Dec. In short:
   - A2–A5 (integration, linear, checkpoint, speed).
   - B1–B11 (equal turns K = 3 at baseline rate, K = 4/6 at 1.5×; 2× rate focused; three-resolution series; box test; fourth resolution for Gate C; strongest pumps run to completion; storage outside the ring; σ = 1.6 pulses; N = 8 ring; gyroscope precession).

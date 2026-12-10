@@ -832,11 +832,37 @@ pub struct OutOfCoreZ4c {
     du: Pinned,
     /// Host Weyl fields, point-major (12 per point), after [`Self::weyl`].
     weyl: Pinned,
-    ubuf: CudaSlice<f64>,
-    dubuf: CudaSlice<f64>,
+    /// Double-buffered slab inputs (u with halo, du) and outputs (new u).
+    ubuf: [CudaSlice<f64>; 2],
+    dubuf: [CudaSlice<f64>; 2],
     outbuf: [CudaSlice<f64>; 2],
     kpbuf: CudaSlice<f64>,
     wybuf: CudaSlice<f64>,
+    /// Copy streams (uploads, downloads); kernels run on `gpu.stream`.
+    up: Arc<CudaStream>,
+    down: Arc<CudaStream>,
+}
+
+/// Async upload of host planes [lo, hi) of every field (no synchronisation).
+fn upload_planes_on(stream: &Arc<CudaStream>, src: &[f64], dst: &mut CudaSlice<f64>, n: usize, nf: usize, lo: usize, hi: usize) -> Result<(), String> {
+    let (nn, npts) = (n * n, n * n * n);
+    let len = (hi - lo) * nn;
+    for f in 0..nf {
+        let mut d = dst.slice_mut(f * len..(f + 1) * len);
+        stream.memcpy_htod(&src[f * npts + lo * nn..f * npts + hi * nn], &mut d).map_err(|e| format!("{e:?}"))?;
+    }
+    Ok(())
+}
+
+/// Async download into host planes [lo, hi) of every field (no synchronisation).
+fn download_planes_on(stream: &Arc<CudaStream>, src: &CudaSlice<f64>, dst: &mut [f64], n: usize, nf: usize, lo: usize, hi: usize) -> Result<(), String> {
+    let (nn, npts) = (n * n, n * n * n);
+    let len = (hi - lo) * nn;
+    for f in 0..nf {
+        let s = src.slice(f * len..(f + 1) * len);
+        stream.memcpy_dtoh(&s, &mut dst[f * npts + lo * nn..f * npts + hi * nn]).map_err(|e| format!("{e:?}"))?;
+    }
+    Ok(())
 }
 
 impl OutOfCoreZ4c {
@@ -853,10 +879,12 @@ impl OutOfCoreZ4c {
         let f = gpu.load(Z4C_SRC, &["z4c_lsrk_stage_slab", "lsrk_update_slab", "kphys_slab", "weyl_slab"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let planes = smax + 2 * SLAB_HALO;
-        let ubuf = gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?;
-        let dubuf = gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?;
+        let ubuf = [gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?];
+        let dubuf = [gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?];
         let outbuf = [gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?];
         let kpbuf = gpu.stream.alloc_zeros::<f64>(6 * planes * nn).map_err(e)?;
+        let up = gpu.ctx.new_stream().map_err(e)?;
+        let down = gpu.ctx.new_stream().map_err(e)?;
         let wybuf = gpu.stream.alloc_zeros::<f64>(12 * smax * nn).map_err(e)?;
         let w = gpu.stream.alloc_zeros::<f64>(n * nn).map_err(e)?;
         let mut u = Pinned::new(&gpu, nf * n * nn)?;
@@ -890,13 +918,15 @@ impl OutOfCoreZ4c {
             outbuf,
             kpbuf,
             wybuf,
+            up,
+            down,
         })
     }
 
     /// GPU bytes needed for slabs of `slab` planes (to choose `slab` from the card's memory).
     pub fn gpu_bytes(n: usize, nf: usize, slab: usize) -> usize {
         let (nn, s) = (n * n, slab + 3);
-        8 * (nf * (s + 2 * SLAB_HALO) * nn + 3 * nf * s * nn + 6 * (s + 2 * SLAB_HALO) * nn + 12 * s * nn + n * nn)
+        8 * (2 * nf * (s + 2 * SLAB_HALO) * nn + 4 * nf * s * nn + 6 * (s + 2 * SLAB_HALO) * nn + 12 * s * nn + n * nn)
     }
 
     /// NewRad power (None: plain Sommerfeld), weights as [`GpuZ4c::set_radpower`].
@@ -952,18 +982,14 @@ impl OutOfCoreZ4c {
         Ok(())
     }
 
-    /// Download `src` (packed planes [lo, hi), field stride (hi − lo)·n²) into the host planes of `dst`.
-    fn download_planes(gpu: &Gpu, src: &CudaSlice<f64>, dst: &mut [f64], n: usize, nf: usize, lo: usize, hi: usize) -> Result<(), String> {
-        let (nn, npts) = (n * n, n * n * n);
-        let len = (hi - lo) * nn;
-        for f in 0..nf {
-            let s = src.slice(f * len..(f + 1) * len);
-            gpu.stream.memcpy_dtoh(&s, &mut dst[f * npts + lo * nn..f * npts + hi * nn]).map_err(|e| format!("{e:?}"))?;
-        }
-        gpu.stream.synchronize().map_err(|e| format!("{e:?}"))
-    }
 
     /// One step of the low-storage RK ([`LSRK_A`], [`LSRK_B`]), as [`GpuZ4c::step_lsrk`].
+    ///
+    /// Pipelined on three streams: slab s+1 uploads while slab s computes and
+    /// slab s−1 downloads (inputs double-buffered; cudarc orders the GPU buffers
+    /// between streams). One ordering is on the host: the new u of slab s goes
+    /// back only after slab s+1 has uploaded its halo (an event). Each stage ends
+    /// with all streams synchronised, so the next stage reads the finished u, du.
     pub fn step_lsrk(&mut self, dt: f64, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, self.nf, self.n * self.n);
@@ -971,35 +997,41 @@ impl OutOfCoreZ4c {
         let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
         let newrad = self.radpower.is_some() as i32;
         let slabs = self.slabs();
+        let (up, down, comp) = (self.up.clone(), self.down.clone(), self.gpu.stream.clone());
         for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
             let mut pending: Option<(usize, usize, usize)> = None;
             for (k, &(sa, sb)) in slabs.iter().enumerate() {
+                let kb = k % 2;
                 let (lo, hi) = (sa.saturating_sub(SLAB_HALO), (sb + SLAB_HALO).min(n));
                 let (ux0, unx, dx0, dnx) = (lo as i32, (hi - lo) as i32, sa as i32, (sb - sa) as i32);
-                Self::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf, n, nf, lo, hi)?;
-                // the previous slab's new u can go back now: this slab has its old halo
-                if let Some((pa, pb, pk)) = pending.take() {
-                    Self::download_planes(&self.gpu, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
-                }
+                upload_planes_on(&up, self.u.as_ref(), &mut self.ubuf[kb], n, nf, lo, hi)?;
                 if *a != 0.0 {
-                    Self::upload_planes(&self.gpu, self.du.as_ref(), &mut self.dubuf, n, nf, sa, sb)?;
+                    upload_planes_on(&up, self.du.as_ref(), &mut self.dubuf[kb], n, nf, sa, sb)?;
+                }
+                let uploaded = up.record_event(None).map_err(e)?;
+                // the previous slab's new u goes back once this slab holds its old halo
+                if let Some((pa, pb, pk)) = pending.take() {
+                    down.wait(&uploaded).map_err(e)?;
+                    download_planes_on(&down, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
                 }
                 let npd = (sb - sa) * nn;
-                let mut l = self.gpu.stream.launch_builder(&self.stage_fn);
-                l.arg(&self.ubuf).arg(&ux0).arg(&unx).arg(&mut self.dubuf).arg(&dx0).arg(&dnx).arg(&self.w);
+                let mut l = comp.launch_builder(&self.stage_fn);
+                l.arg(&self.ubuf[kb]).arg(&ux0).arg(&unx).arg(&mut self.dubuf[kb]).arg(&dx0).arg(&dnx).arg(&self.w);
                 l.arg(&ni).arg(&band).arg(&nfi).arg(&self.h).arg(&eps_ko);
                 l.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
                 l.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&newrad).arg(a).arg(&dt);
                 unsafe { l.launch(LaunchConfig { grid_dim: (npd.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
-                let ob = k % 2;
-                let mut l = self.gpu.stream.launch_builder(&self.update_fn);
-                l.arg(&self.ubuf).arg(&ux0).arg(&unx).arg(&self.dubuf).arg(&mut self.outbuf[ob]).arg(&dx0).arg(&dnx).arg(&ni).arg(&nfi).arg(b);
+                let mut l = comp.launch_builder(&self.update_fn);
+                l.arg(&self.ubuf[kb]).arg(&ux0).arg(&unx).arg(&self.dubuf[kb]).arg(&mut self.outbuf[kb]).arg(&dx0).arg(&dnx).arg(&ni).arg(&nfi).arg(b);
                 unsafe { l.launch(blocks(npd * nf)) }.map_err(e)?;
-                Self::download_planes(&self.gpu, &self.dubuf, self.du.as_mut(), n, nf, sa, sb)?;
-                pending = Some((sa, sb, ob));
+                download_planes_on(&down, &self.dubuf[kb], self.du.as_mut(), n, nf, sa, sb)?;
+                pending = Some((sa, sb, kb));
             }
             if let Some((pa, pb, pk)) = pending.take() {
-                Self::download_planes(&self.gpu, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
+                download_planes_on(&down, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
+            }
+            for st in [&up, &comp, &down] {
+                st.synchronize().map_err(e)?;
             }
         }
         Ok(())
@@ -1017,13 +1049,13 @@ impl OutOfCoreZ4c {
         let (lo_i, hi_i) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
         for (sa, sb) in self.slabs() {
             let (lo, hi) = (sa.saturating_sub(SLAB_HALO), (sb + SLAB_HALO).min(n));
-            Self::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf, n, self.nf, lo, hi)?;
+            Self::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf[0], n, self.nf, lo, hi)?;
             let (ux0, unx, dx0, dnx) = (lo as i32, (hi - lo) as i32, sa as i32, (sb - sa) as i32);
             let mut l = self.gpu.stream.launch_builder(&self.kphys_fn);
-            l.arg(&self.ubuf).arg(&mut self.kpbuf).arg(&ni).arg(&unx);
+            l.arg(&self.ubuf[0]).arg(&mut self.kpbuf).arg(&ni).arg(&unx);
             unsafe { l.launch(blocks((hi - lo) * nn)) }.map_err(e)?;
             let mut l = self.gpu.stream.launch_builder(&self.weyl_fn);
-            l.arg(&self.ubuf).arg(&self.kpbuf).arg(&ux0).arg(&unx).arg(&mut self.wybuf).arg(&dx0).arg(&dnx).arg(&ni).arg(&lo_i).arg(&hi_i).arg(&self.h);
+            l.arg(&self.ubuf[0]).arg(&self.kpbuf).arg(&ux0).arg(&unx).arg(&mut self.wybuf).arg(&dx0).arg(&dnx).arg(&ni).arg(&lo_i).arg(&hi_i).arg(&self.h);
             unsafe { l.launch(LaunchConfig { grid_dim: (((sb - sa) * nn).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
             let s = self.wybuf.slice(0..12 * (sb - sa) * nn);
             self.gpu.stream.memcpy_dtoh(&s, &mut self.weyl.as_mut()[12 * sa * nn..12 * sb * nn]).map_err(e)?;
@@ -1100,10 +1132,12 @@ pub struct OutOfCoreLinear {
     weyl: Pinned,
     /// The Z4c image, field-major (22 fields), after `image_and_weyl(true)`.
     image: Pinned,
-    ubuf: CudaSlice<f64>,
-    dubuf: CudaSlice<f64>,
+    ubuf: [CudaSlice<f64>; 2],
+    dubuf: [CudaSlice<f64>; 2],
     outbuf: [CudaSlice<f64>; 2],
     zbuf: CudaSlice<f64>,
+    up: Arc<CudaStream>,
+    down: Arc<CudaStream>,
     kpbuf: CudaSlice<f64>,
     wybuf: CudaSlice<f64>,
 }
@@ -1126,8 +1160,10 @@ impl OutOfCoreLinear {
         u.as_mut().copy_from_slice(&to_field_major(point_major, nf));
         let du = Pinned::new(&gpu, nf * n * nn)?;
         Ok(Self {
-            ubuf: gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?,
-            dubuf: gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?,
+            ubuf: [gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?],
+            dubuf: [gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?],
+            up: gpu.ctx.new_stream().map_err(e)?,
+            down: gpu.ctx.new_stream().map_err(e)?,
             outbuf: [gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?],
             zbuf: gpu.stream.alloc_zeros::<f64>(zf * planes * nn).map_err(e)?,
             kpbuf: gpu.stream.alloc_zeros::<f64>(6 * planes * nn).map_err(e)?,
@@ -1155,7 +1191,7 @@ impl OutOfCoreLinear {
     pub fn gpu_bytes(n: usize, slab: usize) -> usize {
         let (nn, s, zf) = (n * n, slab + 3, solver::z4c::Z4C_FIELDS);
         let planes = s + 2 * LIN_IMAGE_HALO;
-        8 * nn * (LIN_NF * planes + 3 * LIN_NF * s + zf * planes + 6 * planes + 12 * s + n)
+        8 * nn * (2 * LIN_NF * planes + 4 * LIN_NF * s + zf * planes + 6 * planes + 12 * s + n)
     }
 
     pub fn set_radpower(&mut self, power: Option<f64>) -> Result<(), String> {
@@ -1180,39 +1216,46 @@ impl OutOfCoreLinear {
         v
     }
 
-    /// One low-storage RK step, as [`GpuLinear::step_lsrk`].
+    /// One low-storage RK step, as [`GpuLinear::step_lsrk`]; pipelined as
+    /// [`OutOfCoreZ4c::step_lsrk`].
     pub fn step_lsrk(&mut self, dt: f64, eps_ko: f64) -> Result<(), String> {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, LIN_NF, self.n * self.n);
         let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
         let newrad = self.newrad as i32;
         let slabs = self.slabs();
+        let (up, down, comp) = (self.up.clone(), self.down.clone(), self.gpu.stream.clone());
         for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
             let mut pending: Option<(usize, usize, usize)> = None;
             for (k, &(sa, sb)) in slabs.iter().enumerate() {
+                let kb = k % 2;
                 let (lo, hi) = (sa.saturating_sub(SLAB_HALO), (sb + SLAB_HALO).min(n));
                 let (ux0, unx, dx0, dnx) = (lo as i32, (hi - lo) as i32, sa as i32, (sb - sa) as i32);
-                OutOfCoreZ4c::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf, n, nf, lo, hi)?;
-                if let Some((pa, pb, pk)) = pending.take() {
-                    OutOfCoreZ4c::download_planes(&self.gpu, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
-                }
+                upload_planes_on(&up, self.u.as_ref(), &mut self.ubuf[kb], n, nf, lo, hi)?;
                 if *a != 0.0 {
-                    OutOfCoreZ4c::upload_planes(&self.gpu, self.du.as_ref(), &mut self.dubuf, n, nf, sa, sb)?;
+                    upload_planes_on(&up, self.du.as_ref(), &mut self.dubuf[kb], n, nf, sa, sb)?;
+                }
+                let uploaded = up.record_event(None).map_err(e)?;
+                if let Some((pa, pb, pk)) = pending.take() {
+                    down.wait(&uploaded).map_err(e)?;
+                    download_planes_on(&down, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
                 }
                 let npd = (sb - sa) * nn;
-                let mut l = self.gpu.stream.launch_builder(&self.stage_fn);
-                l.arg(&self.ubuf).arg(&ux0).arg(&unx).arg(&mut self.dubuf).arg(&dx0).arg(&dnx).arg(&self.w);
+                let mut l = comp.launch_builder(&self.stage_fn);
+                l.arg(&self.ubuf[kb]).arg(&ux0).arg(&unx).arg(&mut self.dubuf[kb]).arg(&dx0).arg(&dnx).arg(&self.w);
                 l.arg(&ni).arg(&band).arg(&self.h).arg(&eps_ko).arg(&newrad).arg(a).arg(&dt);
                 unsafe { l.launch(blocks(npd)) }.map_err(e)?;
-                let ob = k % 2;
-                let mut l = self.gpu.stream.launch_builder(&self.update_fn);
-                l.arg(&self.ubuf).arg(&ux0).arg(&unx).arg(&self.dubuf).arg(&mut self.outbuf[ob]).arg(&dx0).arg(&dnx).arg(&ni).arg(&nfi).arg(b);
+                let mut l = comp.launch_builder(&self.update_fn);
+                l.arg(&self.ubuf[kb]).arg(&ux0).arg(&unx).arg(&self.dubuf[kb]).arg(&mut self.outbuf[kb]).arg(&dx0).arg(&dnx).arg(&ni).arg(&nfi).arg(b);
                 unsafe { l.launch(blocks(npd * nf)) }.map_err(e)?;
-                OutOfCoreZ4c::download_planes(&self.gpu, &self.dubuf, self.du.as_mut(), n, nf, sa, sb)?;
-                pending = Some((sa, sb, ob));
+                download_planes_on(&down, &self.dubuf[kb], self.du.as_mut(), n, nf, sa, sb)?;
+                pending = Some((sa, sb, kb));
             }
             if let Some((pa, pb, pk)) = pending.take() {
-                OutOfCoreZ4c::download_planes(&self.gpu, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
+                download_planes_on(&down, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
+            }
+            for st in [&up, &comp, &down] {
+                st.synchronize().map_err(e)?;
             }
         }
         Ok(())
@@ -1234,10 +1277,10 @@ impl OutOfCoreLinear {
         for (sa, sb) in self.slabs() {
             let (lo, hi) = (sa.saturating_sub(LIN_IMAGE_HALO), (sb + LIN_IMAGE_HALO).min(n));
             let unx = hi - lo;
-            OutOfCoreZ4c::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf, n, LIN_NF, lo, hi)?;
+            OutOfCoreZ4c::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf[0], n, LIN_NF, lo, hi)?;
             let (x0, nxl) = (lo as i32, unx as i32);
             let mut l = self.gpu.stream.launch_builder(&self.image_fn);
-            l.arg(&self.ubuf).arg(&mut self.zbuf).arg(&x0).arg(&nxl).arg(&ni).arg(&self.h);
+            l.arg(&self.ubuf[0]).arg(&mut self.zbuf).arg(&x0).arg(&nxl).arg(&ni).arg(&self.h);
             unsafe { l.launch(blocks(unx * nn)) }.map_err(e)?;
             // Γ̃ where its ±2 stencil is held
             let (gx0, gx1) = ((lo + 2) as i32, (hi - 2) as i32);
@@ -1671,7 +1714,7 @@ mod z4c_tests {
         let t_in = t.elapsed().as_secs_f64() / steps as f64;
         println!("GP12 in-core LSRK, n = {n} ({:.1} M points, 28 fields): {t_in:.3} s per step", npts as f64 / 1e6);
         drop(gz);
-        for slab in [16, 40, 100] {
+        for slab in [16, 40] {
             let mut oc = OutOfCoreZ4c::new(n, h, st, &data, slab).unwrap();
             let t = std::time::Instant::now();
             for _ in 0..steps {
