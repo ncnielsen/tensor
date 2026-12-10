@@ -1047,4 +1047,55 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// Out-of-core GPU runs (iconia; skipped without CUDA), one CPU thread so all
+    /// sums are deterministic: (a) out-of-core equals in-core GPU bit for bit in
+    /// every recorded value, nonlinear and linear; (b) an out-of-core run halted
+    /// at a checkpoint and resumed equals the straight run bit for bit.
+    #[test]
+    fn out_of_core_matches_in_core_and_resumes() {
+        if !gpu::gpu_available() {
+            println!("out-of-core runner test skipped: no CUDA device");
+            return;
+        }
+        let mut cfg = PhaseCConfig::baseline(0.05);
+        cfg.h = 0.4;
+        cfg.half = 10.0;
+        cfg.t_end = 1.0;
+        cfg.radii = vec![8.0];
+        cfg.n_theta = 8;
+        cfg.adm_radius = 8.5;
+        cfg.inner_radii = vec![1.0, 2.0];
+        cfg.komar = true;
+        cfg.gpu = true;
+        cfg.lsrk = true;
+        let dir = std::env::temp_dir().join(format!("phase_c_ooc_test_{}", std::process::id()));
+        let same = |a: &PhaseCResult, b: &PhaseCResult, what: &str| {
+            assert_eq!(a.samples.len(), b.samples.len(), "{what}");
+            for (x, y) in a.samples.iter().zip(&b.samples) {
+                assert_eq!(x.t, y.t, "{what}");
+                assert_eq!([x.adm_mass, x.adm_jz, x.em_energy, x.theta_rms, x.alpha_min], [y.adm_mass, y.adm_jz, y.em_energy, y.theta_rms, y.alpha_min], "{what}");
+                assert_eq!((&x.power, &x.power_caps, &x.torque, &x.torque_caps), (&y.power, &y.power_caps, &y.torque, &y.torque_caps), "{what}");
+                assert_eq!(x.inner_jz, y.inner_jz, "{what}");
+                assert_eq!(x.em_jz, y.em_jz, "{what}");
+            }
+            assert_eq!(a.ffi, b.ffi, "{what}: FFI");
+        };
+        for linear in [false, true] {
+            let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+            let go = |cfg: &PhaseCConfig, halt| pool.install(|| if linear { run_linear_until(cfg, |_| (), halt) } else { run_until(cfg, |_| (), halt) });
+            let in_core = go(&cfg, None).unwrap();
+            let mut oc = cfg.clone();
+            oc.out_of_core = Some(5);
+            let straight = go(&oc, None).unwrap();
+            same(&in_core, &straight, "out-of-core vs in-core");
+            let mut c2 = oc.clone();
+            c2.checkpoint = Some(dir.join(if linear { "lin.ckpt" } else { "nl.ckpt" }));
+            assert!(go(&c2, Some(4)).is_none());
+            let resumed = go(&c2, None).unwrap();
+            same(&straight, &resumed, "out-of-core resumed vs straight");
+            println!("out-of-core runner ({}): {} samples; equal to in-core and resumed equal to straight, bit for bit", if linear { "linear" } else { "nonlinear" }, straight.samples.len());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
