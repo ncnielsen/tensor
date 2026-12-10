@@ -18,8 +18,10 @@ Preparation for the first release (0.1.0).
 - Komar angular momentum and Killing-defect storage on the inner spheres (`komar = true`).
 
 ### Changed
-- The default build uses **stable** Rust. `tensor-core` and the new `legacy` feature of
-  `solver` (ADM evolution, Newton solver, Enzyme residuals) need nightly with Enzyme;
-  production uses neither.
+- The default build uses **stable** Rust. The earlier ADM evolution, Newton solver and
+  Enzyme residuals moved from `solver` into a separate, unpublished `legacy` crate, so
+  `solver` no longer depends on `tensor-core`. `tensor-core` and `legacy` need nightly
+  with Enzyme; production uses neither.
+- Shared package metadata (licence, repository, homepage, keywords) in the workspace.
 - `phase_d --check` refuses emitter-focused trains that do not fit the box, and exits
   non-zero on any failure.

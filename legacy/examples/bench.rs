@@ -45,8 +45,8 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static A: Counting = Counting;
 
-use solver::adm::Gauge;
-use solver::grid::{adm_step_rk4, adm_step_rk4_with_gauge, AdmGrid, FdOrder};
+use legacy::adm::Gauge;
+use legacy::grid::{adm_step_rk4, adm_step_rk4_with_gauge, AdmGrid, FdOrder};
 use tensor_core::{
     christoffel::Christoffel,
     curvature::{riemann, ricci_tensor, ChristoffelDerivative},

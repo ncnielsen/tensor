@@ -1,10 +1,20 @@
 [package]
 name = "simulation"
-version = "0.1.0"
-edition = "2024"
-license = "MIT OR Apache-2.0"
+description = "Light-pump experiments in numerical relativity: pump protocols, run files, nonlinear and linear runners with checkpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../README.md"
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+# results, logs and run queues stay in the repository, not in the published package
+exclude = ["results/", "runs/phase_b/", "runs/phase_c/", "*.log", "*.sh"]
 
 [dependencies]
-solver = { path = "../solver" }
-gpu = { path = "../gpu" }
+solver = { path = "../solver", version = "0.1.0" }
+gpu = { path = "../gpu", version = "0.1.0" }
 rayon = "1"

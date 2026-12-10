@@ -1,0 +1,15 @@
+[package]
+name = "legacy"
+description = "The earlier ADM evolution, Newton solver and Enzyme residuals (nightly + Enzyme); kept as a cross-check, not published"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+solver = { path = "../solver" }
+tensor-core = { path = "../tensor-core" }
+rayon = "1"
+
+[dev-dependencies]
+mimalloc = "0.1"

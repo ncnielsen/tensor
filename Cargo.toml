@@ -5,16 +5,28 @@ members = [
     "solver",
     "simulation",
     "gpu",
+    "legacy",
 ]
-# The production crates build on stable Rust. tensor-core and solver's `legacy`
-# feature (the ADM evolution, Newton solver, Enzyme residuals) need nightly + Enzyme:
-#   RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p tensor-core
-#   RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p solver --features legacy
+# The production crates build on stable Rust. tensor-core and the `legacy`
+# crate (the ADM evolution, Newton solver, Enzyme residuals) need nightly + Enzyme:
+#   RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p tensor-core -p legacy
 default-members = [
     "solver",
     "simulation",
     "gpu",
 ]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["Niels Christian Nielsen"]
+repository = "https://github.com/ncnielsen/tensor"
+homepage = "https://numericalsolution.com"
+readme = "README.md"
+rust-version = "1.88"
+keywords = ["numerical-relativity", "general-relativity", "einstein", "gpu", "simulation"]
+categories = ["science", "simulation", "mathematics"]
 
 [profile.release]
 lto = "fat"

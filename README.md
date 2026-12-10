@@ -60,15 +60,14 @@ With an NVIDIA GPU and its driver (plus the NVRTC library), set `gpu = true`. Ad
 
 ### Legacy and autodiff parts (nightly)
 
-`tensor-core` and the `legacy` feature of `solver` need nightly Rust with Enzyme:
-- `tensor-core` is tensor algebra with exact derivatives through Enzyme autodiff.
-- The `legacy` feature holds the earlier ADM evolution, a Newton solver and Enzyme residuals.
+Two workspace crates need nightly Rust with Enzyme:
+- `tensor-core`: tensor algebra with exact derivatives through Enzyme autodiff.
+- `legacy` (never published): the earlier ADM evolution, a Newton solver and Enzyme residuals, kept as a cross-check of the Z4c code.
 
 The production code uses neither.
 
 ```sh
-RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p tensor-core
-RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p solver --features legacy
+RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p tensor-core -p legacy
 ```
 
 ## Workspace
@@ -79,6 +78,7 @@ RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p solver --features legacy
 | `gpu` | CUDA kernels and the GPU evolution (in-core, low-storage, out-of-core) |
 | `simulation` | Pump protocols, the Phase B–D runners, run files, checkpoints |
 | `tensor-core` | Tensor algebra and curvature with Enzyme autodiff (nightly; not used by production) |
+| `legacy` | Earlier ADM evolution, Newton solver, Enzyme residuals; cross-check and benchmark (nightly; not published) |
 
 Analysis tools (Python, standard library only) are in `simulation/tools/`; results and
 their write-ups are in `simulation/results/`.

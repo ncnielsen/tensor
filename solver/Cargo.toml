@@ -1,20 +1,19 @@
 [package]
 name = "solver"
-version = "0.1.0"
-edition = "2024"
-license = "MIT OR Apache-2.0"
+description = "Numerical relativity: Z4c and Maxwell evolution on 3D grids, linear gravity, constraint-solving initial data, gravitational-wave and angular-momentum measurements"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../README.md"
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-tensor-core = { path = "../tensor-core", optional = true }
 rayon = "1"
-
-[features]
-# The legacy ADM evolution, Newton solver and Enzyme residuals (nightly + Enzyme).
-legacy = ["dep:tensor-core"]
-
-[[example]]
-name = "bench"
-required-features = ["legacy"]
 
 [dev-dependencies]
 mimalloc = "0.1"
