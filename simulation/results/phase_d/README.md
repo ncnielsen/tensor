@@ -284,3 +284,43 @@ A = 0.042426 (ε = 0.0055), for h = 0.149 (r05c), 0.11 (r05), 0.085 (r05f).
 * *Anything else is inconclusive*: estimate the order from the three points and say so.
 
 The same criteria apply to S_V(t)/J0² from r05k (h = 0.11), r05c and r05f, where available.
+
+## Komar check: the turn-by-turn growth is not in the geometry (`r05k_*`, 10 Dec 2026)
+
+The three weak rate-1.5 points rerun with `komar = true`: ε_ref ≈ 3e-6, 0.0028 and 0.0055.
+
+**S_V, read as review F3 says** (S_V(t)/J0², no subtraction). It is **one curve at all
+three strengths**, ε_ref included, agreeing within 2–8%: a clean second-order (bilinear)
+quantity. It is mostly one-signed (per-window mean ≈ RMS), so it is not the zero-mean
+oscillation seen in S.
+
+Mean of S_V/J0² per window at r = 2 (ε = 0.0055):
+
+| t | 2–4 | 4–6 | 6–8 | 8–10 | 10–12 | 12–16 | 16–20 | 20–26 |
+|---|---|---|---|---|---|---|---|---|
+| S_V/J0² | 5.4e-3 | 1.8e-3 | 1.1e-3 | 6.1e-4 | 2.0e-4 | 3.4e-5 | 5.6e-6 | −5e-7 |
+
+It is largest in the first turn and **falls with every turn**, then vanishes after pumping.
+
+**The ladder tool** (peak per turn at r = 2, units of ε; the S row reproduces the r05 values):
+
+| storage | turn 1 | 2 | 3 | last/first |
+|---|---|---|---|---|
+| S (flat measure) | 0.24 | 0.49 | 1.14 | ×4.8 |
+| S_K (Komar) | 0.22 | 0.44 | 1.10 | ×4.9 |
+| S_V (constraint-free) | 0.026 | 0.010 | 0.004 | ×0.14 |
+
+**Reading, by the decision tree written before the runs** (see above):
+- The growth appears in S and S_K with the same size, so the flat measure is not the cause.
+- The growth is **absent from S_V**: by turn 3, S_V is about 300 times smaller than S, and it falls instead of growing.
+- The growing oscillation therefore lives in S_K − S_V: the momentum-constraint residual plus the mismatch between sphere quadrature and staircase volume. **It is numerical, not geometric.**
+- This agrees with review item 1: the pattern of ν follows the code-difference error.
+
+**What is left, physically:** a small, positive, second-order angular momentum held by the
+geometry (S_V), largest while the first turn passes and decaying after that. It does not
+build up and does not persist (H3 unchanged).
+
+**Caveats:**
+- The pulses of later turns arrive defocused (review A1). The equal-turn runs `f05_*` record S_V too and will show whether S_V stays level with equal turns.
+- S_V depends on the slicing; a gauge comparison is still planned.
+- The resolution series (`r05c`, `r05f`) still measures how fast the numerical growth shrinks with the grid.

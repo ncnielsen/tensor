@@ -188,3 +188,22 @@
    [r2c_eps1e-6] step 550/1309, t = 10.29, M = 1.060857e-5, J = 8.6599e-6, |Θ| = 1.11e-8, α_min = 0.999995
    [r2c_eps1e-6] checkpoint at step 557
    [r2c_eps1e-6] checkpoint at step 567
+== lin_r2c_linear: already done (simulation/results/phase_d/lin_r2c_linear.csv), skipped
+== r2c_eps1e-6: n = 335, h = 0.0749, nonlinear, CPU
+   [r2c_eps1e-6] n = 335, h = 0.0749, CTT iterations 3, M_ADM(data) = 1.052173e-5
+   [r2c_eps1e-6] resumed from checkpoint at step 567/1309
+   [r2c_eps1e-6] checkpoint at step 579
+   [r2c_eps1e-6] checkpoint at step 596
+   [r2c_eps1e-6] step 600/1309, t = 11.23, M = 1.024507e-5, J = 9.7600e-6, |Θ| = 1.26e-8, α_min = 0.999996
+   [r2c_eps1e-6] checkpoint at step 614
+   [r2c_eps1e-6] checkpoint at step 628
+   [r2c_eps1e-6] checkpoint at step 643
+   [r2c_eps1e-6] step 650/1309, t = 12.16, M = 9.966026e-6, J = 9.5835e-6, |Θ| = 1.33e-8, α_min = 0.999996
+   [r2c_eps1e-6] checkpoint at step 661
+   [r2c_eps1e-6] checkpoint at step 679
+   [r2c_eps1e-6] checkpoint at step 690
+   [r2c_eps1e-6] step 700/1309, t = 13.10, M = 9.444319e-6, J = 8.5901e-6, |Θ| = 1.47e-8, α_min = 0.999997
+   [r2c_eps1e-6] checkpoint at step 707
+   [r2c_eps1e-6] checkpoint at step 725
+   [r2c_eps1e-6] checkpoint at step 742
+   [r2c_eps1e-6] step 750/1309, t = 14.03, M = 7.903404e-6, J = 6.7213e-6, |Θ| = 1.56e-8, α_min = 0.999997

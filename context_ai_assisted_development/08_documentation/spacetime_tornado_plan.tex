@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{10 December 2026 (version 2.79: defocused pulses and the focus fix; out-of-core GPU evolution; ADM evolution only a test cross-check)}
+\date{10 December 2026 (version 2.80: Komar check: the turn-by-turn growth is numerical)}
 
 \begin{document}
 \maketitle
@@ -2832,6 +2832,18 @@ $n=201$. Projected: about 25\,s per step and 7\,h per run at $n=475$ (107\,M poi
 that were blocked by memory: equal turns at the baseline rate and for $K>3$, focused pumping at rate 2,
 three-resolution series and box tests for the multi-turn runs, the strongest pumps run until the light has
 left, storage spheres outside the ring, less diffracting pulses ($\sigma=1.6$), and more emitters.
+
+\paragraph{Komar check: the turn-by-turn growth is numerical (10 December 2026).} The weak rate-1.5 points rerun
+with the Komar measures ($\varepsilon_\mathrm{ref}$, $0.0028$, $0.0055$). The constraint-free storage $\mathcal S_V/J_0^2$ is one
+curve at all three strengths, $\varepsilon_\mathrm{ref}$ included (agreement 2--8\%): a clean second-order quantity. It is mostly
+one-signed, largest in the first turn ($5.4\times10^{-3}$ at $r=2$), and it \emph{falls} with every turn
+($1.8$, $1.1$, $0.6\times10^{-3}$) before vanishing after pumping. Per turn, in the ladder's units, $\mathcal S$ and
+$\mathcal S_K$ grow alike ($0.24\to0.49\to1.14$ and $0.22\to0.44\to1.10$), while $\mathcal S_V$ falls ($0.026\to0.010\to0.004$),
+about 300 times smaller by the third turn. By the rule fixed before the runs, the growing oscillation is not geometric:
+it lives in $\mathcal S_K-\mathcal S_V$, the momentum-constraint residual plus the quadrature mismatch, so it is numerical.
+Physically there remains only a small second-order storage in the geometry, largest while the first turn passes,
+neither building up nor persisting. The equal-turn ladder \texttt{f05} (also recording $\mathcal S_V$) and a gauge comparison
+are the remaining checks.
 
 \paragraph{Out-of-plane pump: pumping with photon spin (design, 9 December 2026).}
 To let the light's own spin contribute to $J_z$, the packets must move out of the plane.
