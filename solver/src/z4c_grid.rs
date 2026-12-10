@@ -40,19 +40,33 @@ pub struct Z4cGrid {
     data: Vec<f64>,
     /// NewRad correction power for the Sommerfeld band (None: plain condition).
     radpower: Option<f64>,
+    /// Matter coupled to gravity; its fields follow the Z4c fields at every point.
+    matter: Option<std::sync::Arc<dyn crate::matter::Matter>>,
 }
 
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None }
+        Self { n, h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, matter: None }
     }
 
     /// Einstein–Maxwell grid: the Z4c fields plus E^i, B^i at [`Z_E`], [`Z_B`].
     pub fn new_with_maxwell(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
+        Self::new_with_matter(n, h, boundary, std::sync::Arc::new(crate::matter::Maxwell))
+    }
+
+    /// Z4c coupled to `matter`, whose fields follow the 22 Z4c fields at every point.
+    pub fn new_with_matter(n: usize, h: f64, boundary: Z4cBoundary, matter: std::sync::Arc<dyn crate::matter::Matter>) -> Self {
         assert!(n > 2 * BAND);
-        let stride = F + 6;
-        Self { n, h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None }
+        let nm = matter.field_names().len();
+        assert!(nm <= crate::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::matter::MAX_MATTER_FIELDS);
+        let stride = F + nm;
+        Self { n, h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, matter: Some(matter) }
+    }
+
+    /// The matter model, if any.
+    pub fn matter(&self) -> Option<&dyn crate::matter::Matter> {
+        self.matter.as_deref()
     }
 
     /// Use the NewRad-corrected Sommerfeld condition
@@ -63,7 +77,7 @@ impl Z4cGrid {
     }
 
     pub fn has_maxwell(&self) -> bool {
-        self.stride > F
+        self.matter.as_ref().is_some_and(|m| m.name() == "maxwell")
     }
 
     /// Set the electromagnetic field everywhere from `em(x) = (E^i, B^i)`.
@@ -309,7 +323,7 @@ impl Z4cGrid {
                     }
                     let row = &mut slab[(iy * n + iz) * st..(iy * n + iz + 1) * st];
                     let mut matter = Z4cMatter::default();
-                    if st > F {
+                    if let Some(m) = self.matter.as_deref() {
                         // Physical metric and its derivatives from the conformal variables:
                         // γ_ij = γ̃_ij/χ, ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ².
                         let chi = u[Z_CHI];
@@ -317,26 +331,23 @@ impl Z4cGrid {
                         for c in 0..6 {
                             gamma[c] = u[Z_GT + c] / chi;
                         }
-                        let e = [self.data[b + Z_E], self.data[b + Z_E + 1], self.data[b + Z_E + 2]];
-                        let bf = [self.data[b + Z_B], self.data[b + Z_B + 1], self.data[b + Z_B + 2]];
-                        let (rho, s_i, s_ij, s_tr) = crate::maxwell::em_matter(&e, &bf, &gamma);
-                        matter = Z4cMatter { rho, s_i, s_ij, s: s_tr };
-                        let mut md = crate::maxwell::MaxwellDerivs::default();
+                        let nm = st - F;
+                        let mut dfields = [[0.0; 3]; crate::matter::MAX_MATTER_FIELDS];
+                        for (f, df) in dfields.iter_mut().take(nm).enumerate() {
+                            for (k, v) in df.iter_mut().enumerate() {
+                                *v = self.d1(ix, iy, iz, k, F + f);
+                            }
+                        }
+                        let mut md = crate::matter::MatterDerivs { dgamma: [[0.0; 6]; 3], dalpha: d.dalpha, dbeta: d.dbeta, dfields: &dfields[..nm] };
                         for k in 0..3 {
                             for c in 0..6 {
                                 md.dgamma[k][c] = d.dgt[k][c] / chi - u[Z_GT + c] * d.dchi[k] / (chi * chi);
                             }
-                            md.dalpha[k] = d.dalpha[k];
-                            for i in 0..3 {
-                                md.dbeta[k][i] = d.dbeta[k][i];
-                                md.de[k][i] = self.d1(ix, iy, iz, k, Z_E + i);
-                                md.db[k][i] = self.d1(ix, iy, iz, k, Z_B + i);
-                            }
                         }
                         let ktr = u[Z_KHAT] + 2.0 * u[crate::z4c::Z_THETA];
-                        let (edot, bdot) = crate::maxwell::maxwell_rhs(&e, &bf, &gamma, ktr, u[Z_ALPHA], &beta, &[0.0; 3], &md);
-                        row[Z_E..Z_E + 3].copy_from_slice(&edot);
-                        row[Z_B..Z_B + 3].copy_from_slice(&bdot);
+                        let p = crate::matter::MatterPoint { fields: &self.data[b + F..b + st], gamma, alpha: u[Z_ALPHA], beta, ktr, x: [self.coord(ix), self.coord(iy), self.coord(iz)] };
+                        matter = m.stress_energy(&p);
+                        m.rhs(&p, &md, &mut row[F..st]);
                     }
                     let r = z4c_rhs(&u, &d, &adv, &matter, params);
                     row[..F].copy_from_slice(&r);
@@ -358,8 +369,13 @@ impl Z4cGrid {
         if self.boundary == Z4cBoundary::Sommerfeld {
             let fields: Vec<RadiativeField> = (0..st)
                 .map(|f| {
-                    let flat = if f == Z_CHI || f == Z_ALPHA { 1.0 } else if (Z_GT..Z_GT + 6).contains(&f) && [0, 3, 5].contains(&(f - Z_GT)) { 1.0 } else { 0.0 };
-                    let speed = if f == Z_ALPHA { std::f64::consts::SQRT_2 } else { 1.0 };
+                    let (flat, speed) = if f >= F {
+                        self.matter.as_ref().map_or((0.0, 1.0), |m| m.radiative(f - F))
+                    } else {
+                        let flat = if f == Z_CHI || f == Z_ALPHA { 1.0 } else if (Z_GT..Z_GT + 6).contains(&f) && [0, 3, 5].contains(&(f - Z_GT)) { 1.0 } else { 0.0 };
+                        let speed = if f == Z_ALPHA { std::f64::consts::SQRT_2 } else { 1.0 };
+                        (flat, speed)
+                    };
                     RadiativeField { offset: f, asymptotic: flat, speed }
                 })
                 .collect();
