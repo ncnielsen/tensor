@@ -755,6 +755,255 @@ impl GpuZ4c {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Out-of-core evolution: the state lives in host RAM and is streamed through the
+// GPU in slabs of x-planes (planned 9 Dec as "option 2", built 10 Dec)
+// ---------------------------------------------------------------------------
+
+/// Halo of a slab: the stencils (and KO dissipation) reach 3 planes in x.
+pub const SLAB_HALO: usize = 3;
+
+/// The Z4c(+Maxwell) evolution with the state in host memory, for grids larger
+/// than the GPU. State u and low-storage work array du are field-major on the
+/// host (`f * npts + p`), so a run of x-planes of one field is contiguous. Each
+/// low-storage RK stage goes through the grid slab by slab (`slab` planes, plus a
+/// halo of 3 on each side): upload the slab's u with halo and its du, compute the
+/// stage du = a·du + dt·rhs(u) and the update u + b·du into a separate buffer,
+/// download both. A slab's new u is written back to the host only after the next
+/// slab has uploaded its halo, so every stencil sees the old u. The kernels are
+/// the in-core ones with an x-offset, so a step equals [`GpuZ4c::step_lsrk`] bit for bit.
+pub struct OutOfCoreZ4c {
+    gpu: Gpu,
+    n: usize,
+    h: f64,
+    nf: usize,
+    slab: usize,
+    stage_fn: CudaFunction,
+    update_fn: CudaFunction,
+    kphys_fn: CudaFunction,
+    weyl_fn: CudaFunction,
+    radpower: Option<f64>,
+    /// NewRad weights over the whole grid (n³ on the GPU).
+    w: CudaSlice<f64>,
+    /// Host state and work array, field-major.
+    pub u: Vec<f64>,
+    du: Vec<f64>,
+    /// Host Weyl fields, point-major (12 per point), after [`Self::weyl`].
+    pub weyl: Vec<f64>,
+    ubuf: CudaSlice<f64>,
+    dubuf: CudaSlice<f64>,
+    outbuf: [CudaSlice<f64>; 2],
+    kpbuf: CudaSlice<f64>,
+    wybuf: CudaSlice<f64>,
+}
+
+impl OutOfCoreZ4c {
+    /// From point-major data (as `Z4cGrid::raw`), with slabs of `slab` x-planes
+    /// (at least 4, so the faces' NewRad stencils stay within one slab and its halo).
+    pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64], slab: usize) -> Result<Self, String> {
+        assert_eq!(point_major.len(), n * n * n * nf);
+        assert!(nf >= 18 && slab >= 4, "nf ≥ 18 and slabs of at least 4 planes");
+        let slab = slab.min(n);
+        // the last slab may absorb up to 3 extra planes (see `slabs`)
+        let smax = (slab + 3).min(n);
+        let nn = n * n;
+        let gpu = Gpu::new()?;
+        let f = gpu.load(Z4C_SRC, &["z4c_lsrk_stage_slab", "lsrk_update_slab", "kphys_slab", "weyl_slab"])?;
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let planes = smax + 2 * SLAB_HALO;
+        let ubuf = gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?;
+        let dubuf = gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?;
+        let outbuf = [gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?];
+        let kpbuf = gpu.stream.alloc_zeros::<f64>(6 * planes * nn).map_err(e)?;
+        let wybuf = gpu.stream.alloc_zeros::<f64>(12 * smax * nn).map_err(e)?;
+        let w = gpu.stream.alloc_zeros::<f64>(n * nn).map_err(e)?;
+        let u = {
+            use rayon::prelude::*;
+            let npts = n * nn;
+            let mut out = vec![0.0; nf * npts];
+            out.par_chunks_mut(npts).enumerate().for_each(|(fi, col)| {
+                for (p, x) in col.iter_mut().enumerate() {
+                    *x = point_major[p * nf + fi];
+                }
+            });
+            out
+        };
+        Ok(Self {
+            stage_fn: f[0].clone(),
+            update_fn: f[1].clone(),
+            kphys_fn: f[2].clone(),
+            weyl_fn: f[3].clone(),
+            gpu,
+            n,
+            h,
+            nf,
+            slab,
+            radpower: None,
+            w,
+            du: vec![0.0; u.len()],
+            u,
+            weyl: Vec::new(),
+            ubuf,
+            dubuf,
+            outbuf,
+            kpbuf,
+            wybuf,
+        })
+    }
+
+    /// GPU bytes needed for slabs of `slab` planes (to choose `slab` from the card's memory).
+    pub fn gpu_bytes(n: usize, nf: usize, slab: usize) -> usize {
+        let (nn, s) = (n * n, slab + 3);
+        8 * (nf * (s + 2 * SLAB_HALO) * nn + 3 * nf * s * nn + 6 * (s + 2 * SLAB_HALO) * nn + 12 * s * nn + n * nn)
+    }
+
+    /// NewRad power (None: plain Sommerfeld), weights as [`GpuZ4c::set_radpower`].
+    pub fn set_radpower(&mut self, power: Option<f64>) -> Result<(), String> {
+        self.radpower = power;
+        if let Some(pw) = power {
+            let (n, h) = (self.n, self.h);
+            let c = |i: usize| solver::boundary::coord(i, n, h);
+            let clamp = |i: usize| i.clamp(BAND, n - BAND - 1);
+            let mut w = vec![0.0; n * n * n];
+            for ix in 0..n {
+                for iy in 0..n {
+                    for iz in 0..n {
+                        if !solver::boundary::in_band(ix, iy, iz, n, BAND) {
+                            continue;
+                        }
+                        let r = (c(ix).powi(2) + c(iy).powi(2) + c(iz).powi(2)).sqrt();
+                        let (x, y, z) = (c(clamp(ix)), c(clamp(iy)), c(clamp(iz)));
+                        let r_int = (x * x + y * y + z * z).sqrt();
+                        w[(ix * n + iy) * n + iz] = (r_int / r).powf(pw);
+                    }
+                }
+            }
+            self.w = self.gpu.stream.clone_htod(&w).map_err(|e| format!("{e:?}"))?;
+        }
+        Ok(())
+    }
+
+    /// The slabs [a, b) covering 0..n.
+    fn slabs(&self) -> Vec<(usize, usize)> {
+        let mut v = Vec::new();
+        let mut a = 0;
+        while a < self.n {
+            let mut b = (a + self.slab).min(self.n);
+            // keep the last slab at least 4 planes thick
+            if self.n - b < 4 && b < self.n {
+                b = self.n;
+            }
+            v.push((a, b));
+            a = b;
+        }
+        v
+    }
+
+    /// Upload the host planes [lo, hi) of every field of `src` into `dst`, packed with field stride (hi − lo)·n².
+    fn upload_planes(gpu: &Gpu, src: &[f64], dst: &mut CudaSlice<f64>, n: usize, nf: usize, lo: usize, hi: usize) -> Result<(), String> {
+        let (nn, npts) = (n * n, n * n * n);
+        let len = (hi - lo) * nn;
+        for f in 0..nf {
+            let mut d = dst.slice_mut(f * len..(f + 1) * len);
+            gpu.stream.memcpy_htod(&src[f * npts + lo * nn..f * npts + hi * nn], &mut d).map_err(|e| format!("{e:?}"))?;
+        }
+        Ok(())
+    }
+
+    /// Download `src` (packed planes [lo, hi), field stride (hi − lo)·n²) into the host planes of `dst`.
+    fn download_planes(gpu: &Gpu, src: &CudaSlice<f64>, dst: &mut [f64], n: usize, nf: usize, lo: usize, hi: usize) -> Result<(), String> {
+        let (nn, npts) = (n * n, n * n * n);
+        let len = (hi - lo) * nn;
+        for f in 0..nf {
+            let s = src.slice(f * len..(f + 1) * len);
+            gpu.stream.memcpy_dtoh(&s, &mut dst[f * npts + lo * nn..f * npts + hi * nn]).map_err(|e| format!("{e:?}"))?;
+        }
+        gpu.stream.synchronize().map_err(|e| format!("{e:?}"))
+    }
+
+    /// One step of the low-storage RK ([`LSRK_A`], [`LSRK_B`]), as [`GpuZ4c::step_lsrk`].
+    pub fn step_lsrk(&mut self, dt: f64, p: &solver::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let (n, nf, nn) = (self.n, self.nf, self.n * self.n);
+        let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
+        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
+        let newrad = self.radpower.is_some() as i32;
+        let slabs = self.slabs();
+        for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
+            let mut pending: Option<(usize, usize, usize)> = None;
+            for (k, &(sa, sb)) in slabs.iter().enumerate() {
+                let (lo, hi) = (sa.saturating_sub(SLAB_HALO), (sb + SLAB_HALO).min(n));
+                let (ux0, unx, dx0, dnx) = (lo as i32, (hi - lo) as i32, sa as i32, (sb - sa) as i32);
+                Self::upload_planes(&self.gpu, &self.u, &mut self.ubuf, n, nf, lo, hi)?;
+                // the previous slab's new u can go back now: this slab has its old halo
+                if let Some((pa, pb, pk)) = pending.take() {
+                    Self::download_planes(&self.gpu, &self.outbuf[pk], &mut self.u, n, nf, pa, pb)?;
+                }
+                if *a != 0.0 {
+                    Self::upload_planes(&self.gpu, &self.du, &mut self.dubuf, n, nf, sa, sb)?;
+                }
+                let npd = (sb - sa) * nn;
+                let mut l = self.gpu.stream.launch_builder(&self.stage_fn);
+                l.arg(&self.ubuf).arg(&ux0).arg(&unx).arg(&mut self.dubuf).arg(&dx0).arg(&dnx).arg(&self.w);
+                l.arg(&ni).arg(&band).arg(&nfi).arg(&self.h).arg(&eps_ko);
+                l.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+                l.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&newrad).arg(a).arg(&dt);
+                unsafe { l.launch(LaunchConfig { grid_dim: (npd.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
+                let ob = k % 2;
+                let mut l = self.gpu.stream.launch_builder(&self.update_fn);
+                l.arg(&self.ubuf).arg(&ux0).arg(&unx).arg(&self.dubuf).arg(&mut self.outbuf[ob]).arg(&dx0).arg(&dnx).arg(&ni).arg(&nfi).arg(b);
+                unsafe { l.launch(blocks(npd * nf)) }.map_err(e)?;
+                Self::download_planes(&self.gpu, &self.dubuf, &mut self.du, n, nf, sa, sb)?;
+                pending = Some((sa, sb, ob));
+            }
+            if let Some((pa, pb, pk)) = pending.take() {
+                Self::download_planes(&self.gpu, &self.outbuf[pk], &mut self.u, n, nf, pa, pb)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The Weyl fields of the current state into [`Self::weyl`] (point-major, 12 per
+    /// point, zero within two cells of the interior's edge), as `Z4cGrid::weyl_fields`.
+    pub fn weyl(&mut self) -> Result<(), String> {
+        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let (n, nn) = (self.n, self.n * self.n);
+        if self.weyl.len() != 12 * n * nn {
+            self.weyl = vec![0.0; 12 * n * nn];
+        }
+        let ni = n as i32;
+        let (lo_i, hi_i) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
+        for (sa, sb) in self.slabs() {
+            let (lo, hi) = (sa.saturating_sub(SLAB_HALO), (sb + SLAB_HALO).min(n));
+            Self::upload_planes(&self.gpu, &self.u, &mut self.ubuf, n, self.nf, lo, hi)?;
+            let (ux0, unx, dx0, dnx) = (lo as i32, (hi - lo) as i32, sa as i32, (sb - sa) as i32);
+            let mut l = self.gpu.stream.launch_builder(&self.kphys_fn);
+            l.arg(&self.ubuf).arg(&mut self.kpbuf).arg(&ni).arg(&unx);
+            unsafe { l.launch(blocks((hi - lo) * nn)) }.map_err(e)?;
+            let mut l = self.gpu.stream.launch_builder(&self.weyl_fn);
+            l.arg(&self.ubuf).arg(&self.kpbuf).arg(&ux0).arg(&unx).arg(&mut self.wybuf).arg(&dx0).arg(&dnx).arg(&ni).arg(&lo_i).arg(&hi_i).arg(&self.h);
+            unsafe { l.launch(LaunchConfig { grid_dim: (((sb - sa) * nn).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
+            let s = self.wybuf.slice(0..12 * (sb - sa) * nn);
+            self.gpu.stream.memcpy_dtoh(&s, &mut self.weyl[12 * sa * nn..12 * sb * nn]).map_err(e)?;
+        }
+        self.gpu.stream.synchronize().map_err(e)
+    }
+
+    /// The evolved fields, point-major (as `Z4cGrid::raw`).
+    pub fn download_state(&self, out: &mut [f64]) -> Result<(), String> {
+        use rayon::prelude::*;
+        let (nf, npts) = (self.nf, self.n * self.n * self.n);
+        assert_eq!(out.len(), self.u.len());
+        let u = &self.u;
+        out.par_chunks_mut(nf).enumerate().for_each(|(p, row)| {
+            for (f, x) in row.iter_mut().enumerate() {
+                *x = u[f * npts + p];
+            }
+        });
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod z4c_tests {
     use super::*;
@@ -1061,6 +1310,49 @@ mod z4c_tests {
         assert!(nz > 1000 && wr == wl && sr == sl);
         // the next step overwrites the scratch and still works
         gz.step_lsrk(dt, &p, eps_ko).unwrap();
+    }
+
+    /// GP10: the out-of-core evolution (state in host RAM, slabs through the GPU)
+    /// equals the in-core low-storage RK bit for bit: Einstein–Maxwell, NewRad band,
+    /// several steps, slabs of 4, 5, 7 planes and one slab holding the whole grid;
+    /// and its Weyl fields equal the in-core ones bit for bit.
+    #[test]
+    fn gpu_out_of_core_equals_in_core() {
+        if !gpu_available() {
+            println!("GP10 skipped: no CUDA device");
+            return;
+        }
+        let (n, h, eps_ko) = (25, 0.3, 0.05);
+        let p = Z4cParams::default();
+        let g0 = em_grid(n, h);
+        let st = Z4C_FIELDS + 6;
+        let (dt, steps) = (0.25 * h, 4);
+        let mut gz = GpuZ4c::with_storage(n, h, st, g0.raw(), Storage::LowStorage).unwrap();
+        gz.set_radpower(Some(4.0)).unwrap();
+        for _ in 0..steps {
+            gz.step_lsrk(dt, &p, eps_ko).unwrap();
+        }
+        let mut want = vec![0.0; g0.raw().len()];
+        gz.download_state(&mut want).unwrap();
+        let mut rk = GpuZ4c::new(n, h, st, &want).unwrap();
+        rk.weyl().unwrap();
+        let wy_want = rk.download_weyl().unwrap();
+        for slab in [4, 5, 7, n] {
+            let mut oc = OutOfCoreZ4c::new(n, h, st, g0.raw(), slab).unwrap();
+            oc.set_radpower(Some(4.0)).unwrap();
+            for _ in 0..steps {
+                oc.step_lsrk(dt, &p, eps_ko).unwrap();
+            }
+            let mut got = vec![0.0; want.len()];
+            oc.download_state(&mut got).unwrap();
+            let ndiff = want.iter().zip(&got).filter(|(a, b)| a != b).count();
+            let (d, sc) = max_diff(&want, &got);
+            oc.weyl().unwrap();
+            let wdiff = wy_want.iter().zip(&oc.weyl).filter(|(a, b)| a != b).count();
+            println!("GP10 out-of-core, slab {slab} ({} slabs), {steps} steps: {ndiff} of {} values differ (max |Δ| {d:.1e}, scale {sc:.1e}); Weyl: {wdiff} differ", oc.slabs().len(), want.len());
+            assert_eq!(ndiff, 0, "out-of-core state differs (slab {slab})");
+            assert_eq!(wdiff, 0, "out-of-core Weyl differs (slab {slab})");
+        }
     }
 
     /// GP4: speed of the Z4c right-hand side on the fine Phase C grid (n = 149).

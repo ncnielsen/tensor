@@ -391,12 +391,14 @@ __device__ void maxwell_rhs(const double* e, const double* b, const double* gamm
 // the right-hand side of all nf fields at one interior point (ix, iy, iz),
 // including KO dissipation, written to rv[0..nf)
 #define NF_MAX 28
+// u holds the x-planes [x0, x0 + nxl) of every field (field stride nxl·n²); (ix, iy, iz)
+// are global indices. The whole grid is x0 = 0, nxl = n.
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
-                              int n, int nf, double h, double eps_ko,
+                              int n, int x0, int nxl, int nf, double h, double eps_ko,
                               double kappa1, double kappa2, double eta,
                               int evolve_lapse, int harmonic, int evolve_shift, double* rv_out) {
-    long npts = (long)n * n * n;
-    long p = ((long)ix * n + iy) * n + iz;
+    long npts = (long)nxl * n * n;
+    long p = ((long)(ix - x0) * n + iy) * n + iz;
     const long S[3] = {(long)n * n, (long)n, 1};
 #define Q(f) ((long)(f) * npts + p)
     double uu[NZ4C];
@@ -494,7 +496,7 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
     long npts = (long)n * n * n;
     long p = ((long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
-    z4c_rhs_point(u, ix, iy, iz, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    z4c_rhs_point(u, ix, iy, iz, n, 0, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
     for (int f = 0; f < nf; f++) r[(long)f * npts + p] = rv[f];
 }
 
@@ -522,20 +524,21 @@ __device__ __forceinline__ void radiative(int f, double* asym, double* speed) {
 }
 
 // derivatives of field f at (ix, iy, iz) along the three axes
-__device__ __forceinline__ void grad_axis(const double* u, long fo, int ix, int iy, int iz, int n, double h, double* g) {
+// fo: offset of the field in u, which holds x-planes from x0 on
+__device__ __forceinline__ void grad_axis(const double* u, long fo, int ix, int iy, int iz, int n, int x0, double h, double* g) {
     long nn = (long)n * n;
-    g[0] = d1_axis(u, fo + (long)iy * n + iz, nn, ix, n, h);
-    g[1] = d1_axis(u, fo + (long)ix * nn + iz, n, iy, n, h);
-    g[2] = d1_axis(u, fo + (long)ix * nn + (long)iy * n, 1, iz, n, h);
+    g[0] = d1_axis(u, fo + (long)iy * n + iz - (long)x0 * nn, nn, ix, n, h);
+    g[1] = d1_axis(u, fo + (long)(ix - x0) * nn + iz, n, iy, n, h);
+    g[2] = d1_axis(u, fo + (long)(ix - x0) * nn + (long)iy * n, 1, iz, n, h);
 }
 
 // NewRad form: −v((x ∂_x u + y ∂_y u + z ∂_z u)/r + (u − u₀)/r)
-__device__ double somm_newrad(const double* u, long fo, int ix, int iy, int iz, int n, double h, double asym, double speed) {
+__device__ double somm_newrad(const double* u, long fo, int ix, int iy, int iz, int n, int x0, double h, double asym, double speed) {
     double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
     double r = sqrt(x * x + y * y + z * z);
     double g[3];
-    grad_axis(u, fo, ix, iy, iz, n, h, g);
-    double uv = u[fo + ((long)ix * n + iy) * n + iz];
+    grad_axis(u, fo, ix, iy, iz, n, x0, h, g);
+    double uv = u[fo + ((long)(ix - x0) * n + iy) * n + iz];
     return -speed * ((x * g[0] + y * g[1] + z * g[2]) / r + (uv - asym) / r);
 }
 
@@ -558,7 +561,7 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
             radiative(f, &asym, &speed);
             long fo = (long)f * npts;
             double g[3];
-            grad_axis(u, fo, ix, iy, iz, n, h, g);
+            grad_axis(u, fo, ix, iy, iz, n, 0, h, g);
             double radial = nx * g[0] + ny * g[1] + nz * g[2];
             r[fo + p] = -speed * (radial + (u[fo + p] - asym) / rr);
         }
@@ -573,8 +576,8 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
         double asym, speed;
         radiative(f, &asym, &speed);
         long fo = (long)f * npts;
-        double k = r[fo + pj] - somm_newrad(u, fo, jx, jy, jz, n, h, asym, speed);
-        r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, h, asym, speed) + k * w[p];
+        double k = r[fo + pj] - somm_newrad(u, fo, jx, jy, jz, n, 0, h, asym, speed);
+        r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, 0, h, asym, speed) + k * w[p];
     }
 }
 
@@ -665,17 +668,11 @@ __device__ void weyl_eb(const double* gamma, const double (*dgamma)[6], const do
 #undef DGm
 }
 
-// w (point-major, 12 per point: E then B) at lo..hi−1 on every axis
-extern "C" __global__ void weyl_kernel(const double* __restrict__ u, const double* __restrict__ kp,
-                                       double* __restrict__ w, int n, int lo, int hi, double h) {
-    int m = hi - lo;
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (m <= 0 || t >= (long)m * m * m) return;
-    int iz = lo + t % m, iy = lo + (t / m) % m, ix = lo + t / ((long)m * m);
-    long npts = (long)n * n * n;
-    long p = ((long)ix * n + iy) * n + iz;
-    const long S[3] = {(long)n * n, (long)n, 1};
-#define Q(f) ((long)(f) * npts + p)
+// Weyl E_ij, B_ij at one point into out[0..12]; u and kp hold npl points per field,
+// pl is the point's local index, S the strides.
+__device__ void weyl_point(const double* __restrict__ u, const double* __restrict__ kp, long npl, long pl,
+                           const long* S, double h, double* out) {
+#define Q(f) ((long)(f) * npl + pl)
     double chi = u[Q(CHI)];
     double gt[6], gam[3];
     for (int c = 0; c < 6; c++) gt[c] = u[Q(GT + c)];
@@ -689,7 +686,7 @@ extern "C" __global__ void weyl_kernel(const double* __restrict__ u, const doubl
             ddchi[k * 3 + l] = d2(u, Q(CHI), S[k], S[l], h);
             for (int c = 0; c < 6; c++) ddgt[k * 3 + l][c] = d2(u, Q(GT + c), S[k], S[l], h);
         }
-        for (int c = 0; c < 6; c++) dk[k][c] = d1(kp, (long)c * npts + p, S[k], h);
+        for (int c = 0; c < 6; c++) dk[k][c] = d1(kp, (long)c * npl + pl, S[k], h);
     }
     double ric[6];
     ricci_conformal(chi, dchi, ddchi, gt, dgt, ddgt, gam, dgam, ric);
@@ -697,9 +694,52 @@ extern "C" __global__ void weyl_kernel(const double* __restrict__ u, const doubl
     for (int c = 0; c < 6; c++) gamma[c] = gt[c] / chi;
     for (int k = 0; k < 3; k++)
         for (int c = 0; c < 6; c++) dgamma[k][c] = dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi);
-    for (int c = 0; c < 6; c++) kk[c] = kp[(long)c * npts + p];
-    weyl_eb(gamma, dgamma, ric, kk, dk, w + p * 12, w + p * 12 + 6);
+    for (int c = 0; c < 6; c++) kk[c] = kp[(long)c * npl + pl];
+    weyl_eb(gamma, dgamma, ric, kk, dk, out, out + 6);
 #undef Q
+}
+
+// w (point-major, 12 per point: E then B) at lo..hi−1 on every axis
+extern "C" __global__ void weyl_kernel(const double* __restrict__ u, const double* __restrict__ kp,
+                                       double* __restrict__ w, int n, int lo, int hi, double h) {
+    int m = hi - lo;
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (m <= 0 || t >= (long)m * m * m) return;
+    int iz = lo + t % m, iy = lo + (t / m) % m, ix = lo + t / ((long)m * m);
+    long npts = (long)n * n * n;
+    long p = ((long)ix * n + iy) * n + iz;
+    const long S[3] = {(long)n * n, (long)n, 1};
+    weyl_point(u, kp, npts, p, S, h, w + p * 12);
+}
+
+// physical K_ij over the unx planes held in u (as kphys_kernel)
+extern "C" __global__ void kphys_slab(const double* __restrict__ u, double* __restrict__ kp, int n, int unx) {
+    long npl = (long)unx * n * n;
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= npl) return;
+    double chi = u[CHI * npl + p];
+    double ktr = u[KHAT * npl + p] + 2.0 * u[THETA * npl + p];
+    for (int c = 0; c < 6; c++)
+        kp[c * npl + p] = u[(AT + c) * npl + p] / chi + u[(GT + c) * npl + p] / chi * ktr / 3.0;
+}
+
+// Weyl fields of the slab planes [dx0, dx0 + dnx) into wout (point-major, slab-local,
+// zero outside lo..hi−1 as the in-core kernel leaves it); u, kp hold planes from ux0.
+extern "C" __global__ void weyl_slab(const double* __restrict__ u, const double* __restrict__ kp, int ux0, int unx,
+                                     double* __restrict__ wout, int dx0, int dnx, int n, int lo, int hi, double h) {
+    long nn = (long)n * n;
+    long pd = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (pd >= (long)dnx * nn) return;
+    int iz = pd % n, iy = (pd / n) % n, ix = dx0 + (int)(pd / nn);
+    double* o = wout + pd * 12;
+    if (ix < lo || ix >= hi || iy < lo || iy >= hi || iz < lo || iz >= hi) {
+        for (int c = 0; c < 12; c++) o[c] = 0.0;
+        return;
+    }
+    long npl = (long)unx * nn;
+    long pl = ((long)(ix - ux0) * n + iy) * n + iz;
+    const long S[3] = {nn, (long)n, 1};
+    weyl_point(u, kp, npl, pl, S, h, o);
 }
 
 // 4×4×4 Lagrange interpolation of the 12 Weyl components at sphere nodes
@@ -732,6 +772,47 @@ extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int*
 // rhs as z4c_rhs_interior / z4c_rhs_band; with NewRad the band point needs the
 // interior rhs at its clamped neighbour, which is recomputed here (du no longer
 // holds it). Reads u only, writes du only.
+// The full rhs (interior or boundary band) at global point (ix, iy, iz); u holds the
+// x-planes [x0, x0 + nxl); w is the global NewRad weight array (index gp).
+__device__ void lsrk_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
+                               int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
+                               double eps_ko, double kappa1, double kappa2, double eta,
+                               int evolve_lapse, int harmonic, int evolve_shift, int newrad, double* rv) {
+    long npl = (long)nxl * n * n;
+    long pl = ((long)(ix - x0) * n + iy) * n + iz;
+    bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
+    if (!edge) {
+        z4c_rhs_point(u, ix, iy, iz, n, x0, nxl, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    } else if (!newrad) {
+        double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
+        double rr = sqrt(x * x + y * y + z * z);
+        double nx = x / rr, ny = y / rr, nz = z / rr;
+        for (int f = 0; f < nf; f++) {
+            double asym, speed;
+            radiative(f, &asym, &speed);
+            long fo = (long)f * npl;
+            double g[3];
+            grad_axis(u, fo, ix, iy, iz, n, x0, h, g);
+            double radial = nx * g[0] + ny * g[1] + nz * g[2];
+            rv[f] = -speed * (radial + (u[fo + pl] - asym) / rr);
+        }
+    } else {
+        int hi = n - band - 1;
+        int jx = ix < band ? band : (ix > hi ? hi : ix);
+        int jy = iy < band ? band : (iy > hi ? hi : iy);
+        int jz = iz < band ? band : (iz > hi ? hi : iz);
+        double ri[NF_MAX];
+        z4c_rhs_point(u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
+        for (int f = 0; f < nf; f++) {
+            double asym, speed;
+            radiative(f, &asym, &speed);
+            long fo = (long)f * npl;
+            double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, x0, h, asym, speed);
+            rv[f] = somm_newrad(u, fo, ix, iy, iz, n, x0, h, asym, speed) + k * w[gp];
+        }
+    }
+}
+
 extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* __restrict__ du,
                                           const double* __restrict__ w, int n, int band, int nf, double h,
                                           double eps_ko, double kappa1, double kappa2, double eta,
@@ -741,40 +822,46 @@ extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* 
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
-    bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
     double rv[NF_MAX];
-    if (!edge) {
-        z4c_rhs_point(u, ix, iy, iz, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
-    } else if (!newrad) {
-        double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
-        double rr = sqrt(x * x + y * y + z * z);
-        double nx = x / rr, ny = y / rr, nz = z / rr;
-        for (int f = 0; f < nf; f++) {
-            double asym, speed;
-            radiative(f, &asym, &speed);
-            long fo = (long)f * npts;
-            double g[3];
-            grad_axis(u, fo, ix, iy, iz, n, h, g);
-            double radial = nx * g[0] + ny * g[1] + nz * g[2];
-            rv[f] = -speed * (radial + (u[fo + p] - asym) / rr);
-        }
-    } else {
-        int hi = n - band - 1;
-        int jx = ix < band ? band : (ix > hi ? hi : ix);
-        int jy = iy < band ? band : (iy > hi ? hi : iy);
-        int jz = iz < band ? band : (iz > hi ? hi : iz);
-        double ri[NF_MAX];
-        z4c_rhs_point(u, jx, jy, jz, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
-        for (int f = 0; f < nf; f++) {
-            double asym, speed;
-            radiative(f, &asym, &speed);
-            long fo = (long)f * npts;
-            double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, h, asym, speed);
-            rv[f] = somm_newrad(u, fo, ix, iy, iz, n, h, asym, speed) + k * w[p];
-        }
-    }
+    lsrk_rhs_point(u, 0, n, w, ix, iy, iz, p, n, band, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
     for (int f = 0; f < nf; f++) {
         long q = (long)f * npts + p;
         du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
     }
+}
+
+// ---- out-of-core (slab) versions ----
+// u: x-planes [ux0, ux0 + unx) with halo; du: the slab's own planes [dx0, dx0 + dnx).
+extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int ux0, int unx,
+                                               double* __restrict__ du, int dx0, int dnx,
+                                               const double* __restrict__ w, int n, int band, int nf, double h,
+                                               double eps_ko, double kappa1, double kappa2, double eta,
+                                               int evolve_lapse, int harmonic, int evolve_shift, int newrad,
+                                               double a, double dt) {
+    long nn = (long)n * n;
+    long npd = (long)dnx * nn;
+    long pd = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (pd >= npd) return;
+    int iz = pd % n, iy = (pd / n) % n, ix = dx0 + (int)(pd / nn);
+    long gp = ((long)ix * n + iy) * n + iz;
+    double rv[NF_MAX];
+    lsrk_rhs_point(u, ux0, unx, w, ix, iy, iz, gp, n, band, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
+    for (int f = 0; f < nf; f++) {
+        long q = (long)f * npd + pd;
+        du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
+    }
+}
+
+// out (slab planes [dx0, dx0 + dnx)) = u (planes from ux0) + c·du, the update of
+// axpy_inplace with the same operation, so out-of-core steps equal in-core ones bitwise.
+extern "C" __global__ void lsrk_update_slab(const double* __restrict__ u, int ux0, int unx,
+                                            const double* __restrict__ du, double* __restrict__ out,
+                                            int dx0, int dnx, int n, int nf, double c) {
+    long nn = (long)n * n;
+    long npd = (long)dnx * nn;
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= npd * nf) return;
+    long f = t / npd, pd = t % npd;
+    long pu = (long)(dx0 - ux0) * nn + pd;
+    out[t] = u[f * (long)unx * nn + pu] + c * du[t];
 }
