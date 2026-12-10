@@ -114,6 +114,7 @@ Example run files ship in the repo, including the exact files behind every publi
 - **User guide:** built from `docs/` to static HTML and deployed to `numericalsolution.com/docs/` with the same S3 upload and CloudFront invalidation as the site (`HowToDeploy.txt`), styled with the site's CSS.
   - Versioned paths: `/docs/v0.1/` and so on, with `/docs/latest/` pointing to the newest release.
 - **API reference:** on docs.rs, linked from the guide (D6). Otherwise self-hosted rustdoc under `/docs/api/`.
+- **Done 10 Dec 2026:** the site was repositioned around the package. The home page has capabilities, an honest comparison with the Einstein Toolkit, SpECTRE and GRChombo, and the roadmap. The Package page has Get started. The pump is the flagship study. The repos are public, and the website source is MIT OR Apache-2.0.
 - **`software.html`** becomes the landing page: what the code does, "Get started", links to the guide, the API, the crates and the citation.
 - **Source of truth:** always the repo. The website only receives built output.
 
@@ -172,5 +173,6 @@ Example run files ship in the repo, including the exact files behind every publi
 
 - 10 Dec 2026: created from the outline agreed in conversation. No decisions taken yet.
 - 10 Dec 2026: D3: the user leans towards a `numerical-relativity` name family; names checked free on crates.io. Added section 9 (related crates: autograv, waveformrs).
+- 10 Dec 2026: website repositioned; both repos made public (code history rewritten to remove private details first).
 - 10 Dec 2026: D1 decided (MIT OR Apache-2.0, code and website); D2 decided (repos public), with a privacy scrub first.
 - 10 Dec 2026: section 9 extended with the "spacetime" search (SpacetimeDB dominates; physics crates are symbolic, analytic-metric or special-relativity only).
