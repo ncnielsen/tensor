@@ -16,8 +16,8 @@ Fill these in as the user decides; each one unblocks the steps that name it.
 
 | # | Decision | Status | Value | Date |
 |---|---|---|---|---|
-| D1 | Licence (dual MIT/Apache-2.0, the Rust default, or GPL for copyleft) | open | | |
-| D2 | Make the code repo public again (needed for crates.io and docs.rs) | open | | |
+| D1 | Licence (dual MIT/Apache-2.0, the Rust default, or GPL for copyleft) | **decided** | `MIT OR Apache-2.0` for the code (LICENSE, LICENSE-MIT, LICENSE-APACHE; `license` in every Cargo.toml) and for the website source (relicensed from GPL-3.0; footer and terms updated) | 10 Dec 2026 |
+| D2 | Make the code repo public again (needed for crates.io and docs.rs) | **decided** (user, 10 Dec): make the code and website repos public. Before that, private details (a third person's name and schedule, home Wi-Fi name, LAN addresses, sudo rule) were removed from current files; their removal from git history awaits the user's choice | | 10 Dec 2026 |
 | D3 | Crate name family (check crates.io availability) | leaning (user) | `numerical-relativity` family ("spacetime" is crowded on crates.io). Free on crates.io as of 10 Dec 2026: `numerical-relativity`, `numerical-relativity-core`, `numerical-relativity-solver`, `numerical-relativity-gpu` (also `nr-solver`). Not yet decided which crate gets which name. | 10 Dec 2026 |
 | D4 | Name of the installable program | open | candidate: `spacetime-pump` | |
 | D5 | Publish on crates.io, or GitHub releases only | open | | |
@@ -172,4 +172,5 @@ Example run files ship in the repo, including the exact files behind every publi
 
 - 10 Dec 2026: created from the outline agreed in conversation. No decisions taken yet.
 - 10 Dec 2026: D3: the user leans towards a `numerical-relativity` name family; names checked free on crates.io. Added section 9 (related crates: autograv, waveformrs).
+- 10 Dec 2026: D1 decided (MIT OR Apache-2.0, code and website); D2 decided (repos public), with a privacy scrub first.
 - 10 Dec 2026: section 9 extended with the "spacetime" search (SpacetimeDB dominates; physics crates are symbolic, analytic-metric or special-relativity only).

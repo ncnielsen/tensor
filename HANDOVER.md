@@ -133,9 +133,9 @@ When the results arrive, report the three tests (ε-scaling, K = 6 levelling, re
 ## 5. Compute: iconia and its time protocol
 
 **iconia** is the RTX 4090 box: Ryzen 9 7950X3D, 128 GB RAM, Ubuntu.
-- `ssh gpu` (alias also `iconia`): HostName <lan-address> (changes with DHCP: scan for port 22 and match the host key), `HostKeyAlias iconia`.
-- If ssh times out, iconia is probably not on the Wi-Fi (<home-wifi>, <lan-address>). Ask the user. If the IP changed, scan the subnet for port 22, verify the key, and edit only `HostName` in `~/.ssh/config`.
-- iconia is **shared with another household member**, who uses it in Windows in the afternoons.
+- `ssh gpu` (alias also `iconia`, `HostKeyAlias iconia` in the laptop's `~/.ssh/config`). The address changes with DHCP: scan the home subnet for port 22 and match the host key. Machine and network details are in the private memory notes (`compute_machines.md`), not in this public repo.
+- If ssh times out, iconia is probably not on the home Wi-Fi. Ask the user. If the IP changed, scan the subnet for port 22, verify the key, and edit only `HostName` in `~/.ssh/config`.
+- iconia is **shared with another household member**, who uses it in Windows in the afternoons (schedule in the private memory note `iconia_time_protocol.md`).
 
 **Time protocol** (memory `iconia_time_protocol.md`):
 - **Fri 11 Dec:** runs may go until about 14:27. Then stop everything, copy results back, and power off: `ssh gpu sudo -n systemctl poweroff` (passwordless, poweroff only). At 20:00, remind the user to log iconia into Linux, then resume.

@@ -125,7 +125,7 @@ bitwise identical results, so runs from either can be mixed.
 ### 5b. Access from the development session
 
 The development laptop logs in with its SSH key (`ssh gpu` or `ssh iconia`, user
-`ncn`, <lan-address>; entry in the laptop's `~/.ssh/config`). Start long runs so
+`<user>`, `<lan-address>`; entry in the laptop's `~/.ssh/config`). Start long runs so
 that the SSH command returns at once and the run survives the session:
 
 ```bash
@@ -184,7 +184,7 @@ for p in $(ps -eo pid,args | grep "[e]xamples/phase_c" | awk '{print $1}'); do k
 15:00 to 20:00: stop everything before 15:00 and shut the machine down so Windows can be
 used; the user logs back into Linux at 20:00. From Saturday 12 December, 24/7 for 14
 days. Shut down over SSH with `ssh gpu sudo -n systemctl poweroff` (allowed without a
-password by `/etc/sudoers.d/<rule>`, which permits only that command).
+password by a sudoers rule in `/etc/sudoers.d/` that permits only that command).
 
 ## 6. Running Phase B (finished; for reference)
 

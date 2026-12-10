@@ -63,7 +63,7 @@ ssh-copy-id <user>@<host>                    # uses ~/.ssh/id_ed25519
 ```
 
 and a `Host gpu` entry in `~/.ssh/config` (host name or IP and user name to be filled
-in). Done on 7 December 2026: `Host iconia gpu`, <lan-address>, user `ncn`; the
+in). Done on 7 December 2026: `Host iconia gpu`, `<lan-address>`, user `<user>`; the
 CPU build gives results bitwise identical to the laptop's and runs about 12× faster
 (see the other document, §5a). CUDA toolkit 12.4 installed on 7 December 2026.
 
