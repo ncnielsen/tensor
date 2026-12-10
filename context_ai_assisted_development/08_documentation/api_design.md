@@ -305,3 +305,33 @@ different letters.
 | `e[3]`, `b[3]` | electric and magnetic field | no common interface; thorn-specific |
 | `StressEnergy` | ρ, S_i, S_ij, S | TmunuBase: `eTtt eTtx … eTzz` (4-tensor; ρ = n^μ n^ν T_μν etc.) |
 | Ψ₄ on spheres | Weyl scalar | WeylScal4: `Psi4r Psi4i`, Multipole |
+
+---
+
+## 9. Progress on branch `api-0.1` (worktree `~/git/tensor-api`)
+
+| Step | Status | Commit |
+|---|---|---|
+| 1. Crate renames | done; 94 stable tests | 824beb1 |
+| 2a. `Matter` trait, Maxwell through it (CPU) | done; bit-identical (GP5/GP6) | b5d2382 |
+| 2b. User matter through the public trait (scalar field, exact wave, order 3.6) | done | b852a8d |
+| 4b. User matter on the GPU (`GpuMatter`, `verify_matter`, `MATTER_NF`) | done; GP13 CPU = GPU = out-of-core bit for bit | bc804f9 |
+| 3. `Simulation` builder + observers + checkpoints | in progress | |
+| 4. GPU evolvers behind the builder | | |
+| 5. Constraint-norm observer, CSV sink with provenance and atomic writes | | |
+| 6. Pump crate on the public API; `nr-run` crate; TOML run files and converter | | |
+| 7. `numerical-relativity-tensor` on stable (finite-difference derivatives) | | |
+| 8. rustdoc, examples, Einstein Toolkit table checked, `cargo publish --dry-run` | | |
+
+**Design refinement found while building step 3.** The GPU crate depends on the core, so the
+core cannot name GPU types. The builder therefore works through an `Evolver` trait, one per
+system and backend:
+- `step`, which advances the state;
+- `sync_host`, which brings the host view up to date on sample steps;
+- Weyl preparation and Ψ₄ sampling on registered spheres;
+- an EM-field accessor for observers.
+
+The core implements `CpuZ4c` (Z4c plus any `Matter`, RK4 or low-storage RK) and `CpuLinear`.
+The GPU crate implements `GpuZ4c`, `GpuZ4cOutOfCore`, `GpuLinear` and `GpuLinearOutOfCore`.
+The user chooses with `.evolver(...)`. Observers always see a `Z4cGrid` view; for the
+linear code that view is the Z4c image.
