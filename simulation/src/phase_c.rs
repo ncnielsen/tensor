@@ -643,7 +643,7 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
             (None, None) => g.weyl_fields(),
         };
         let w: &[f64] = match oc.as_ref() {
-            Some(z) => &z.weyl,
+            Some(z) => z.weyl_fields(),
             None => &w,
         };
         let mut psi4 = |sph: &SphereQuadrature| -> Vec<[f64; 2]> {
@@ -878,7 +878,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
             (None, false) => g.weyl_fields(),
         };
         let w: &[f64] = match ol.as_ref() {
-            Some(o) => &o.weyl,
+            Some(o) => o.weyl_fields(),
             None => &w,
         };
         prof[1] += clock.elapsed().as_secs_f64();

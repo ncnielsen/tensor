@@ -211,6 +211,24 @@ Check the build flags in `running_on_another_machine.md` first. RUSTFLAGS must k
 
 The pass criteria for the resolution series were fixed beforehand, in the results README (last section) and plan v2.77.
 
+
+## 6c. Out-of-core GPU evolution (built 10 Dec evening)
+
+- **What it is:** run-file key `out_of_core = auto | <planes>` (needs `gpu = true`, `integrator = lsrk`). The state lives in pinned host RAM and is streamed through the GPU in x-slabs with halos: 3 planes for stepping, 4 for the linear image pass.
+  - Code: `gpu::OutOfCoreZ4c`, `gpu::OutOfCoreLinear`, the slab kernels in `z4c.cu`/`linear.cu`, and the runner in `phase_c.rs`.
+- **Verified:**
+  - GP10 (Z4c) and GP11 (linear) are bitwise equal to in-core at slab sizes 4, 5, 7 and n.
+  - End-to-end runs give identical CSVs, apart from last-digit noise in CPU-summed columns. Two identical in-core runs show the same noise (non-deterministic rayon sums).
+- **Speed:**
+  - Measured on iconia: GP12, `cargo test -p gpu gpu_out_of_core_throughput -- --ignored`.
+  - The PCIe link is **Gen 3 x16**. Out-of-core reaches ~9.6 GB/s, about 5.5× slower than in-core at n = 201.
+  - Projection at n = 475: ~50 s per step, ~14 h per run.
+- **Next optimisations:** overlap uploads and downloads (duplex, up to 2×), and keep part of the grid resident on the GPU (~1.6×).
+- **Test plan:** the full list was given to the user on 10 Dec. In short:
+  - A2–A5 (integration, linear, checkpoint, speed).
+  - B1–B11 (equal turns K = 3 at baseline rate, K = 4/6 at 1.5×; 2× rate focused; three-resolution series; box test; fourth resolution for Gate C; strongest pumps run to completion; storage outside the ring; σ = 1.6 pulses; N = 8 ring; gyroscope precession).
+  - C12–C15 (gauge key, constraint norms, RMS in the tool, provenance).
+
 ## 7. Recent history (for context)
 
 **Results and plan, 9–10 Dec:**

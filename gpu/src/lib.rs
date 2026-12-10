@@ -772,6 +772,48 @@ pub const SLAB_HALO: usize = 3;
 /// download both. A slab's new u is written back to the host only after the next
 /// slab has uploaded its halo, so every stencil sees the old u. The kernels are
 /// the in-core ones with an x-offset, so a step equals [`GpuZ4c::step_lsrk`] bit for bit.
+/// Page-locked host memory (plain, not write-combined: the host also reads it),
+/// for fast and asynchronous copies to and from the GPU.
+struct Pinned(Option<cudarc::driver::PinnedHostSlice<f64>>);
+
+impl Pinned {
+    fn new(gpu: &Gpu, len: usize) -> Result<Self, String> {
+        let mut p = unsafe { gpu.ctx.alloc_pinned_with_flags::<f64>(len, 0) }.map_err(|e| format!("pinned host memory: {e:?}"))?;
+        {
+            use rayon::prelude::*;
+            p.as_mut_slice().map_err(|e| format!("{e:?}"))?.par_iter_mut().for_each(|x| *x = 0.0);
+        }
+        Ok(Self(Some(p)))
+    }
+    fn empty() -> Self {
+        Self(None)
+    }
+    fn len(&self) -> usize {
+        self.0.as_ref().map_or(0, |p| p.len())
+    }
+    fn as_ref(&self) -> &[f64] {
+        self.0.as_ref().map_or(&[], |p| p.as_slice().expect("pinned memory"))
+    }
+    fn as_mut(&mut self) -> &mut [f64] {
+        match self.0.as_mut() {
+            Some(p) => p.as_mut_slice().expect("pinned memory"),
+            None => &mut [],
+        }
+    }
+}
+
+/// Field-major → point-major into `out`, in parallel.
+fn transpose_to_point_major(src: &[f64], nf: usize, out: &mut [f64]) {
+    use rayon::prelude::*;
+    let npts = src.len() / nf;
+    assert_eq!(out.len(), src.len());
+    out.par_chunks_mut(nf).enumerate().for_each(|(p, row)| {
+        for (f, x) in row.iter_mut().enumerate() {
+            *x = src[f * npts + p];
+        }
+    });
+}
+
 pub struct OutOfCoreZ4c {
     gpu: Gpu,
     n: usize,
@@ -786,10 +828,10 @@ pub struct OutOfCoreZ4c {
     /// NewRad weights over the whole grid (n³ on the GPU).
     w: CudaSlice<f64>,
     /// Host state and work array, field-major.
-    pub u: Vec<f64>,
-    du: Vec<f64>,
+    u: Pinned,
+    du: Pinned,
     /// Host Weyl fields, point-major (12 per point), after [`Self::weyl`].
-    pub weyl: Vec<f64>,
+    weyl: Pinned,
     ubuf: CudaSlice<f64>,
     dubuf: CudaSlice<f64>,
     outbuf: [CudaSlice<f64>; 2],
@@ -817,17 +859,17 @@ impl OutOfCoreZ4c {
         let kpbuf = gpu.stream.alloc_zeros::<f64>(6 * planes * nn).map_err(e)?;
         let wybuf = gpu.stream.alloc_zeros::<f64>(12 * smax * nn).map_err(e)?;
         let w = gpu.stream.alloc_zeros::<f64>(n * nn).map_err(e)?;
-        let u = {
+        let mut u = Pinned::new(&gpu, nf * n * nn)?;
+        {
             use rayon::prelude::*;
             let npts = n * nn;
-            let mut out = vec![0.0; nf * npts];
-            out.par_chunks_mut(npts).enumerate().for_each(|(fi, col)| {
+            u.as_mut().par_chunks_mut(npts).enumerate().for_each(|(fi, col)| {
                 for (p, x) in col.iter_mut().enumerate() {
                     *x = point_major[p * nf + fi];
                 }
             });
-            out
-        };
+        }
+        let du = Pinned::new(&gpu, nf * n * nn)?;
         Ok(Self {
             stage_fn: f[0].clone(),
             update_fn: f[1].clone(),
@@ -840,9 +882,9 @@ impl OutOfCoreZ4c {
             slab,
             radpower: None,
             w,
-            du: vec![0.0; u.len()],
+            du,
             u,
-            weyl: Vec::new(),
+            weyl: Pinned::empty(),
             ubuf,
             dubuf,
             outbuf,
@@ -934,13 +976,13 @@ impl OutOfCoreZ4c {
             for (k, &(sa, sb)) in slabs.iter().enumerate() {
                 let (lo, hi) = (sa.saturating_sub(SLAB_HALO), (sb + SLAB_HALO).min(n));
                 let (ux0, unx, dx0, dnx) = (lo as i32, (hi - lo) as i32, sa as i32, (sb - sa) as i32);
-                Self::upload_planes(&self.gpu, &self.u, &mut self.ubuf, n, nf, lo, hi)?;
+                Self::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf, n, nf, lo, hi)?;
                 // the previous slab's new u can go back now: this slab has its old halo
                 if let Some((pa, pb, pk)) = pending.take() {
-                    Self::download_planes(&self.gpu, &self.outbuf[pk], &mut self.u, n, nf, pa, pb)?;
+                    Self::download_planes(&self.gpu, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
                 }
                 if *a != 0.0 {
-                    Self::upload_planes(&self.gpu, &self.du, &mut self.dubuf, n, nf, sa, sb)?;
+                    Self::upload_planes(&self.gpu, self.du.as_ref(), &mut self.dubuf, n, nf, sa, sb)?;
                 }
                 let npd = (sb - sa) * nn;
                 let mut l = self.gpu.stream.launch_builder(&self.stage_fn);
@@ -953,11 +995,11 @@ impl OutOfCoreZ4c {
                 let mut l = self.gpu.stream.launch_builder(&self.update_fn);
                 l.arg(&self.ubuf).arg(&ux0).arg(&unx).arg(&self.dubuf).arg(&mut self.outbuf[ob]).arg(&dx0).arg(&dnx).arg(&ni).arg(&nfi).arg(b);
                 unsafe { l.launch(blocks(npd * nf)) }.map_err(e)?;
-                Self::download_planes(&self.gpu, &self.dubuf, &mut self.du, n, nf, sa, sb)?;
+                Self::download_planes(&self.gpu, &self.dubuf, self.du.as_mut(), n, nf, sa, sb)?;
                 pending = Some((sa, sb, ob));
             }
             if let Some((pa, pb, pk)) = pending.take() {
-                Self::download_planes(&self.gpu, &self.outbuf[pk], &mut self.u, n, nf, pa, pb)?;
+                Self::download_planes(&self.gpu, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
             }
         }
         Ok(())
@@ -969,13 +1011,13 @@ impl OutOfCoreZ4c {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let (n, nn) = (self.n, self.n * self.n);
         if self.weyl.len() != 12 * n * nn {
-            self.weyl = vec![0.0; 12 * n * nn];
+            self.weyl = Pinned::new(&self.gpu, 12 * n * nn)?;
         }
         let ni = n as i32;
         let (lo_i, hi_i) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
         for (sa, sb) in self.slabs() {
             let (lo, hi) = (sa.saturating_sub(SLAB_HALO), (sb + SLAB_HALO).min(n));
-            Self::upload_planes(&self.gpu, &self.u, &mut self.ubuf, n, self.nf, lo, hi)?;
+            Self::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf, n, self.nf, lo, hi)?;
             let (ux0, unx, dx0, dnx) = (lo as i32, (hi - lo) as i32, sa as i32, (sb - sa) as i32);
             let mut l = self.gpu.stream.launch_builder(&self.kphys_fn);
             l.arg(&self.ubuf).arg(&mut self.kpbuf).arg(&ni).arg(&unx);
@@ -984,9 +1026,14 @@ impl OutOfCoreZ4c {
             l.arg(&self.ubuf).arg(&self.kpbuf).arg(&ux0).arg(&unx).arg(&mut self.wybuf).arg(&dx0).arg(&dnx).arg(&ni).arg(&lo_i).arg(&hi_i).arg(&self.h);
             unsafe { l.launch(LaunchConfig { grid_dim: (((sb - sa) * nn).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
             let s = self.wybuf.slice(0..12 * (sb - sa) * nn);
-            self.gpu.stream.memcpy_dtoh(&s, &mut self.weyl[12 * sa * nn..12 * sb * nn]).map_err(e)?;
+            self.gpu.stream.memcpy_dtoh(&s, &mut self.weyl.as_mut()[12 * sa * nn..12 * sb * nn]).map_err(e)?;
         }
         self.gpu.stream.synchronize().map_err(e)
+    }
+
+    /// The Weyl fields of the last [`Self::weyl`], point-major (12 per point).
+    pub fn weyl_fields(&self) -> &[f64] {
+        self.weyl.as_ref()
     }
 
     /// The evolved fields, point-major (as `Z4cGrid::raw`).
@@ -994,7 +1041,7 @@ impl OutOfCoreZ4c {
         use rayon::prelude::*;
         let (nf, npts) = (self.nf, self.n * self.n * self.n);
         assert_eq!(out.len(), self.u.len());
-        let u = &self.u;
+        let u = self.u.as_ref();
         out.par_chunks_mut(nf).enumerate().for_each(|(p, row)| {
             for (f, x) in row.iter_mut().enumerate() {
                 *x = u[f * npts + p];
@@ -1047,12 +1094,12 @@ pub struct OutOfCoreLinear {
     weyl_fn: CudaFunction,
     w: CudaSlice<f64>,
     /// Host state and work array, field-major (26 fields).
-    pub u: Vec<f64>,
-    du: Vec<f64>,
+    u: Pinned,
+    du: Pinned,
     /// Weyl fields of the image, point-major (12 per point), after [`Self::image_and_weyl`].
-    pub weyl: Vec<f64>,
+    weyl: Pinned,
     /// The Z4c image, field-major (22 fields), after `image_and_weyl(true)`.
-    pub image: Vec<f64>,
+    image: Pinned,
     ubuf: CudaSlice<f64>,
     dubuf: CudaSlice<f64>,
     outbuf: [CudaSlice<f64>; 2],
@@ -1075,6 +1122,9 @@ impl OutOfCoreLinear {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let planes = smax + 2 * LIN_IMAGE_HALO;
         let zf = solver::z4c::Z4C_FIELDS;
+        let mut u = Pinned::new(&gpu, nf * n * nn)?;
+        u.as_mut().copy_from_slice(&to_field_major(point_major, nf));
+        let du = Pinned::new(&gpu, nf * n * nn)?;
         Ok(Self {
             ubuf: gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?,
             dubuf: gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?,
@@ -1094,10 +1144,10 @@ impl OutOfCoreLinear {
             h,
             slab,
             newrad: false,
-            u: to_field_major(point_major, nf),
-            du: vec![0.0; point_major.len()],
-            weyl: Vec::new(),
-            image: Vec::new(),
+            u,
+            du,
+            weyl: Pinned::empty(),
+            image: Pinned::empty(),
         })
     }
 
@@ -1142,12 +1192,12 @@ impl OutOfCoreLinear {
             for (k, &(sa, sb)) in slabs.iter().enumerate() {
                 let (lo, hi) = (sa.saturating_sub(SLAB_HALO), (sb + SLAB_HALO).min(n));
                 let (ux0, unx, dx0, dnx) = (lo as i32, (hi - lo) as i32, sa as i32, (sb - sa) as i32);
-                OutOfCoreZ4c::upload_planes(&self.gpu, &self.u, &mut self.ubuf, n, nf, lo, hi)?;
+                OutOfCoreZ4c::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf, n, nf, lo, hi)?;
                 if let Some((pa, pb, pk)) = pending.take() {
-                    OutOfCoreZ4c::download_planes(&self.gpu, &self.outbuf[pk], &mut self.u, n, nf, pa, pb)?;
+                    OutOfCoreZ4c::download_planes(&self.gpu, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
                 }
                 if *a != 0.0 {
-                    OutOfCoreZ4c::upload_planes(&self.gpu, &self.du, &mut self.dubuf, n, nf, sa, sb)?;
+                    OutOfCoreZ4c::upload_planes(&self.gpu, self.du.as_ref(), &mut self.dubuf, n, nf, sa, sb)?;
                 }
                 let npd = (sb - sa) * nn;
                 let mut l = self.gpu.stream.launch_builder(&self.stage_fn);
@@ -1158,11 +1208,11 @@ impl OutOfCoreLinear {
                 let mut l = self.gpu.stream.launch_builder(&self.update_fn);
                 l.arg(&self.ubuf).arg(&ux0).arg(&unx).arg(&self.dubuf).arg(&mut self.outbuf[ob]).arg(&dx0).arg(&dnx).arg(&ni).arg(&nfi).arg(b);
                 unsafe { l.launch(blocks(npd * nf)) }.map_err(e)?;
-                OutOfCoreZ4c::download_planes(&self.gpu, &self.dubuf, &mut self.du, n, nf, sa, sb)?;
+                OutOfCoreZ4c::download_planes(&self.gpu, &self.dubuf, self.du.as_mut(), n, nf, sa, sb)?;
                 pending = Some((sa, sb, ob));
             }
             if let Some((pa, pb, pk)) = pending.take() {
-                OutOfCoreZ4c::download_planes(&self.gpu, &self.outbuf[pk], &mut self.u, n, nf, pa, pb)?;
+                OutOfCoreZ4c::download_planes(&self.gpu, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
             }
         }
         Ok(())
@@ -1174,17 +1224,17 @@ impl OutOfCoreLinear {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let (n, nn, zf) = (self.n, self.n * self.n, solver::z4c::Z4C_FIELDS);
         if self.weyl.len() != 12 * n * nn {
-            self.weyl = vec![0.0; 12 * n * nn];
+            self.weyl = Pinned::new(&self.gpu, 12 * n * nn)?;
         }
         if with_image && self.image.len() != zf * n * nn {
-            self.image = vec![0.0; zf * n * nn];
+            self.image = Pinned::new(&self.gpu, zf * n * nn)?;
         }
         let ni = n as i32;
         let (lo_i, hi_i) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
         for (sa, sb) in self.slabs() {
             let (lo, hi) = (sa.saturating_sub(LIN_IMAGE_HALO), (sb + LIN_IMAGE_HALO).min(n));
             let unx = hi - lo;
-            OutOfCoreZ4c::upload_planes(&self.gpu, &self.u, &mut self.ubuf, n, LIN_NF, lo, hi)?;
+            OutOfCoreZ4c::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf, n, LIN_NF, lo, hi)?;
             let (x0, nxl) = (lo as i32, unx as i32);
             let mut l = self.gpu.stream.launch_builder(&self.image_fn);
             l.arg(&self.ubuf).arg(&mut self.zbuf).arg(&x0).arg(&nxl).arg(&ni).arg(&self.h);
@@ -1203,28 +1253,33 @@ impl OutOfCoreLinear {
             l.arg(&self.zbuf).arg(&self.kpbuf).arg(&x0).arg(&nxl).arg(&mut self.wybuf).arg(&dx0).arg(&dnx).arg(&ni).arg(&lo_i).arg(&hi_i).arg(&self.h);
             unsafe { l.launch(LaunchConfig { grid_dim: (((sb - sa) * nn).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
             let s = self.wybuf.slice(0..12 * (sb - sa) * nn);
-            self.gpu.stream.memcpy_dtoh(&s, &mut self.weyl[12 * sa * nn..12 * sb * nn]).map_err(e)?;
+            self.gpu.stream.memcpy_dtoh(&s, &mut self.weyl.as_mut()[12 * sa * nn..12 * sb * nn]).map_err(e)?;
             if with_image {
                 let npts = n * nn;
                 for f in 0..zf {
                     let off = f * unx * nn + (sa - lo) * nn;
                     let s = self.zbuf.slice(off..off + (sb - sa) * nn);
-                    self.gpu.stream.memcpy_dtoh(&s, &mut self.image[f * npts + sa * nn..f * npts + sb * nn]).map_err(e)?;
+                    self.gpu.stream.memcpy_dtoh(&s, &mut self.image.as_mut()[f * npts + sa * nn..f * npts + sb * nn]).map_err(e)?;
                 }
             }
         }
         self.gpu.stream.synchronize().map_err(e)
     }
 
+    /// The Weyl fields of the last [`Self::image_and_weyl`], point-major (12 per point).
+    pub fn weyl_fields(&self) -> &[f64] {
+        self.weyl.as_ref()
+    }
+
     /// The linear fields, point-major (as `LinearGrid::raw`).
     pub fn download_state(&self, out: &mut [f64]) -> Result<(), String> {
-        out.copy_from_slice(&to_point_major(&self.u, LIN_NF));
+        transpose_to_point_major(self.u.as_ref(), LIN_NF, out);
         Ok(())
     }
 
     /// The Z4c image, point-major (as `Z4cGrid::raw`), after `image_and_weyl(true)`.
     pub fn download_image(&self, out: &mut [f64]) -> Result<(), String> {
-        out.copy_from_slice(&to_point_major(&self.image, solver::z4c::Z4C_FIELDS));
+        transpose_to_point_major(self.image.as_ref(), solver::z4c::Z4C_FIELDS, out);
         Ok(())
     }
 }
@@ -1573,10 +1628,61 @@ mod z4c_tests {
             let ndiff = want.iter().zip(&got).filter(|(a, b)| a != b).count();
             let (d, sc) = max_diff(&want, &got);
             oc.weyl().unwrap();
-            let wdiff = wy_want.iter().zip(&oc.weyl).filter(|(a, b)| a != b).count();
+            let wdiff = wy_want.iter().zip(oc.weyl_fields()).filter(|(a, b)| a != b).count();
             println!("GP10 out-of-core, slab {slab} ({} slabs), {steps} steps: {ndiff} of {} values differ (max |Δ| {d:.1e}, scale {sc:.1e}); Weyl: {wdiff} differ", oc.slabs().len(), want.len());
             assert_eq!(ndiff, 0, "out-of-core state differs (slab {slab})");
             assert_eq!(wdiff, 0, "out-of-core Weyl differs (slab {slab})");
+        }
+    }
+
+    /// GP12 (run with --ignored): out-of-core throughput against in-core, n = 201,
+    /// Einstein–Maxwell (28 fields), for several slab thicknesses.
+    #[test]
+    #[ignore]
+    fn gpu_out_of_core_throughput() {
+        if !gpu_available() {
+            return;
+        }
+        let (n, h) = (201, 0.11);
+        let st = Z4C_FIELDS + 6;
+        let npts = n * n * n;
+        // a smooth state: flat metric plus small waves (only speed is measured)
+        let mut data = vec![0.0; npts * st];
+        for p in 0..npts {
+            let row = &mut data[p * st..(p + 1) * st];
+            row[0] = 1.0;
+            row[1] = 1.0;
+            row[4] = 1.0;
+            row[6] = 1.0;
+            row[18] = 1.0;
+            row[22] = 1e-3 * ((p % 97) as f64 / 97.0);
+        }
+        let p = Z4cParams::default();
+        let dt = 0.25 * h;
+        let steps = 3;
+        let mut gz = GpuZ4c::with_storage(n, h, st, &data, Storage::LowStorage).unwrap();
+        gz.step_lsrk(dt, &p, 0.1).unwrap();
+        gz.synchronize().unwrap();
+        let t = std::time::Instant::now();
+        for _ in 0..steps {
+            gz.step_lsrk(dt, &p, 0.1).unwrap();
+        }
+        gz.synchronize().unwrap();
+        let t_in = t.elapsed().as_secs_f64() / steps as f64;
+        println!("GP12 in-core LSRK, n = {n} ({:.1} M points, 28 fields): {t_in:.3} s per step", npts as f64 / 1e6);
+        drop(gz);
+        for slab in [16, 40, 100] {
+            let mut oc = OutOfCoreZ4c::new(n, h, st, &data, slab).unwrap();
+            let t = std::time::Instant::now();
+            for _ in 0..steps {
+                oc.step_lsrk(dt, &p, 0.1).unwrap();
+            }
+            let t_oc = t.elapsed().as_secs_f64() / steps as f64;
+            let t = std::time::Instant::now();
+            oc.weyl().unwrap();
+            let t_w = t.elapsed().as_secs_f64();
+            let gb = 8.0 * (st * npts) as f64 * 20.0 / 1e9;
+            println!("GP12 out-of-core, slab {slab}: {t_oc:.3} s per step ({:.1}× in-core; ~{gb:.0} GB moved, {:.1} GB/s), Weyl pass {t_w:.3} s", t_oc / t_in, gb / t_oc);
         }
     }
 
@@ -1937,7 +2043,7 @@ mod linear_tests {
             let (sd, id, wd) = (
                 want.iter().zip(&got).filter(|(a, b)| a != b).count(),
                 img_want.iter().zip(&img).filter(|(a, b)| a != b).count(),
-                wy_want.iter().zip(&oc.weyl).filter(|(a, b)| a != b).count(),
+                wy_want.iter().zip(oc.weyl_fields()).filter(|(a, b)| a != b).count(),
             );
             let nz = wy_want.iter().filter(|v| **v != 0.0).count();
             println!("GP11 linear out-of-core, slab {slab} ({} slabs), {steps} steps: state {sd} of {} differ, image {id} of {} differ, Weyl {wd} of {} differ ({nz} non-zero)", oc.slabs().len(), want.len(), img.len(), wy_want.len());
