@@ -33,6 +33,7 @@ Where this document and the code disagree, the code wins. Tell the user if you f
 | Results and the running analysis log | `simulation/results/phase_d/` (`README.md` = findings so far, `summary.csv`, `ffi_summary.csv`, per-run CSVs) |
 | Analysis tools | `simulation/tools/phase_d_ladder.py` (main), `compare_integrators.py`, `machine_figures.py` |
 | Research plan (LaTeX, now v2.79) | `context_ai_assisted_development/08_documentation/spacetime_tornado_plan.tex` (+ `.pdf`) |
+| Plan for releasing the code (living; update its decisions log when the user decides names, licence etc.) | `context_ai_assisted_development/08_documentation/distribution_plan.md` |
 | Running on iconia: build, queues, stop/resume | `context_ai_assisted_development/08_documentation/running_on_another_machine.md` |
 | GPU machine and port notes | `context_ai_assisted_development/08_documentation/gpu_machine_and_port.md` |
 | Website source (plain HTML, no build) | `/home/ncn/git/NumericalSolutionWWW` (`HowToDeploy.txt`, logo generator `logo/src/make_logo.py`) |

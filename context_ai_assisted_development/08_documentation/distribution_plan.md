@@ -1,0 +1,151 @@
+# Distribution plan: packaging, documentation and versioning of the Rust code
+
+**Status:** planning only, nothing implemented yet. Living document: update the decisions
+log (section 1) whenever the user supplies a decision. Created 10 Dec 2026; last updated
+10 Dec 2026.
+
+**Goal:** other people can install the code and run their own simulations: the pump
+experiments, or their own source configurations. That needs a documented, versioned and
+citable release in the Rust ecosystem, with the user guide on numericalsolution.com.
+
+---
+
+## 1. Decisions log
+
+Fill these in as the user decides; each one unblocks the steps that name it.
+
+| # | Decision | Status | Value | Date |
+|---|---|---|---|---|
+| D1 | Licence (dual MIT/Apache-2.0, the Rust default, or GPL for copyleft) | open | | |
+| D2 | Make the code repo public again (needed for crates.io and docs.rs) | open | | |
+| D3 | Crate name family (check crates.io availability) | open | candidates: `spacetime-tensor`, `spacetime-solver`, `spacetime-gpu`, `spacetime-pump` | |
+| D4 | Name of the installable program | open | candidate: `spacetime-pump` | |
+| D5 | Publish on crates.io, or GitHub releases only | open | | |
+| D6 | API docs on docs.rs, or self-hosted under `/docs/api/` | open | depends on D5 | |
+| D7 | Citation: Zenodo DOI per release | open | | |
+| D8 | Keep the autodiff (Enzyme) path, isolate it, or drop it | open | | |
+| D9 | Retire the legacy ADM evolution and Newton code, or keep them behind a feature | open | | |
+
+---
+
+## 2. Facts that shape the plan (checked 10 Dec 2026)
+
+- **Workspace:** four crates, all `0.1.0`, edition 2024: `tensor-core`, `solver`, `simulation`, `gpu`.
+  - The names are generic and most likely taken on crates.io (D3).
+- **Missing files:** no `LICENSE` and no root `README` in the code repo.
+- **Toolchain:** `rust-toolchain.toml` says `nightly` with no date (review H4). `.cargo/config.toml` sets `-Zautodiff=Enable` for the whole workspace.
+- **Autodiff (Enzyme) is not needed for production.** It is used only in `tensor-core` (christoffel, curvature, covariant, deriv) and in the legacy `solver` ADM/Newton path (`residual.rs`, `newton.rs`).
+  - Production uses plain finite differences: Z4c, Maxwell, the linear code, initial data, the pump, the GPU and out-of-core code.
+  - So the default build can very likely run on stable Rust. To verify: build with autodiff gated off.
+- **GPU:**
+  - `cudarc` with `dynamic-loading` and runtime NVRTC compilation. Building needs no CUDA; running on a GPU needs the NVIDIA driver and the NVRTC library.
+  - Without a GPU, `gpu = false` uses the CPU path.
+- **Out-of-core:** pinned host RAM, about 770 bytes per grid point. Document the host-memory limit.
+- **Legacy code:** ADM evolution (`grid.rs`, `adm.rs`), Newton and residual code, used only by a benchmark and one cross-check test (review B9).
+- **Entry point:** runs are driven by `simulation/examples/phase_d.rs` with run files. There is no installable binary yet.
+- **Outputs:**
+  - Results go to the fixed path `simulation/results/phase_d/`.
+  - CSV columns are documented in the plan's notation table and the results README.
+  - There is no format version in run files or CSVs, and no commit hash in outputs (review C6).
+
+---
+
+## 3. Packaging
+
+1. **Crates.** Rename (D3) and publish separately:
+   - tensor algebra;
+   - solver (Z4c, Maxwell, linear code, initial data, measurements);
+   - GPU backend;
+   - simulation (pump, runner, analysis glue).
+
+   Use `version.workspace = true` so all crates share one version.
+2. **Installable program:** turn `examples/phase_d.rs` into a `[[bin]]` (D4).
+   - Usage: `cargo install <name>`, then `<name> run.run`, with `--check`, `--out <dir>`.
+   - Replace the fixed results path with an option.
+3. **Feature flags:**
+   - `autodiff`: off by default. Needs the dated nightly plus Enzyme (D8).
+   - `cuda`: on by default. dynamic-loading, so no CUDA is needed to build.
+   - `legacy-adm`: off, or removed (D9).
+4. **Toolchains:**
+   - Declare `rust-version` (MSRV) for the stable default build.
+   - Pin a dated nightly only for `autodiff`. Document the hand-added Enzyme library: where it comes from and how to install it.
+   - Move `-Zautodiff=Enable` out of the global `.cargo/config.toml`, so stable builds work.
+5. **Cargo metadata:** description, repository, homepage (numericalsolution.com), documentation URL, keywords, categories, `readme`, `license` (D1), and `[package.metadata.docs.rs]` naming the features that docs.rs should build.
+
+---
+
+## 4. Versioning and reproducibility
+
+1. **SemVer 0.x** until the API settles. Breaking changes bump the minor version while below 1.0.
+2. **CHANGELOG.md** ("Keep a Changelog" format); git tags `vX.Y.Z`; release automation with `release-plz` or `cargo-release`.
+3. **Version the file formats, not only the code:**
+   - run files get a `format = 1` key, with the parser refusing unknown future formats;
+   - result CSVs get a schema version in the header;
+   - checkpoints store the run-file text or a hash and refuse a mismatch (review C3).
+4. **Provenance in every output** (review C6): crate version, git commit and the full run-file text, written next to each CSV.
+5. **Determinism** (review B7): deterministic parallel sums, so the same run file gives the same CSV on any thread count. Plus atomic writes (C1, C2).
+6. **Citation:** `CITATION.cff` in the repo and a Zenodo DOI per release (D7). The website and plan cite the exact version behind each published result.
+
+---
+
+## 5. Documentation: three layers, one source
+
+1. **API reference (rustdoc).**
+   - Crate-level overviews, examples as doctests, and `#![warn(missing_docs)]` on public items.
+   - Built automatically on docs.rs for published crates (D6). This requires the default features to build on stable.
+2. **User guide (mdBook)**, in the repo under `docs/`:
+   - Installation (CPU; GPU requirements; host memory for out-of-core).
+   - First run: a commented run file, step by step.
+   - Run-file reference: every key, ideally generated from the parser so it cannot drift.
+   - Output reference: every CSV column, with units (from the plan's notation table).
+   - Analysis tools: `phase_d_ladder.py` and friends.
+   - GPU and out-of-core: when to use them, memory, speed.
+   - Reproducing the plan's results: run files for each published figure or table.
+   - Validation: the test suite and what each test guarantees (bit-for-bit GPU tests, convergence tests, physics checks).
+   - Extending: your own source configuration, new measurements.
+3. **Background:** the research plan PDF and a short physics primer, linked rather than duplicated.
+
+Example run files ship in the repo, including the exact files behind every published result.
+
+---
+
+## 6. Website integration
+
+- **User guide:** built from `docs/` to static HTML and deployed to `numericalsolution.com/docs/` with the same S3 upload and CloudFront invalidation as the site (`HowToDeploy.txt`), styled with the site's CSS.
+  - Versioned paths: `/docs/v0.1/` and so on, with `/docs/latest/` pointing to the newest release.
+- **API reference:** on docs.rs, linked from the guide (D6). Otherwise self-hosted rustdoc under `/docs/api/`.
+- **`software.html`** becomes the landing page: what the code does, "Get started", links to the guide, the API, the crates and the citation.
+- **Source of truth:** always the repo. The website only receives built output.
+
+---
+
+## 7. Quality gates before the first release
+
+- **CI** (GitHub Actions): `cargo fmt --check`, `clippy -D warnings`, and tests on stable with default features.
+  - The GPU tests (GP1–GP12 and the out-of-core runner test) need CUDA. Either run them on iconia as a self-hosted runner, or document them as a mandatory release-time check.
+- **Fixes from the 10 Dec project review** that matter to outside users:
+  - B7: deterministic sums.
+  - C1–C3, C5, C6: provenance, atomic writes, checkpoint configuration, parse-before-run, commit hash.
+  - D3, D5: correct analysis-tool output.
+  - E5: tests that cannot fail.
+  - H3: stale context docs.
+  - H5: remove LAN addresses, the user name and the sudoers detail from tracked docs.
+- A root `README.md` (what it is, install, first run, links), plus `LICENSE` and `CITATION.cff`.
+
+---
+
+## 8. Order of work and rough effort
+
+| Step | Content | Needs | Effort |
+|---|---|---|---|
+| 1 | Decisions D1–D9 | user | — |
+| 2 | Stable default build: gate autodiff, `cuda` feature, retire or isolate the legacy code | D8, D9 | 1–2 sessions |
+| 3 | Installable binary, output-directory option, file-format versions, provenance, determinism, atomic writes | — | 1–2 sessions |
+| 4 | README, mdBook user guide, rustdoc coverage, CI | D1 | the largest part, mostly writing |
+| 5 | Release 0.1.0: crates.io, docs.rs, guide deployed to the website, Zenodo DOI | D2–D7 | a few hours |
+
+---
+
+## 9. Change log of this document
+
+- 10 Dec 2026: created from the outline agreed in conversation. No decisions taken yet.
