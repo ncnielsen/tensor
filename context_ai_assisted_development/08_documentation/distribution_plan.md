@@ -24,7 +24,7 @@ Fill these in as the user decides; each one unblocks the steps that name it.
 | D6 | API docs on docs.rs, or self-hosted under `/docs/api/` | open | depends on D5 | |
 | D7 | Citation: Zenodo DOI per release | open | | |
 | D8 | Keep the autodiff (Enzyme) path, isolate it, or drop it | open | | |
-| D9 | Retire the legacy ADM evolution and Newton code, or keep them behind a feature | open | | |
+| D9 | Retire the legacy ADM evolution and Newton code, or keep them behind a feature | done (isolated) | Moved to an unpublished workspace crate `legacy` (publish = false), with the Z4c-vs-ADM cross-check and the benchmark. `solver` no longer depends on `tensor-core` | 10 Dec 2026 |
 
 ---
 
@@ -173,6 +173,7 @@ Example run files ship in the repo, including the exact files behind every publi
 
 - 10 Dec 2026: created from the outline agreed in conversation. No decisions taken yet.
 - 10 Dec 2026: D3: the user leans towards a `numerical-relativity` name family; names checked free on crates.io. Added section 9 (related crates: autograv, waveformrs).
+- 10 Dec 2026: publishing prep, step 2 done. Stable default build (94 tests on stable 1.92). `legacy` crate split off (nightly: tensor-core + legacy, 102 tests). Workspace metadata and path-dependency versions added; results excluded from the simulation package. `cargo publish --dry-run`: solver and gpu package and verify; simulation fails because `gpu` is an existing, unrelated crate on crates.io. **Blocked on D3 (names).**
 - 10 Dec 2026: website repositioned; both repos made public (code history rewritten to remove private details first).
 - 10 Dec 2026: D1 decided (MIT OR Apache-2.0, code and website); D2 decided (repos public), with a privacy scrub first.
 - 10 Dec 2026: section 9 extended with the "spacetime" search (SpacetimeDB dominates; physics crates are symbolic, analytic-metric or special-relativity only).
