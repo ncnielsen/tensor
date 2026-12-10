@@ -1,6 +1,6 @@
 # API design for release 0.1 (draft for review)
 
-**Status:** draft, 10 Dec 2026. Waiting for the user's review; no code has changed yet.
+**Status:** reviewed 10 Dec 2026. The user answered the open questions (section 7), and implementation may start on branch `api-0.1`.
 **Scope:** the public API of the `numerical-relativity` crates before their first release.
 
 The numerics (stencils, Z4c and Maxwell right-hand sides, constraint solver, GPU kernels,
@@ -25,8 +25,8 @@ same CSV as today's runner, bit for bit.
 6. The pump experiments become an ordinary user of this API, in their own crate. That
    proves the API is general.
 
-**Not in 0.1** (roadmap): mesh refinement, several GPUs or MPI, black holes, HDF5 output
-(possibly 0.2), and user-written GPU kernels (user-defined physics runs on the CPU only).
+**Not in 0.1** (roadmap): mesh refinement, several GPUs or MPI, black holes, and HDF5 output
+(0.2, decided). **User-defined physics must run on the GPU in 0.1** (decided); see 3.3.
 
 ---
 
@@ -36,7 +36,8 @@ same CSV as today's runner, bit for bit.
 |---|---|---|---|
 | `numerical-relativity` | `solver` | grid, state, systems (Z4c, Maxwell, linearised gravity), initial data, gauges, boundaries, integrators, observers, the `Simulation` builder, CPU backend | stable |
 | `numerical-relativity-gpu` | `gpu` | CUDA backend (in-core, low-storage, out-of-core) for the built-in systems; plugs into `Simulation` | stable (CUDA at run time) |
-| `numerical-relativity-pump` | `simulation` | light pulses, pump trains, the pump-experiment presets, run files, the program `nr-run` | stable |
+| `numerical-relativity-pump` | `simulation` | light pulses, pump trains, the pump-experiment presets, the pump sections of run files | stable |
+| `nr-run` | `phase_d` example | the program: reads TOML run files, runs queues, converts old run files (own crate, decided) | stable |
 | `numerical-relativity-tensor` | `tensor-core` | tensor algebra and curvature; derivatives analytic or finite-difference by default, Enzyme via the `autodiff` feature | stable (feature: nightly + Enzyme) |
 | `legacy` | — | earlier ADM evolution, Newton solver, Enzyme residuals | nightly, **not published** |
 
@@ -113,8 +114,26 @@ Built-ins:
 - `NoMatter`.
 - `LinearGravity`: Maxwell plus linearised gravity in Lorenz gauge, the linear partner.
 
-User-defined `Matter` (a scalar field, say) runs on the CPU backend. The GPU backend
-reports `Unsupported` for systems it has no kernels for, at build time and not mid-run.
+**User-defined physics on the GPU (decided: required in 0.1).** The GPU code compiles its
+CUDA source at run time (NVRTC), so user code can be spliced in. A `Matter` (or `System`)
+may provide a GPU part:
+
+```rust
+pub trait GpuMatter: Matter {
+    /// CUDA C device functions with a fixed, documented signature:
+    ///   __device__ void matter_stress_energy(const MatterPoint* m, StressEnergy* out);
+    ///   __device__ void matter_rhs(const MatterPoint* m, const Derivs* d, double* out);
+    /// where MatterPoint gives the matter fields, the 3-metric, lapse, shift and extrinsic
+    /// curvature at the point, and Derivs their first and second derivatives.
+    fn cuda_source(&self) -> &str;
+}
+```
+
+- **How it runs:** the backend inserts that source into the Z4c kernel, compiled with `--fmad=false` as today, and sizes the state for the extra fields. In-core and out-of-core work unchanged, because the slab code is already generic in the number of fields.
+- **Verification is part of the API.** `numerical_relativity::gpu::verify_matter(&matter, &state)` evaluates the right-hand side once on the CPU (the Rust implementation) and once on the GPU (the CUDA source), and reports the largest difference. This is the check that our own GPU tests GP3–GP11 apply to the built-in physics. The docs ask users to run it in their tests.
+- **The cost:** users write their physics twice, in Rust for the CPU and in CUDA C for the GPU. A code generator that writes both from one description (as the Einstein Toolkit's Kranc and NRPy+ do) is on the roadmap for 0.2+.
+- **The fixed 28-field limit goes:** the GPU kernels take the field count as a parameter, so matter can bring any number of fields.
+- A `Matter` without a GPU part still runs on the CPU. On the GPU backend it is refused when the simulation is built, never mid-run.
 
 ### 3.4 Gauge, boundary, integrator
 
@@ -210,10 +229,11 @@ this backend, GPU (driver or memory), initial data did not converge, I/O, and a 
 - **`numerical-relativity-pump`:** `WavePacket`, `PumpProtocol`, `Focus` and `train_fields`
   as today, plus `PumpExperiment` (nonlinear run, linear partner, ladder bookkeeping). It
   is built only on the public API of `numerical-relativity`.
-- **Run files move to TOML** with `format = 1`, in sections `[pump]`, `[grid]`, `[gauge]`,
+- **Run files move to TOML** (decided) with `format = 1`, in sections `[pump]`, `[grid]`, `[gauge]`,
   `[observe]`, `[run]`. Each section maps one to one onto the builder. `nr-run` also reads
   today's `key = value` files (format 0) and can convert them (`nr-run convert`), so all
   existing run files and results stay reproducible.
+- **`nr-run` is its own crate** (decided; the name is free on crates.io). It depends on `numerical-relativity`, `-gpu` and `-pump`.
 - **`nr-run` commands:** `run <file>…` (resumable queue, lock, `--out <dir>`), `check
   <file>…` (parse everything first, report extents and memory), `convert <file>…`.
 
@@ -249,18 +269,39 @@ this backend, GPU (driver or memory), initial data did not converge, I/O, and a 
   6. Pump crate and `nr-run`, TOML run files and the converter.
   7. `numerical-relativity-tensor` with finite-difference derivatives.
   8. rustdoc for the whole public API, examples, then `cargo publish --dry-run`.
-- **Estimate:** 3–5 sessions. Step 3's bitwise regression is the gate: nothing merges
+- **Step 4b:** user-defined `GpuMatter`: splice the CUDA source in, make the field count dynamic, add `verify_matter`. Test with a massless scalar field written as user code, with CPU and GPU agreeing to round-off, out-of-core included.
+- **Estimate:** 4–7 sessions (the GPU support for user physics adds about two). Step 3's bitwise regression is the gate: nothing merges
   without it.
 
 ---
 
-## 7. Open questions for review
+## 7. Decisions on the open questions (user, 10 Dec 2026)
 
-1. **Run files:** TOML (proposed: standard, typed, sections), or keep `key = value`?
-2. **HDF5 output:** in 0.1 (adds a C library dependency) or 0.2 (proposed)?
-3. **User-defined physics on the GPU:** is CPU-only acceptable for 0.1 (proposed)?
-4. **Field naming:** Rust-style names (`gamma_t`, `a_t`, `khat`), with a table in the docs
-   mapping them to Cactus `ADMBase` names (`gxx`, `kxx`, `alp`, `betax`) for readers coming
-   from the Einstein Toolkit (proposed)?
-5. **Where `nr-run` lives:** in the pump crate (proposed for 0.1), or as a separate CLI
-   crate once non-pump presets exist?
+1. **Run files: TOML**, with `format = 1`. Old `key = value` files are read as format 0 and can be converted.
+2. **HDF5: 0.2.** 0.1 writes CSV.
+3. **User-defined physics on the GPU: required in 0.1.** Users supply CUDA C device functions alongside the Rust implementation, with a built-in CPU-vs-GPU verification (section 3.3).
+4. **Field names: Rust style**, with a table mapping them to Einstein Toolkit names (section 8).
+5. **`nr-run` in its own crate.**
+
+## 8. Field names and their Einstein Toolkit counterparts
+
+Draft mapping, to be checked against the Einstein Toolkit documentation before release.
+ADMBase holds the physical 3+1 variables shared by all thorns. The conformal variables are
+those of the McLachlan thorns (ML_BSSN / ML_CCZ4), which use the same decomposition with
+different letters.
+
+| Ours (Rust) | Meaning | Einstein Toolkit |
+|---|---|---|
+| `chi` | conformal factor χ = (det γ)^(−1/3) | ML: `phi` (or `W`, depending on `conformalMethod`; a different power of det γ) |
+| `gamma_t[6]` | conformal metric γ̃_ij | ML: `gt11 gt12 gt13 gt22 gt23 gt33` |
+| `khat` | K̂ = K − 2Θ | ML_BSSN: `trK` (BSSN has no Θ); ML_CCZ4: `trK` with `Theta` separate |
+| `a_t[6]` | trace-free conformal extrinsic curvature Ã_ij | ML: `At11 … At33` |
+| `theta` | Z4 constraint variable Θ | ML_CCZ4: `Theta` |
+| `gamma_hat[3]` | conformal connection Γ̃^i | ML: `Xt1 Xt2 Xt3` |
+| `alpha` | lapse α | ADMBase: `alp` (ML: `alpha`) |
+| `beta[3]` | shift β^i | ADMBase: `betax betay betaz` (ML: `beta1 beta2 beta3`) |
+| derived `gamma[6]` | physical metric γ_ij | ADMBase: `gxx gxy gxz gyy gyz gzz` |
+| derived `k[6]` | extrinsic curvature K_ij | ADMBase: `kxx kxy kxz kyy kyz kzz` |
+| `e[3]`, `b[3]` | electric and magnetic field | no common interface; thorn-specific |
+| `StressEnergy` | ρ, S_i, S_ij, S | TmunuBase: `eTtt eTtx … eTzz` (4-tensor; ρ = n^μ n^ν T_μν etc.) |
+| Ψ₄ on spheres | Weyl scalar | WeylScal4: `Psi4r Psi4i`, Multipole |
