@@ -189,3 +189,38 @@ k6r05), and the `r05f_*` nonlinear points (h = 0.085) now with komar too. Analys
 
 Reading: growth present in S_V at the same size → geometric, so physical or truncation
 (r05f decides). Absent from S_V → constraint violation, i.e. numerical.
+
+## Pump rate 1.5×, six turns: the growth levels off (`k6r05_*`, 10 Dec 2026)
+
+Same pump as `r05_*` (interval 0.5, amplitude 0.042426 for the ε ladder point), but K = 6
+turns, a box of half-width 18 instead of 14, t_end 32, and the low-storage RK. Four of five
+points are done: linear, eps1e-6, eps2e-3 (ε = 0.0107) and eps3e-2 (ε = 0.155). The
+strongest point (eps5e-2) is still queued. ε = M/R counts every pulse, so the same amplitude
+gives about twice the ε of K = 3; J0 is 1.90× larger.
+
+Peak of the storage beyond linear theory per turn at r = 2, as ν/ε and in absolute terms
+(ν·J0, units 1e-5, the same amplitude in both runs):
+
+| run | turn 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| K = 6, ν/ε (ε = 0.0107) | 0.084 | 0.141 | 0.259 | 0.265 | 0.236 | 0.304 |
+| K = 6, ν·J0 | 2.60 | 4.36 | 8.01 | 8.20 | 7.30 | 9.41 |
+| K = 3, ν·J0 (`r05_eps2e-3`) | 1.92 | 4.33 | 8.88 | | | |
+
+At r = 1: 0.010, 0.038, 0.063, 0.064, 0.065, 0.063. At ε = 0.155 the per-turn peak is flat
+from turn 1 (0.033 … 0.029): saturated, as at strong ε with K = 3.
+
+* **The growth stops after three turns** and holds a plateau over turns 3 to 6, at r = 1 and
+  r = 2. It does not run away. Three turns last 6 time units, which is one ring crossing
+  time 2R. This is what a leaky store does: it fills until what flows out in a crossing
+  time balances what is pumped in. That fits the observation that nothing persists after
+  pumping (also here: late |ν|/ε ≤ 0.001).
+* **The first three turns reproduce** between the two runs, despite the different
+  integrator and box: turns 2 and 3 agree within 1% and 10%. Turn 1 differs by 35%; it is
+  the smallest and the most affected by the subtracted code difference.
+* Caveat: at this ε the peak ν (3.3e-3 of J0) is of the same size as the subtracted code
+  difference (2.4e-3). This sharpens the question but doesn't decide physics against
+  discretisation: a truncation error fed by the same flow would plateau the same way. The
+  resolution check (`r05f_*`) and the Komar storage S_V (`r05k_*`) still decide.
+* No storage after pumping: H3 stays refuted for this protocol (provisional, one
+  resolution).

@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{10 December 2026 (version 2.75: Komar and Killing-defect storage measures)}
+\date{10 December 2026 (version 2.76: six turns at pump rate 1.5, the growth levels off)}
 
 \begin{document}
 \maketitle
@@ -2759,6 +2759,22 @@ If the turn-by-turn growth appears in $\mathcal S_V$ with the same size, it is g
 or truncation error, which the resolution check separates. If it is absent from $\mathcal S_V$, it
 is constraint violation, a numerical artefact. $\mathcal S_V$ still depends on the slicing and on
 the choice of $\phi$; a run with a different gauge is the next lever if needed.
+
+\paragraph{Pump rate 1.5 with six turns: the growth levels off (10 December 2026).} As
+\texttt{r05} but $K=6$, half-width 18, $t_\mathrm{end}=32$ and the low-storage integrator (four of five
+points done). The per-turn peak of $\nu$ at $r=2$, at the same amplitude as the $\varepsilon=0.0055$
+point of $K=3$ (here $\varepsilon=0.0107$, since $\varepsilon$ counts every pulse), is
+$0.084$, $0.141$, $0.259$, $0.265$, $0.236$, $0.304$ in units of $\varepsilon$; at $r=1$ it is
+$0.010$, $0.038$, $0.063$, $0.064$, $0.065$, $0.063$. \emph{The growth stops after three turns}
+and holds a plateau to the sixth. Three turns last 6 time units, one ring crossing time $2R$:
+the store fills until what leaves in a crossing time balances what is pumped in, and it empties
+after pumping (late $|\nu|/\varepsilon\le0.001$), so a leaky store, not an accumulating one. In
+absolute terms ($\nu J_0$, $10^{-5}$) the first three turns reproduce the $K=3$ run despite the different
+integrator and box: $2.60$, $4.36$, $8.01$ against $1.92$, $4.33$, $8.88$; turns 4--6 give $8.20$,
+$7.30$, $9.41$. At $\varepsilon=0.155$ the per-turn peak is flat from the first turn (saturated). This
+answers whether the growth runs away (it does not), but not whether it is physical: the peak
+$\nu$ is of the size of the subtracted code difference, and a truncation error fed by the same flow
+would plateau the same way. The resolution check and $\mathcal S_V$ still decide.
 
 \paragraph{Out-of-plane pump: pumping with photon spin (design, 9 December 2026).}
 To let the light's own spin contribute to $J_z$, the packets must move out of the plane.

@@ -77,3 +77,114 @@
    [lin_r2c_linear] checkpoint at step 787
    [lin_r2c_linear] step 800/1309, t = 14.97, M = 1.213429e-2, J = 7.6596e-3, |Θ| = 0.00e0, α_min = 0.991141
    [lin_r2c_linear] time per step: metric 12.33 s, Weyl 6.71 s, diagnostics 0.64 s, RK4 29.61 s
+== lin_r2c_linear: n = 335, h = 0.0749, linear code
+   [lin_r2c_linear] resumed from checkpoint at step 787/1309
+   [lin_r2c_linear] step 800/1309, t = 14.97, M = 1.213429e-2, J = 7.6596e-3, |Θ| = 0.00e0, α_min = 0.991141
+   [lin_r2c_linear] time per step: metric 11.23 s, Weyl 6.16 s, diagnostics 0.72 s, RK4 27.84 s
+   [lin_r2c_linear] checkpoint at step 806
+   [lin_r2c_linear] checkpoint at step 827
+   [lin_r2c_linear] checkpoint at step 845
+   [lin_r2c_linear] step 850/1309, t = 15.91, M = 7.413466e-3, J = 4.9485e-3, |Θ| = 0.00e0, α_min = 0.991619
+   [lin_r2c_linear] time per step: metric 11.26 s, Weyl 6.19 s, diagnostics 0.59 s, RK4 27.86 s
+   [lin_r2c_linear] checkpoint at step 863
+   [lin_r2c_linear] checkpoint at step 883
+   [lin_r2c_linear] step 900/1309, t = 16.84, M = 3.235183e-3, J = 2.2768e-3, |Θ| = 0.00e0, α_min = 0.992020
+   [lin_r2c_linear] time per step: metric 11.73 s, Weyl 6.32 s, diagnostics 0.62 s, RK4 28.53 s
+   [lin_r2c_linear] checkpoint at step 903
+   [lin_r2c_linear] checkpoint at step 918
+   [lin_r2c_linear] checkpoint at step 939
+   [lin_r2c_linear] step 950/1309, t = 17.78, M = 9.244700e-4, J = 2.2222e-3, |Θ| = 0.00e0, α_min = 0.992408
+   [lin_r2c_linear] time per step: metric 11.94 s, Weyl 6.38 s, diagnostics 0.61 s, RK4 28.87 s
+   [lin_r2c_linear] checkpoint at step 958
+   [lin_r2c_linear] checkpoint at step 979
+   [lin_r2c_linear] checkpoint at step 998
+   [lin_r2c_linear] step 1000/1309, t = 18.71, M = 1.729380e-4, J = 1.8583e-3, |Θ| = 0.00e0, α_min = 0.993656
+   [lin_r2c_linear] time per step: metric 11.76 s, Weyl 6.35 s, diagnostics 0.61 s, RK4 28.63 s
+   [lin_r2c_linear] checkpoint at step 1016
+   [lin_r2c_linear] checkpoint at step 1035
+   [lin_r2c_linear] step 1050/1309, t = 19.65, M = 7.301426e-5, J = 1.0529e-3, |Θ| = 0.00e0, α_min = 0.995224
+   [lin_r2c_linear] time per step: metric 11.89 s, Weyl 6.37 s, diagnostics 0.61 s, RK4 28.78 s
+   [lin_r2c_linear] checkpoint at step 1056
+   [lin_r2c_linear] checkpoint at step 1070
+   [lin_r2c_linear] checkpoint at step 1091
+   [lin_r2c_linear] step 1100/1309, t = 20.58, M = 4.739777e-5, J = 1.1832e-3, |Θ| = 0.00e0, α_min = 0.996001
+   [lin_r2c_linear] time per step: metric 12.45 s, Weyl 6.50 s, diagnostics 0.64 s, RK4 29.43 s
+   [lin_r2c_linear] checkpoint at step 1105
+   [lin_r2c_linear] checkpoint at step 1128
+   [lin_r2c_linear] checkpoint at step 1150
+   [lin_r2c_linear] step 1150/1309, t = 21.52, M = 7.475182e-5, J = -3.7596e-5, |Θ| = 0.00e0, α_min = 0.996444
+   [lin_r2c_linear] time per step: metric 11.99 s, Weyl 6.39 s, diagnostics 0.63 s, RK4 28.81 s
+   [lin_r2c_linear] checkpoint at step 1165
+   [lin_r2c_linear] checkpoint at step 1183
+   [lin_r2c_linear] step 1200/1309, t = 22.46, M = 9.687229e-5, J = -3.6635e-4, |Θ| = 0.00e0, α_min = 0.996809
+   [lin_r2c_linear] time per step: metric 12.14 s, Weyl 6.42 s, diagnostics 0.64 s, RK4 29.01 s
+   [lin_r2c_linear] checkpoint at step 1205
+   [lin_r2c_linear] checkpoint at step 1227
+   [lin_r2c_linear] checkpoint at step 1238
+   [lin_r2c_linear] step 1250/1309, t = 23.39, M = 1.145434e-4, J = -1.3639e-3, |Θ| = 0.00e0, α_min = 0.997076
+   [lin_r2c_linear] time per step: metric 12.26 s, Weyl 6.46 s, diagnostics 0.64 s, RK4 29.16 s
+   [lin_r2c_linear] checkpoint at step 1260
+   [lin_r2c_linear] checkpoint at step 1282
+   [lin_r2c_linear] step 1300/1309, t = 24.33, M = 6.614991e-5, J = -2.3507e-3, |Θ| = 0.00e0, α_min = 0.997294
+   [lin_r2c_linear] time per step: metric 12.00 s, Weyl 6.41 s, diagnostics 0.62 s, RK4 28.83 s
+   [lin_r2c_linear] checkpoint at step 1304
+   [lin_r2c_linear] R = 8: E_rad = 7.5300e-5, J_rad = -3.4390e-5; caps: E = 1.7895e-5, J = -1.7691e-6
+   [lin_r2c_linear] R = 9: E_rad = 6.6004e-5, J_rad = 7.3125e-6; caps: E = 1.7977e-5, J = 3.2035e-6
+   [lin_r2c_linear] FFI ω₀ = 0.5, R = 8: E = 2.2700e-5, J = 5.3106e-6; caps: E = 1.1332e-5, J = 1.5703e-6
+   [lin_r2c_linear] FFI ω₀ = 0.5, R = 9: E = 2.3567e-5, J = 9.4759e-6; caps: E = 1.2479e-5, J = 2.5230e-6
+   [lin_r2c_linear] FFI ω₀ = 1, R = 8: E = 1.7336e-5, J = 2.5528e-6; caps: E = 9.1689e-6, J = -3.8431e-7
+   [lin_r2c_linear] FFI ω₀ = 1, R = 9: E = 1.8073e-5, J = 3.6169e-6; caps: E = 1.0071e-5, J = 4.0721e-8
+   [lin_r2c_linear] FFI ω₀ = 2, R = 8: E = 9.6822e-6, J = 7.7721e-7; caps: E = 5.0632e-6, J = -8.2724e-7
+   [lin_r2c_linear] FFI ω₀ = 2, R = 9: E = 1.0108e-5, J = 9.1608e-7; caps: E = 5.6059e-6, J = -6.4581e-7
+== lin_r2c_linear done in 25675 s
+== r2c_eps1e-6: n = 335, h = 0.0749, nonlinear, CPU
+   [r2c_eps1e-6] n = 335, h = 0.0749, CTT iterations 3, M_ADM(data) = 1.052173e-5
+   [r2c_eps1e-6] step 0/1309, t = 0.00, M = 1.052174e-5, J = 9.7354e-6, |Θ| = 0.00e0, α_min = 1.000000
+   [r2c_eps1e-6] checkpoint at step 15
+   [r2c_eps1e-6] checkpoint at step 25
+   [r2c_eps1e-6] checkpoint at step 37
+   [r2c_eps1e-6] step 50/1309, t = 0.94, M = 1.052176e-5, J = 9.7354e-6, |Θ| = 2.53e-9, α_min = 0.999995
+   [r2c_eps1e-6] checkpoint at step 56
+   [r2c_eps1e-6] checkpoint at step 75
+   [r2c_eps1e-6] checkpoint at step 93
+   [r2c_eps1e-6] step 100/1309, t = 1.87, M = 1.062932e-5, J = 9.8822e-6, |Θ| = 4.26e-9, α_min = 0.999995
+   [r2c_eps1e-6] checkpoint at step 112
+   [r2c_eps1e-6] checkpoint at step 131
+   [r2c_eps1e-6] checkpoint at step 149
+   [r2c_eps1e-6] step 150/1309, t = 2.81, M = 1.094144e-5, J = 1.0066e-5, |Θ| = 5.87e-9, α_min = 0.999994
+   [r2c_eps1e-6] checkpoint at step 168
+   [r2c_eps1e-6] checkpoint at step 179
+   [r2c_eps1e-6] checkpoint at step 189
+   [r2c_eps1e-6] checkpoint at step 199
+   [r2c_eps1e-6] step 200/1309, t = 3.74, M = 1.112572e-5, J = 1.0072e-5, |Θ| = 7.26e-9, α_min = 0.999989
+   [r2c_eps1e-6] checkpoint at step 216
+   [r2c_eps1e-6] checkpoint at step 234
+   [r2c_eps1e-6] step 250/1309, t = 4.68, M = 1.120779e-5, J = 9.9368e-6, |Θ| = 8.76e-9, α_min = 0.999987
+   [r2c_eps1e-6] checkpoint at step 253
+   [r2c_eps1e-6] checkpoint at step 272
+   [r2c_eps1e-6] checkpoint at step 291
+   [r2c_eps1e-6] step 300/1309, t = 5.61, M = 1.118601e-5, J = 9.7977e-6, |Θ| = 9.28e-9, α_min = 0.999988
+   [r2c_eps1e-6] checkpoint at step 310
+   [r2c_eps1e-6] checkpoint at step 329
+   [r2c_eps1e-6] checkpoint at step 343
+   [r2c_eps1e-6] step 350/1309, t = 6.55, M = 1.116375e-5, J = 9.6939e-6, |Θ| = 9.92e-9, α_min = 0.999990
+   [r2c_eps1e-6] checkpoint at step 353
+   [r2c_eps1e-6] checkpoint at step 363
+   [r2c_eps1e-6] checkpoint at step 373
+   [r2c_eps1e-6] checkpoint at step 383
+   [r2c_eps1e-6] checkpoint at step 394
+   [r2c_eps1e-6] step 400/1309, t = 7.49, M = 1.099183e-5, J = 9.4950e-6, |Θ| = 1.05e-8, α_min = 0.999992
+   [r2c_eps1e-6] checkpoint at step 413
+   [r2c_eps1e-6] checkpoint at step 432
+   [r2c_eps1e-6] checkpoint at step 450
+   [r2c_eps1e-6] step 450/1309, t = 8.42, M = 1.084383e-5, J = 9.2942e-6, |Θ| = 1.09e-8, α_min = 0.999994
+   [r2c_eps1e-6] checkpoint at step 469
+   [r2c_eps1e-6] checkpoint at step 488
+   [r2c_eps1e-6] step 500/1309, t = 9.36, M = 1.074221e-5, J = 9.0798e-6, |Θ| = 1.10e-8, α_min = 0.999995
+   [r2c_eps1e-6] checkpoint at step 506
+   [r2c_eps1e-6] checkpoint at step 525
+   [r2c_eps1e-6] checkpoint at step 537
+   [r2c_eps1e-6] checkpoint at step 547
+   [r2c_eps1e-6] step 550/1309, t = 10.29, M = 1.060857e-5, J = 8.6599e-6, |Θ| = 1.11e-8, α_min = 0.999995
+   [r2c_eps1e-6] checkpoint at step 557
+   [r2c_eps1e-6] checkpoint at step 567
