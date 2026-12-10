@@ -32,14 +32,14 @@ Where this document and the code disagree, the code wins. Tell the user if you f
 | Run files and queue scripts | `simulation/runs/phase_d/` (`*.run`, `queue_cycles.sh` GPU, `queue_rate2_cpu.sh` CPU) |
 | Results and the running analysis log | `simulation/results/phase_d/` (`README.md` = findings so far, `summary.csv`, `ffi_summary.csv`, per-run CSVs) |
 | Analysis tools | `simulation/tools/phase_d_ladder.py` (main), `compare_integrators.py`, `machine_figures.py` |
-| Research plan (LaTeX, now v2.75) | `context_ai_assisted_development/08_documentation/spacetime_tornado_plan.tex` (+ `.pdf`) |
+| Research plan (LaTeX, now v2.77) | `context_ai_assisted_development/08_documentation/spacetime_tornado_plan.tex` (+ `.pdf`) |
 | Running on iconia: build, queues, stop/resume | `context_ai_assisted_development/08_documentation/running_on_another_machine.md` |
 | GPU machine and port notes | `context_ai_assisted_development/08_documentation/gpu_machine_and_port.md` |
 | Website source (plain HTML, no build) | `/home/ncn/git/NumericalSolutionWWW` (`HowToDeploy.txt`, logo generator `logo/src/make_logo.py`) |
 | Persistent memory (loaded automatically in this project dir) | `/home/ncn/.claude/projects/-home-ncn-git-tensor/memory/` (index `MEMORY.md`) |
 | Paper draft | `/home/ncn/git/tornado/template_Article.tex` |
 
-**Tests.** `cargo test --release` from the repo root: 189 pass. Keep the count current on the website (`index.html`) and in the plan.
+**Tests.** `cargo test --release` from the repo root: 191 pass (two S_V tests added 10 Dec). Keep the count current on the website (`index.html`) and in the plan.
 
 ---
 
@@ -47,7 +47,7 @@ Where this document and the code disagree, the code wins. Tell the user if you f
 
 After each step (one module or one analysis, verified before anything else):
 1. Check it works: tests or results.
-2. Update the plan `.tex`. Build in `08_documentation` with `latexmk -pdf -interaction=nonstopmode -halt-on-error spacetime_tornado_plan.tex`, then `latexmk -c`. Bump the version (next is **v2.77**).
+2. Update the plan `.tex`. Build in `08_documentation` with `latexmk -pdf -interaction=nonstopmode -halt-on-error spacetime_tornado_plan.tex`, then `latexmk -c`. Bump the version (next is **v2.78**).
 3. Update the website: `progress.html` (dated entry), `goal.html` / `plan.html` if affected, test count in `index.html`. Copy the PDF to `papers/`.
 4. Commit and push **both** repos, directly on `main`. End every commit message with:
    ```
@@ -175,7 +175,7 @@ Check the build flags in `running_on_another_machine.md` first. RUSTFLAGS must k
 
 | Queue | Order | Status |
 |---|---|---|
-| GPU `queue_cycles.sh` (16 threads; only one GPU process at a time, since the r2g linear partner needs 21 of 24 GiB) | `k6r05_eps5e-2` → `r05k_*` (3) → `r05f_*` (5) → `r2g_*` (6) | `k6r05_eps5e-2` restarts from step 0 (no checkpoint yet, about 3.3 h). Roughly: r05k about 3 h in total, r05f about 16–17 h, r2g about 4.5 h a point. |
+| GPU `queue_cycles.sh` (16 threads; only one GPU process at a time, since the r2g linear partner needs 21 of 24 GiB) | `k6r05_eps5e-2` → `r05k_*` (3) → `r05c_*` (4, h = 0.149) → `r05f_*` linear, eps1e-6, eps2e-3 → `r2g_*` (6) → `r05f_eps1e-2`, `r05f_eps1e-1` | `k6r05_eps5e-2` restarts from step 0 (no checkpoint yet, about 3.3 h). Roughly: r05k about 3 h in total, r05f about 16–17 h, r2g about 4.5 h a point. |
 | CPU `queue_rate2_cpu.sh` (24 threads, nice 10, RK4) | `r2c_*` | `r2c_eps1e-6` resumes from step 567 of 1309. `lin_r2c_linear` is done. About 20 h a point. |
 
 **Uncommitted** in the tensor repo: new result CSVs and logs from today's copy (`k6r05_*`, updated `summary.csv`, logs). Commit them with the next analysis. Leave `simulation/results/phase_b/run_diag.log` uncommitted.
@@ -200,6 +200,18 @@ Check the build flags in `running_on_another_machine.md` first. RUSTFLAGS must k
 - **Mesh refinement is on hold** (user decision). Don't start it unasked.
 
 ---
+
+## 6b. Review by Fable (10 Dec) — read before analysing
+
+`REVIEW_fable.md` (repo root). Accepted. Summary:
+- ν is a zero-mean oscillation at the pulse rate. The "leaky store" reading is withdrawn.
+- Use the per-turn RMS, not the peak.
+- S_V has no first-order part: compare S_V/J0² across ε with no subtraction.
+- S_V is now tested against non-zero values.
+- r05c is added as a third resolution.
+- Gauge comparison is a required step.
+
+The pass criteria for the resolution series were fixed beforehand, in the results README (last section) and plan v2.77.
 
 ## 7. Recent history (for context)
 

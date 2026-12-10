@@ -188,7 +188,10 @@ k6r05), and the `r05f_*` nonlinear points (h = 0.085) now with komar too. Analys
 `phase_d_ladder.py DIR r05k_eps r05_linear SV` (or `SK`). The linear partner cancels in ν.
 
 Reading: growth present in S_V at the same size → geometric, so physical or truncation
-(r05f decides). Absent from S_V → constraint violation, i.e. numerical.
+(r05f decides). Absent from S_V → it lives in the other two parts of
+S = S_V + (S_K − S_V) + (S − S_K): S_K − S_V is constraint residual plus the mismatch between
+sphere quadrature and staircase volume cut. S − S_K is *not* an error: it is the legitimate
+second-order difference between the flat-measure and Komar forms (review F2, corrected 10 Dec).
 
 ## Pump rate 1.5×, six turns: the growth levels off (`k6r05_*`, 10 Dec 2026)
 
@@ -210,11 +213,16 @@ Peak of the storage beyond linear theory per turn at r = 2, as ν/ε and in abso
 At r = 1: 0.010, 0.038, 0.063, 0.064, 0.065, 0.063. At ε = 0.155 the per-turn peak is flat
 from turn 1 (0.033 … 0.029): saturated, as at strong ε with K = 3.
 
-* **The growth stops after three turns** and holds a plateau over turns 3 to 6, at r = 1 and
-  r = 2. It does not run away. Three turns last 6 time units, which is one ring crossing
-  time 2R. This is what a leaky store does: it fills until what flows out in a crossing
-  time balances what is pumped in. That fits the observation that nothing persists after
-  pumping (also here: late |ν|/ε ≤ 0.001).
+* **The amplitude stops growing after three turns** and holds a plateau over turns 3 to 6,
+  at r = 1 and r = 2. It does not run away. Three turns last 6 time units, one ring crossing
+  time 2R. *Corrected 10 Dec after review:* I first called this a "leaky store" that fills
+  until outflow balances inflow. The signed series rules that out. ν is a **zero-mean
+  oscillation at the pulse rate** (8 sign changes per turn; the per-turn mean is 1–5% of the
+  RMS), so nothing is stored even while pumping. What grows and levels off is the amplitude
+  of this oscillation. Peak |ν| is also the wrong summary: it is under-sampled (4.6 samples
+  per 0.5 period). Use the per-turn RMS from now on. Per-turn RMS of ν/ε at r = 2:
+  r05_eps1e-3: 0.110, 0.188, 0.568, 0.836, then 0.398 after pumping; k6r05_eps2e-3: 0.037, 0.062,
+  0.135, 0.182, 0.171, 0.183, 0.193.
 * **The first three turns reproduce** between the two runs, despite the different
   integrator and box: turns 2 and 3 agree within 1% and 10%. Turn 1 differs by 35%; it is
   the smallest and the most affected by the subtracted code difference.
@@ -224,3 +232,55 @@ from turn 1 (0.033 … 0.029): saturated, as at strong ε with K = 3.
   resolution check (`r05f_*`) and the Komar storage S_V (`r05k_*`) still decide.
 * No storage after pumping: H3 stays refuted for this protocol (provisional, one
   resolution).
+
+
+## Review by Claude Fable 5.2 and what changed (10 Dec 2026)
+
+An independent review (`REVIEW_fable.md` in the repo root) of the Komar code, the rate-1.5
+analysis and the remaining queue. Accepted and done:
+
+* **ν is a zero-mean oscillation, not a store** (see the six-turn section, corrected). Its
+  per-turn pattern follows the subtracted code difference Σ_ref closely: Σ(ε, t) ≈
+  (1 + aε)·Σ_ref(t + bε) fits with R² 0.91–1.00. That is suggestive of an ε-proportional
+  rescaling or delay of a first-order error pattern, not a proof. The burden is now on the
+  physical reading.
+* **S_V tested against non-zero values** (F1). Before, S_V was only tested where it vanishes,
+  which any sign or factor passes. Two new tests in `solver/src/z4c_grid.rs`:
+  - Manufactured conformally flat data with an off-axis ψ and a non-zero K: S_V matches the
+    closed form −(1/2π)∫ψ⁶Kφ·∂ln ψ to 2e-5.
+  - Bowen–York spin in stretched coordinates (φ not Killing), puncture outside the sphere: the
+    momentum constraint gives J_K = S_V. Measured agreement 0.06–0.25% at n = 64, 96, 128, with
+    S_V = −0.0129 (6% of the spin).
+
+  Sign and 1/16π are confirmed against the physics.
+* **Reading S_V (F3).** S_V is bilinear in (K, L_φγ), so it has no first-order part, not even
+  a numerical one. It needs neither the linear partner nor the ε_ref subtraction. The test is
+  whether S_V(t)/J0² is the same curve at ε_ref, 0.0028 and 0.0055. The ladder tool's printed σ
+  for `SV` (it subtracts the linear S) is not meaningful, although ν is unaffected.
+* **A third resolution** (`r05c_*`, h = 0.149, with komar; about a third of an h = 0.11 run)
+  queued before r05f. This gives the series 0.149, 0.11, 0.085, as the baseline had.
+* **r05f's saturated points** (eps1e-2, eps1e-1) moved to the end of the GPU queue. They add
+  least to the open question.
+* **Gauge is a required branch, not a "next lever".** At second order S_V, S and S_K are
+  quasi-local, gauge-dependent quantities at the order of the signal. A transient that
+  converges with resolution is therefore not yet physical. Next options: S_V on the linear
+  code's image (Lorenz gauge, a different code; the image's accuracy needs checking first), or
+  a gauge variation of the nonlinear run. The invariant conclusions (nothing remains after
+  pumping, H3 refuted; ADM J and radiated fluxes) are unaffected.
+* **Overlap explains the plateau.** S_V at leading order is fixed by the linear solution: the
+  cross terms of the first-order fields of the pulses inside the sphere at once. It grows until
+  the first pulses' fields have left, after one crossing time 2R = 6: 3 turns at interval 0.5,
+  2 at 0.75, 4 at 0.375. A fed truncation error predicts the same, so the plateau does not
+  discriminate. Rate 2 (r2g/r2c) does not discriminate either; it stays as the integrator
+  cross-check.
+
+**Pass criteria for the resolution series, fixed before the results (10 Dec).** Quantity:
+per-turn RMS of ν/ε at r = 2 in turn 3 (t 6–8; also turns 1–2), at the weak point
+A = 0.042426 (ε = 0.0055), for h = 0.149 (r05c), 0.11 (r05), 0.085 (r05f).
+* *Resolution-independent* (candidate physical, or gauge): changes by at most 15% across all
+  three resolutions.
+* *Numerical*: shrinks by at least 1.5× from h = 0.11 to 0.085 (second order alone would give
+  1.67×, fourth 2.8×) and is larger at 0.149 than at 0.11.
+* *Anything else is inconclusive*: estimate the order from the three points and say so.
+
+The same criteria apply to S_V(t)/J0² from r05k (h = 0.11), r05c and r05f, where available.

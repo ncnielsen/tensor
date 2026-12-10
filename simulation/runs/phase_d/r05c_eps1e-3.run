@@ -1,0 +1,13 @@
+# Phase D pump rate 3/2, K = 3, coarse resolution h = 0.149 (added 10 Dec after review): third point of the resolution series h = 0.149, 0.11 (r05), 0.085 (r05f) for the turn-by-turn transient at weak eps; otherwise as r05_eps1e-3
+amplitude = 0.0300818
+h = 0.149
+half = 14
+t_end = 26
+n_theta = 24
+inner_radii = 1, 2
+gpu = true
+codes = nonlinear
+interval = 0.5
+cycles = 3
+adm_radius = 12
+komar = true

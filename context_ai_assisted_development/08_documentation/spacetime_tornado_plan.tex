@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{10 December 2026 (version 2.76: six turns at pump rate 1.5, the growth levels off)}
+\date{10 December 2026 (version 2.77: review; the transient is an oscillation; decision rule)}
 
 \begin{document}
 \maketitle
@@ -2766,15 +2766,41 @@ points done). The per-turn peak of $\nu$ at $r=2$, at the same amplitude as the 
 point of $K=3$ (here $\varepsilon=0.0107$, since $\varepsilon$ counts every pulse), is
 $0.084$, $0.141$, $0.259$, $0.265$, $0.236$, $0.304$ in units of $\varepsilon$; at $r=1$ it is
 $0.010$, $0.038$, $0.063$, $0.064$, $0.065$, $0.063$. \emph{The growth stops after three turns}
-and holds a plateau to the sixth. Three turns last 6 time units, one ring crossing time $2R$:
-the store fills until what leaves in a crossing time balances what is pumped in, and it empties
-after pumping (late $|\nu|/\varepsilon\le0.001$), so a leaky store, not an accumulating one. In
+and holds a plateau to the sixth. Three turns last 6 time units, one ring crossing time $2R$.
+\emph{Corrected after review:} the signed series shows that $\nu$ is a zero-mean oscillation at the
+pulse rate (eight sign changes per turn, per-turn mean 1--5\% of the RMS), so nothing is stored even
+while pumping. What grows and levels off is the oscillation's amplitude, not a store; the version
+2.76 reading ``a leaky store that fills until outflow balances inflow'' is withdrawn, and the per-turn
+RMS replaces the under-sampled peak (RMS of $\nu/\varepsilon$ at $r=2$: $0.037$, $0.062$, $0.135$, $0.182$,
+$0.171$, $0.183$, $0.193$). In
 absolute terms ($\nu J_0$, $10^{-5}$) the first three turns reproduce the $K=3$ run despite the different
 integrator and box: $2.60$, $4.36$, $8.01$ against $1.92$, $4.33$, $8.88$; turns 4--6 give $8.20$,
 $7.30$, $9.41$. At $\varepsilon=0.155$ the per-turn peak is flat from the first turn (saturated). This
 answers whether the growth runs away (it does not), but not whether it is physical: the peak
 $\nu$ is of the size of the subtracted code difference, and a truncation error fed by the same flow
 would plateau the same way. The resolution check and $\mathcal S_V$ still decide.
+
+\paragraph{Independent review and the decision rule (10 December 2026).} A review by a second AI model
+(Claude Fable~5.2) of the Komar code, the rate-1.5 analysis and the queue gave four results.
+(i) The transient $\nu$ is a zero-mean oscillation whose per-turn pattern follows the subtracted code
+difference: $\Sigma(\varepsilon,t)\approx(1+a\varepsilon)\,\Sigma_\mathrm{ref}(t+b\varepsilon)$ fits with $R^2=0.91$--$1.00$, as an
+$\varepsilon$-proportional rescaling or delay of a first-order error pattern would. Suggestive, not proof; the burden is
+now on the physical reading. (ii) $\mathcal S_V$ had only been tested where it vanishes. Two new tests fix its sign
+and factor against the physics: manufactured conformally flat data with $K\ne0$ (closed form matched to
+$2\times10^{-5}$), and Bowen--York spin in stretched coordinates, where $\phi$ is not Killing and the momentum
+constraint requires $J_K=\mathcal S_V$ (matched to $0.06$--$0.25\%$ at three resolutions). (iii) $\mathcal S_V$ is bilinear in
+$(K,\mathcal L_\phi\gamma)$, so it has no first-order part: the test is whether $\mathcal S_V/J_0^2$ is one curve at all weak
+$\varepsilon$, with no subtraction. At leading order it is fixed by the linear solution, the overlap of the pulses'
+first-order fields, which also explains a plateau after one crossing time; a fed truncation error predicts
+the same, so the plateau does not discriminate. (iv) Quasi-local storage is gauge dependent at the order of
+the signal: a transient that converges with resolution is not yet physical, so a gauge comparison is a
+required step, not an option. Changes: a third resolution $h=0.149$ (\texttt{r05c}) joins $0.11$ and $0.085$;
+the saturated \texttt{r05f} points move to the end of the queue. \emph{Decision rule, fixed before the
+results:} the per-turn RMS of $\nu/\varepsilon$ at $r=2$ in turn 3, at $\varepsilon=0.0055$, counts as
+resolution-independent if it changes by at most $15\%$ across $h=0.149,0.11,0.085$, and as numerical if it
+shrinks by at least $1.5\times$ from $0.11$ to $0.085$ and is larger at $0.149$; anything else is reported as
+inconclusive with the estimated order. The invariant conclusions (nothing remains after pumping; radiated
+fluxes and ADM angular momentum) are unaffected.
 
 \paragraph{Out-of-plane pump: pumping with photon spin (design, 9 December 2026).}
 To let the light's own spin contribute to $J_z$, the packets must move out of the plane.

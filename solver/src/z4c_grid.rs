@@ -1132,6 +1132,106 @@ mod tests {
     }
 
     #[test]
+    fn killing_defect_storage_of_manufactured_trace_data() {
+        // A non-zero check of S_V (review F1, 10 Dec). γ = ψ⁴δ with an off-axis ψ and
+        // K_ij = γ_ij K/3 with a chosen K(x). Then L_φγ = 4(φ·∂ln ψ)γ and
+        // (K^ij − Kγ^ij)(L_φγ)_ij = −8K φ·∂ln ψ, so S_V = −(1/2π)∫ψ⁶ K φ·∂ln ψ d³x,
+        // summed here with analytic derivatives over the same lattice points.
+        let c = [1.0, 0.0, 0.0];
+        let psi = move |x: [f64; 3]| {
+            let d2 = (x[0] - c[0]).powi(2) + (x[1] - c[1]).powi(2) + (x[2] - c[2]).powi(2);
+            1.0 + 0.3 * (-d2 / 2.0).exp()
+        };
+        let grad_psi = move |x: [f64; 3]| {
+            let d2 = (x[0] - c[0]).powi(2) + (x[1] - c[1]).powi(2) + (x[2] - c[2]).powi(2);
+            let e = 0.3 * (-d2 / 2.0).exp();
+            [-e * (x[0] - c[0]), -e * (x[1] - c[1]), -e * (x[2] - c[2])]
+        };
+        let ktr = |x: [f64; 3]| 0.1 * (-(x[0] * x[0] + (x[1] - 1.0).powi(2) + x[2] * x[2])).exp();
+        let data = move |x: [f64; 3]| {
+            let p4 = psi(x).powi(4);
+            let k = p4 * ktr(x) / 3.0;
+            ([p4, 0.0, 0.0, p4, 0.0, p4], [k, 0.0, 0.0, k, 0.0, k], 1.0, [0.0; 3])
+        };
+        let (half, n) = (5.0, 72);
+        let h = 2.0 * half / (n - 1) as f64;
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(data);
+        let radii = [2.0, 3.0];
+        let sv = g.killing_defect_storage(&radii);
+        let range = g.deriv_range();
+        for (r, v) in radii.iter().zip(&sv) {
+            let mut exact = 0.0;
+            for ix in range.clone() {
+                for iy in range.clone() {
+                    for iz in range.clone() {
+                        let x = [g.coord(ix), g.coord(iy), g.coord(iz)];
+                        if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > r * r {
+                            continue;
+                        }
+                        let (p, dp) = (psi(x), grad_psi(x));
+                        let phi_dlnpsi = (-x[1] * dp[0] + x[0] * dp[1]) / p;
+                        exact += -p.powi(6) * ktr(x) * phi_dlnpsi * h * h * h / (2.0 * PI);
+                    }
+                }
+            }
+            println!("S_V manufactured, r = {r}: grid {v:.10e}, closed form {exact:.10e}");
+            assert!(exact.abs() > 1e-4, "the test needs a non-zero S_V");
+            assert!((v / exact - 1.0).abs() < 1e-4, "S_V = {v}, expected {exact}");
+        }
+    }
+
+    #[test]
+    fn killing_defect_storage_closes_the_momentum_constraint() {
+        // Review F1, physics check of S_V's sign and factor: Bowen–York spin (vacuum away
+        // from its puncture) written in stretched coordinates x = (x'/s, y', z'), so
+        // φ' = (−y', x', 0) is not Killing, with the puncture OUTSIDE the sphere. In vacuum the
+        // momentum constraint then gives J_K(r) = S_V(r) (L_z = 0, no residual).
+        let spin = [0.0, 0.0, 0.2];
+        let s = 1.3;
+        let cp = [0.0, 4.6, 0.0]; // puncture position in x (and x'), outside r = 3
+        let levi = |a: usize, b: usize, c: usize| -> f64 {
+            match (a, b, c) {
+                (0, 1, 2) | (1, 2, 0) | (2, 0, 1) => 1.0,
+                (0, 2, 1) | (2, 1, 0) | (1, 0, 2) => -1.0,
+                _ => 0.0,
+            }
+        };
+        let jac = [1.0 / s, 1.0, 1.0]; // ∂x^a/∂x'^i, diagonal
+        let data = move |xp: [f64; 3]| {
+            let x = [xp[0] / s - cp[0], xp[1] - cp[1], xp[2] - cp[2]];
+            let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt().max(0.3);
+            let nv = [x[0] / r, x[1] / r, x[2] / r];
+            let mut k = [0.0; 6];
+            for (cc, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
+                let mut v = 0.0;
+                for kk in 0..3 {
+                    for l in 0..3 {
+                        v += levi(kk, i, l) * spin[l] * nv[kk] * nv[j] + levi(kk, j, l) * spin[l] * nv[kk] * nv[i];
+                    }
+                }
+                k[cc] = 3.0 / (r * r * r) * v * jac[i] * jac[j];
+            }
+            ([jac[0] * jac[0], 0.0, 0.0, 1.0, 0.0, 1.0], k, 1.0, [0.0; 3])
+        };
+        let mut res = vec![];
+        for n in [64, 96, 128] {
+            let half = 6.0;
+            let h = 2.0 * half / (n - 1) as f64;
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(data);
+            let r = 3.0;
+            let jk = g.komar_angular_momentum_z(r, 24);
+            let sv = g.killing_defect_storage(&[r])[0];
+            println!("puncture outside r = {r}, n = {n}: J_K = {jk:.6e}, S_V = {sv:.6e}, ratio {:.5}", sv / jk);
+            res.push((jk, sv));
+        }
+        let (jk, sv) = res[2];
+        assert!(jk.abs() > 1e-3 * spin[2], "the stretched data must hold angular momentum inside r: J_K = {jk}");
+        assert!((sv / jk - 1.0).abs() < 0.02, "S_V = {sv}, J_K = {jk}");
+    }
+
+    #[test]
     fn adm_angular_momentum_of_bowen_york_spin() {
         let spin = [0.05, -0.03, 0.2];
         let levi = |a: usize, b: usize, c: usize| -> f64 {
