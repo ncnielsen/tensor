@@ -1,0 +1,15 @@
+# Phase D box test for the rate-1.5 transient (added 10 Dec, test B5): as r05_eps1e-3 in a box of half-width 21 instead of 14. Does the late-time signal that rises towards the end of r05 (review A3) come back from the box edge? Out-of-core, low-storage RK
+amplitude = 0.0300818
+h = 0.11
+half = 21
+t_end = 26
+n_theta = 24
+inner_radii = 1, 2
+interval = 0.5
+cycles = 3
+adm_radius = 12
+gpu = true
+integrator = lsrk
+out_of_core = auto
+codes = nonlinear
+komar = true

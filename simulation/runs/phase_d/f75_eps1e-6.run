@@ -1,0 +1,15 @@
+# Phase D K = 3 at the baseline rate (interval 0.75) with focus at the emitter (added 10 Dec, test B1): equal turns, unlike k3_* (later turns defocused). Box ±26.2 (train extent 26.1), ADM sphere 24, out-of-core, low-storage RK; otherwise as k3_eps1e-6
+amplitude = 0.000951271
+focus = emitter
+h = 0.1486
+half = 26.2
+t_end = 30
+n_theta = 24
+inner_radii = 1, 2
+cycles = 3
+adm_radius = 24
+gpu = true
+integrator = lsrk
+out_of_core = auto
+codes = nonlinear
+komar = true
