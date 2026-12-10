@@ -1,7 +1,7 @@
 # Review by Claude Fable 5.2, 10 Dec 2026
 
 Scope: HANDOVER.md, results README from "Pump rate 1.5×" on, plan paragraphs "Komar check" and
-"six turns" (v2.76), commit 9b736d1, and whether the queued runs decide the open question.
+"six turns" (v2.76), commit f8eb8f9, and whether the queued runs decide the open question.
 Review only: nothing committed, pushed, deployed or run on iconia; no reminders created.
 The only file I wrote is this one. I ran no tests and no builds; the numbers in section 1 come
 from a read-only script over the existing CSVs (it wrote nothing).
@@ -68,7 +68,7 @@ r = 2, in windows of one turn (2 time units):
 None of this proves the transient is numerical. It does mean the burden is on the physical
 reading, and that peak |ν| is the wrong summary statistic.
 
-## 2. Code review of 9b736d1
+## 2. Code review of f8eb8f9
 
 Checked by derivation and by reading; not checked numerically.
 

@@ -236,7 +236,7 @@ The pass criteria for the resolution series were fixed beforehand, in the result
 - r05 analysed (growth found).
 - Spin pump: no storage.
 - Weak-ε test passed.
-- Komar check designed, implemented, tested and queued (plan v2.75, commit `9b736d1`).
+- Komar check designed, implemented, tested and queued (plan v2.75, commit `f8eb8f9`).
 - Notation-and-units table added to the plan (v2.74) and to `goal.html#notation`.
 
 **Website, 10 Dec:**

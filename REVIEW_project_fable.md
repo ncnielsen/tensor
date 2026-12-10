@@ -1,6 +1,6 @@
 # Project review by Claude Fable 5.2, 10 Dec 2026
 
-Scope: the whole repository at commit `4201873` — plan v2.77, the four crates, the Phase D
+Scope: the whole repository at commit `40d9414` — plan v2.77, the four crates, the Phase D
 runner and queue scripts, the analysis tools, the result CSVs, the documentation tree.
 It follows `REVIEW_fable.md` (same day), which covered the Komar code and the rate-1.5 question;
 points made there are not repeated unless their status changed.
