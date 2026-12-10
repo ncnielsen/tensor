@@ -130,3 +130,39 @@ Interval 0.5 (baseline 0.75), K = 3, h = 0.11, ±14, t_end 26; ε = 0.0055 … 0
   first protocol where the transient does not level off within three turns. Open: does it
   level off with more turns (K = 6 at this rate), and does it grow faster at rate 2×
   (queued)? One resolution and box only; a single weak-ε point.
+
+## Spin pump: aligned against anti-aligned (`sa_*`, `sn_*`, 10 Dec 2026)
+
+Tilt 30°, K = 1, h = 0.15; equal mass (M0 = 5.969e-3 at A of eps2e-3), J0 = 5.41e-3 (aligned)
+and 4.19e-3 (anti). `phase_d_ladder.py … sa_eps sa_linear` and `… sn_eps sn_linear`.
+
+* **No storage after pumping** in either (late |ν|/ε ≤ 0.001 up to ε = 0.095).
+* **Clean second order:** peak ν/ε at r = 2 is −0.25, −0.22, −0.21, −0.24 (aligned) and
+  −0.31, −0.26, (+0.21), −0.25 (anti) from ε = 0.002 to 0.095. The sign flip of one anti point
+  is the extremum picking the other lobe.
+* **The spin does not matter.** In absolute terms (ν·J0) the transient is the same within 4%:
+  1.37e-3 against 1.32e-3 per unit ε at the weakest point. The difference in ν/ε is just the
+  normalisation by J0. The nonlinear transient follows the energy, not the photon spin.
+* Radiation analytic in both: caps energy b = −1.9 / −2.3 (aligned) and −2.4 / −2.7 (anti);
+  excess ≤ 0.5 bε at ε = 0.095.
+
+## Pump rate 1.5×: weak-ε scaling (`r05_eps1e-3`, `r05_eps5e-3`, 10 Dec 2026)
+
+The test for the turn-by-turn growth (see "Pump rate 1.5×" above). Peak per turn at r = 2,
+in units of ε:
+
+| ε | turn 1 | turn 2 | turn 3 | ×  |
+|---|---|---|---|---|
+| 0.0028 | 0.238 | 0.485 | 1.136 | 4.8 |
+| 0.0055 | 0.230 | 0.519 | 1.064 | 4.6 |
+| 0.014  | 0.222 | 0.460 | 0.749 | 3.4 |
+| 0.027  | 0.207 | 0.318 | 0.260 | 1.25 |
+
+* At the two weakest points the growth is the same, turn by turn, to within 7%. It scales
+  exactly as a second-order effect does. It is not noise from the code difference, which does
+  not scale with ε and has been subtracted.
+* The earlier mismatch (ν/ε −1.13 against −0.32) is saturation: the weak regime ends near
+  ε ≈ 0.01. Above it the third turn is suppressed first.
+* This rules out noise, not discretisation error: truncation error of the nonlinear terms
+  also scales as ε². The resolution check (`r05f_*`) decides between physics and
+  discretisation.

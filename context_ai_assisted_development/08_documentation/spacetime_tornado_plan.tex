@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{9 December 2026 (version 2.72: pump rate 1.5: no storage, but a transient that keeps growing)}
+\date{10 December 2026 (version 2.73: spin pump done; the growing transient scales as second order)}
 
 \begin{document}
 \maketitle
@@ -2643,6 +2643,18 @@ storage, since it vanishes one crossing time after pumping, and part of it is ge
 which the transient does not saturate within three turns. Open questions: does it level off
 with more turns ($K=6$ at this rate, which needs the low-storage integrator), and does it grow
 faster at rate 2 (queued)? One resolution and one box; a single weak-$\varepsilon$ point.
+
+\paragraph{Spin pump and weak-$\varepsilon$ scaling (10 December 2026).} \emph{Spin pump:} aligned and
+anti-aligned spin (tilt $30^\circ$, equal mass) both store nothing after pumping (late
+$|\nu|/\varepsilon\le0.001$ up to $\varepsilon=0.095$). The transient is cleanly second order
+($\nu/\varepsilon\approx-0.22\ldots-0.31$ at $r=2$, flat in $\varepsilon$) and, in absolute terms
+($\nu J_0$), the same for both spin directions within 4\%: it follows the energy, not the photon spin.
+\emph{Rate 1.5, two extra weak points:} at $\varepsilon=0.0028$ and $0.0055$ the turn-by-turn
+growth is the same to within 7\% ($0.24\to0.49\to1.14$ and $0.23\to0.52\to1.06$ at $r=2$). The
+growth scales as a second-order effect, so it is not noise. The earlier mismatch in $\nu/\varepsilon$ was
+saturation above $\varepsilon\approx0.01$. Discretisation error of the nonlinear terms scales
+the same way, so the resolution check ($h=0.085$, queued) still decides between a physical
+build-up and a numerical one.
 
 \paragraph{Out-of-plane pump: pumping with photon spin (design, 9 December 2026).}
 To let the light's own spin contribute to $J_z$, the packets must move out of the plane.
