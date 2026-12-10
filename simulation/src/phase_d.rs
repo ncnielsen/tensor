@@ -96,6 +96,15 @@ impl RunSpec {
         let _ = writeln!(s, "codes = {}", codes.join(", "));
         let _ = writeln!(s, "gpu = {}", c.gpu);
         let _ = writeln!(s, "integrator = {}", if c.lsrk { "lsrk" } else { "rk4" });
+        match c.out_of_core {
+            Some(0) => {
+                let _ = writeln!(s, "out_of_core = auto");
+            }
+            Some(k) => {
+                let _ = writeln!(s, "out_of_core = {k}");
+            }
+            None => {}
+        }
         let _ = writeln!(s, "checkpoint_minutes = {}", c.checkpoint_minutes);
         s
     }
@@ -166,6 +175,13 @@ impl RunSpec {
                 "adm_radius" => c.adm_radius = f()?,
                 "inner_radii" => c.inner_radii = l()?,
                 "komar" => c.komar = b()?,
+                "out_of_core" => {
+                    c.out_of_core = match val {
+                        "no" | "false" => None,
+                        "auto" | "yes" | "true" => Some(0),
+                        v => Some(v.parse::<usize>().map_err(|_| err("not auto/no or a number of x-planes (at least 4)"))?),
+                    }
+                }
                 "sample_every" => c.sample_every = u()?,
                 "codes" => {
                     spec.nonlinear = false;
@@ -209,6 +225,14 @@ impl RunSpec {
         }
         if c.lsrk && !c.gpu {
             return Err("integrator = lsrk needs gpu = true".into());
+        }
+        if let Some(k) = c.out_of_core {
+            if !(c.gpu && c.lsrk) {
+                return Err("out_of_core needs gpu = true and integrator = lsrk".into());
+            }
+            if k != 0 && k < 4 {
+                return Err("out_of_core slabs need at least 4 x-planes".into());
+            }
         }
         if c.radii.iter().chain([&c.adm_radius]).any(|&r| r >= c.half - 1.0) {
             return Err(format!("extraction and ADM radii must lie inside the box (half-width {})", c.half));

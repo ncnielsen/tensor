@@ -59,6 +59,11 @@ pub struct PhaseCConfig {
     /// appended to `Sample::inner_jz` (J_z, then J_K, then S_V per radius), so
     /// the checkpoint format is unchanged.
     pub komar: bool,
+    /// GPU, nonlinear code: keep the state in host RAM and stream it through the
+    /// GPU in slabs of x-planes (`gpu::OutOfCoreZ4c`; needs `lsrk`). `Some(0)`
+    /// chooses the slab from an 18 GB budget, `Some(k)` uses k planes.
+    /// Bitwise the same as the in-core GPU run (test GP10).
+    pub out_of_core: Option<usize>,
 }
 
 impl PhaseCConfig {
@@ -83,6 +88,7 @@ impl PhaseCConfig {
             gpu: false,
             lsrk: false,
             komar: false,
+            out_of_core: None,
             checkpoint: None,
             checkpoint_minutes: 15.0,
         }
@@ -585,8 +591,24 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
     // GPU; the state is copied back only on sample steps, for the slow
     // observables. Spheres are registered in the Recorder's order and found
     // again by address.
-    let mut gz = cfg.gpu.then(|| {
-        let nf = g.raw().len() / (n * n * n);
+    let nf_all = g.raw().len() / (n * n * n);
+    let mut oc = match (cfg.gpu, cfg.out_of_core) {
+        (true, Some(planes)) => {
+            assert!(cfg.lsrk, "out-of-core needs the low-storage RK");
+            let slab = if planes > 0 {
+                planes
+            } else {
+                (4..=n).take_while(|&s| gpu::OutOfCoreZ4c::gpu_bytes(n, nf_all, s) <= 18_000_000_000).last().unwrap_or(4)
+            };
+            let mut z = gpu::OutOfCoreZ4c::new(n, h, nf_all, g.raw(), slab).expect("GPU out-of-core evolution");
+            z.set_radpower(cfg.radpower).expect("GPU NewRad weights");
+            log(&format!("evolving out-of-core on the GPU: slabs of {slab} x-planes (low-storage RK)"));
+            Some(z)
+        }
+        _ => None,
+    };
+    let mut gz = (cfg.gpu && oc.is_none()).then(|| {
+        let nf = nf_all;
         let storage = if cfg.lsrk { gpu::Storage::LowStorage } else { gpu::Storage::Rk4 };
         let mut z = gpu::GpuZ4c::with_storage(n, h, nf, g.raw(), storage).expect("GPU evolution");
         z.set_radpower(cfg.radpower).expect("GPU NewRad weights");
@@ -603,15 +625,26 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
     for step in first..=steps {
         let t = step as f64 * dt;
         let sample_step = step % cfg.sample_every == 0 || step == steps;
-        let w = match gz.as_mut() {
-            Some(z) => {
+        let w = match (gz.as_mut(), oc.as_mut()) {
+            (Some(z), _) => {
                 if sample_step && step > 0 {
                     z.download_state(g.raw_mut()).expect("GPU download");
                 }
                 z.weyl().expect("GPU Weyl");
                 Vec::new()
             }
-            None => g.weyl_fields(),
+            (None, Some(z)) => {
+                if sample_step && step > 0 {
+                    z.download_state(g.raw_mut()).expect("GPU download");
+                }
+                z.weyl().expect("GPU Weyl");
+                Vec::new()
+            }
+            (None, None) => g.weyl_fields(),
+        };
+        let w: &[f64] = match oc.as_ref() {
+            Some(z) => &z.weyl,
+            None => &w,
         };
         let mut psi4 = |sph: &SphereQuadrature| -> Vec<[f64; 2]> {
             match gz.as_mut() {
@@ -620,7 +653,7 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
                     let v = z.sample_sphere(id).expect("GPU sphere sample");
                     sph.nodes.iter().zip(&v).map(|(q, c)| psi4_from_eb(&c[0..6].try_into().unwrap(), &c[6..12].try_into().unwrap(), q.x)).collect()
                 }
-                None => sample_psi4(&w, n, h, sph),
+                None => sample_psi4(w, n, h, sph),
             }
         };
         let em = |ix, iy, iz| {
@@ -630,16 +663,20 @@ pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<
         };
         rec.record(cfg, &g, em, &mut psi4, step, steps, t, dt);
         if step < steps {
-            match gz.as_mut() {
-                Some(z) if cfg.lsrk => z.step_lsrk(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
-                Some(z) => z.step_rk4(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
-                None => g.step_rk4(dt, &cfg.params, cfg.eps_ko),
+            match (gz.as_mut(), oc.as_mut()) {
+                (Some(z), _) if cfg.lsrk => z.step_lsrk(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
+                (Some(z), _) => z.step_rk4(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
+                (None, Some(z)) => z.step_lsrk(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
+                (None, None) => g.step_rk4(dt, &cfg.params, cfg.eps_ko),
             }
             let halt = halt_at == Some(step + 1);
             if let Some(path) = &cfg.checkpoint
                 && (halt || last_save.elapsed().as_secs_f64() > 60.0 * cfg.checkpoint_minutes)
             {
                 if let Some(z) = gz.as_ref() {
+                    z.download_state(g.raw_mut()).expect("GPU download");
+                }
+                if let Some(z) = oc.as_ref() {
                     z.download_state(g.raw_mut()).expect("GPU download");
                 }
                 let ck = Checkpoint { steps, next_step: step + 1, initial_mass, ctt_iterations, recorder: rec.state(), data: g.raw().to_vec() };
