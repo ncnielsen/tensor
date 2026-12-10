@@ -801,7 +801,22 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
     // sphere samples run on the GPU; the linear state and the image come back
     // only on sample steps (for L_z, the EM energy and the ADM integrals) and
     // for checkpoints.
-    let mut gl = cfg.gpu.then(|| {
+    let mut ol = match (cfg.gpu, cfg.out_of_core) {
+        (true, Some(planes)) => {
+            assert!(cfg.lsrk, "out-of-core needs the low-storage RK");
+            let slab = if planes > 0 {
+                planes
+            } else {
+                (4..=n).take_while(|&s| gpu::OutOfCoreLinear::gpu_bytes(n, s) <= 18_000_000_000).last().unwrap_or(4)
+            };
+            let mut o = gpu::OutOfCoreLinear::new(n, h, lin.raw(), slab).expect("GPU out-of-core linear evolution");
+            o.set_radpower(cfg.radpower).expect("GPU NewRad weights");
+            log(&format!("linear code out-of-core on the GPU: slabs of {slab} x-planes (low-storage RK)"));
+            Some(o)
+        }
+        _ => None,
+    };
+    let mut gl = (cfg.gpu && ol.is_none()).then(|| {
         let mut gl = gpu::GpuLinear::with_storage(n, h, lin.raw(), cfg.lsrk).expect("GPU linear evolution");
         gl.set_radpower(cfg.radpower).expect("GPU NewRad weights");
         log(if cfg.lsrk { "linear code on the GPU (low-storage RK)" } else { "linear code on the GPU" });
@@ -814,7 +829,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
             sphere_ids.push((sph as *const _, gl.z.register_sphere(&nodes).expect("GPU sphere")));
         }
     }
-    let mut g_gpu = gl.as_ref().map(|_| Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld));
+    let mut g_gpu = (gl.is_some() || ol.is_some()).then(|| Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld));
     // wall time per part of the step (logged with the progress line)
     let mut prof = [0.0f64; 4];
     let mut prof_steps = 0usize;
@@ -824,6 +839,16 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
         let clock = std::time::Instant::now();
         let g_cpu;
         let g: &Z4cGrid = match (gl.as_mut(), g_gpu.as_mut()) {
+            (None, Some(gg)) => {
+                // out-of-core: image and Weyl in one pass; the image comes back on sample steps
+                let o = ol.as_mut().unwrap();
+                o.image_and_weyl(sample_step).expect("GPU Z4c image and Weyl");
+                if sample_step {
+                    o.download_state(lin.raw_mut()).expect("GPU download");
+                    o.download_image(gg.raw_mut()).expect("GPU download");
+                }
+                gg
+            }
             (Some(gl), Some(gg)) => {
                 gl.to_z4c().expect("GPU Z4c image");
                 if sample_step {
@@ -844,12 +869,17 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
             (e, b)
         };
         let clock = std::time::Instant::now();
-        let w = match gl.as_mut() {
-            Some(gl) => {
+        let w = match (gl.as_mut(), ol.is_some()) {
+            (Some(gl), _) => {
                 gl.weyl().expect("GPU Weyl");
                 Vec::new()
             }
-            None => g.weyl_fields(),
+            (None, true) => Vec::new(),
+            (None, false) => g.weyl_fields(),
+        };
+        let w: &[f64] = match ol.as_ref() {
+            Some(o) => &o.weyl,
+            None => &w,
         };
         prof[1] += clock.elapsed().as_secs_f64();
         let clock = std::time::Instant::now();
@@ -860,7 +890,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
                     let v = gl.sample_sphere(id).expect("GPU sphere sample");
                     sph.nodes.iter().zip(&v).map(|(q, c)| psi4_from_eb(&c[0..6].try_into().unwrap(), &c[6..12].try_into().unwrap(), q.x)).collect()
                 }
-                None => sample_psi4(&w, n, h, sph),
+                None => sample_psi4(w, n, h, sph),
             }
         };
         rec.record(cfg, g, em, &mut psi4, step, steps, t, dt);
@@ -868,10 +898,11 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
         prof_steps += 1;
         if step < steps {
             let clock = std::time::Instant::now();
-            match gl.as_mut() {
-                Some(gl) if cfg.lsrk => gl.step_lsrk(dt, cfg.eps_ko).expect("GPU linear step"),
-                Some(gl) => gl.step_rk4(dt, cfg.eps_ko).expect("GPU linear step"),
-                None => linear_step_rk4(&mut lin, t, dt, &lcfg),
+            match (gl.as_mut(), ol.as_mut()) {
+                (Some(gl), _) if cfg.lsrk => gl.step_lsrk(dt, cfg.eps_ko).expect("GPU linear step"),
+                (Some(gl), _) => gl.step_rk4(dt, cfg.eps_ko).expect("GPU linear step"),
+                (None, Some(o)) => o.step_lsrk(dt, cfg.eps_ko).expect("GPU linear step"),
+                (None, None) => linear_step_rk4(&mut lin, t, dt, &lcfg),
             }
             prof[3] += clock.elapsed().as_secs_f64();
             let halt = halt_at == Some(step + 1);
@@ -880,6 +911,9 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
             {
                 if let Some(gl) = gl.as_ref() {
                     gl.download_state(lin.raw_mut()).expect("GPU download");
+                }
+                if let Some(o) = ol.as_ref() {
+                    o.download_state(lin.raw_mut()).expect("GPU download");
                 }
                 let ck = Checkpoint { steps, next_step: step + 1, initial_mass: 0.0, ctt_iterations: 0, recorder: rec.state(), data: lin.raw().to_vec() };
                 ck.save(path).expect("write checkpoint");
