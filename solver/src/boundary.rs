@@ -27,7 +27,7 @@
 //!
 //! # Layout
 //!
-//! Fields are stored in the flat layout used by [`crate::grid::AdmGrid`]:
+//! Fields are stored in the flat layout used by `AdmGrid` (legacy feature):
 //! `data[((ix * n + iy) * n + iz) * stride + offset]`, with the coordinate
 //! origin at the grid centre: `x = (ix − (n−1)/2) · h`.
 //!

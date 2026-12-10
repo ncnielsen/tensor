@@ -886,6 +886,7 @@ mod tests {
     /// converge to zero at 4th order. Compared in |x| ≤ 1, which boundary
     /// effects cannot reach by t = 0.5.
     #[test]
+    #[cfg(feature = "legacy")]
     fn z4c_agrees_with_adm() {
         use crate::adm::Gauge;
         use crate::grid::{adm_step_rk4_with_boundary, AdmGrid, FdOrder, OuterBoundary};

@@ -6,6 +6,15 @@ members = [
     "simulation",
     "gpu",
 ]
+# The production crates build on stable Rust. tensor-core and solver's `legacy`
+# feature (the ADM evolution, Newton solver, Enzyme residuals) need nightly + Enzyme:
+#   RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p tensor-core
+#   RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p solver --features legacy
+default-members = [
+    "solver",
+    "simulation",
+    "gpu",
+]
 
 [profile.release]
 lto = "fat"

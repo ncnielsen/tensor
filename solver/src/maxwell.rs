@@ -85,7 +85,7 @@ pub fn maxwell_rhs(
 }
 
 /// 3+1 stress–energy of the field on a slice with metric γ (lower spatial
-/// indices; same conventions as [`crate::adm::AdmMatter`]):
+/// indices; same conventions as `AdmMatter` (legacy feature)):
 /// ρ = (E² + B²)/8π, S_i = ε_ijk E^j B^k/4π (ε_ijk = √γ [ijk]),
 /// S_ij = [−E_iE_j − B_iB_j + ½ γ_ij (E² + B²)]/4π, S = γ^ij S_ij = ρ.
 pub fn em_matter(e: &[f64; 3], b: &[f64; 3], gamma: &[f64; 6]) -> (f64, [f64; 3], [f64; 6], f64) {

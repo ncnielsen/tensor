@@ -5,8 +5,16 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-tensor-core = { path = "../tensor-core" }
+tensor-core = { path = "../tensor-core", optional = true }
 rayon = "1"
+
+[features]
+# The legacy ADM evolution, Newton solver and Enzyme residuals (nightly + Enzyme).
+legacy = ["dep:tensor-core"]
+
+[[example]]
+name = "bench"
+required-features = ["legacy"]
 
 [dev-dependencies]
 mimalloc = "0.1"

@@ -9,7 +9,7 @@
 //!
 //! Tensor-product Lagrange interpolation with 4 points per axis (cubic,
 //! error O(h⁴)), matching the 4th-order finite-difference stencils. Grid
-//! fields use the flat layout of [`crate::grid::AdmGrid`],
+//! fields use the flat layout of `AdmGrid` (legacy feature),
 //! `data[((ix * n + iy) * n + iz) * stride + offset]`, and grid-centred
 //! coordinates `x = (i − (n−1)/2)·h` ([`crate::boundary::coord`]).
 //!
