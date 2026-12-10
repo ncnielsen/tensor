@@ -342,6 +342,82 @@ mod tests {
 /// CUDA source of the Z4c right-hand side.
 pub const Z4C_SRC: &str = include_str!("z4c.cu");
 
+/// Maxwell's matter functions for the GPU kernels: the same operations as the CPU's
+/// `numerical_relativity::matter::Maxwell`, so results agree bit for bit.
+pub const MAXWELL_CUDA: &str = r#"
+__device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
+    double e[3] = {p->f[0], p->f[1], p->f[2]}, b[3] = {p->f[3], p->f[4], p->f[5]};
+    em_matter(e, b, p->gamma, *out);
+}
+__device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* out) {
+    double e[3] = {p->f[0], p->f[1], p->f[2]}, b[3] = {p->f[3], p->f[4], p->f[5]};
+    MaxwellDerivs md;
+    for (int k = 0; k < 3; k++) {
+        for (int c = 0; c < 6; c++) md.dgamma[k][c] = d->dgamma[k][c];
+        md.dalpha[k] = d->dalpha[k];
+        for (int i = 0; i < 3; i++) {
+            md.dbeta[k][i] = d->dbeta[k][i];
+            md.de[k][i] = d->df[i][k];
+            md.db[k][i] = d->df[3 + i][k];
+        }
+    }
+    maxwell_rhs(e, b, p->gamma, p->ktr, p->alpha, p->beta, md, out, out + 3);
+}
+__device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
+"#;
+
+/// The Z4c kernel source for a matter model with `nm` fields and the given CUDA
+/// device functions (`matter_stress_energy`, `matter_rhs`, `matter_radiative`).
+pub fn z4c_source(matter_cuda: &str, nm: usize) -> String {
+    format!("#define MATTER_NF {nm}\n{Z4C_SRC}\n{matter_cuda}\n")
+}
+
+/// The default kernel source: Maxwell matter (6 fields); also serves vacuum runs (nf = 22).
+pub fn default_z4c_source() -> String {
+    z4c_source(MAXWELL_CUDA, 6)
+}
+
+/// A matter model that also runs on the GPU: CUDA C device functions with the fixed
+/// signatures of the matter interface in `z4c.cu`:
+///
+/// ```text
+/// __device__ void matter_stress_energy(const MatterPoint* p, Matter* out);
+/// __device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* out);
+/// __device__ void matter_radiative(int f, double* asym, double* speed);
+/// ```
+///
+/// `MatterPoint` gives the matter fields (`f`), the physical metric, lapse, shift, trace K
+/// and coordinates; `MatterDerivs` gives ∂γ, ∂α, ∂β and ∂ of each matter field (`df[f][k]`).
+/// Check the CUDA against the Rust implementation with [`verify_matter`].
+pub trait GpuMatter: numerical_relativity::matter::Matter {
+    fn cuda_source(&self) -> String;
+}
+
+/// Check a matter model's CUDA against its Rust implementation: the full right-hand side
+/// of `grid` (Z4c plus this matter, interior and boundary) on the CPU and on the GPU.
+/// Returns (largest |difference|, largest |value|); run it in your tests.
+pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::z4c_grid::Z4cGrid, params: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(f64, f64), String> {
+    let cpu = grid.rhs(params, eps_ko);
+    let mut g = GpuZ4c::with_matter(grid.n(), grid.h(), grid.raw(), Storage::Rk4, matter)?;
+    g.set_radpower(grid.radpower())?;
+    g.rhs(params, eps_ko)?;
+    let gpu = g.download_rhs()?;
+    let d = cpu.iter().zip(&gpu).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
+    let s = cpu.iter().fold(0.0f64, |m, a| m.max(a.abs()));
+    Ok((d, s))
+}
+
+impl GpuMatter for numerical_relativity::matter::Maxwell {
+    fn cuda_source(&self) -> String {
+        MAXWELL_CUDA.to_string()
+    }
+}
+
+/// Field counts.
+mod solver_fields {
+    pub const Z4C: usize = numerical_relativity::z4c::Z4C_FIELDS;
+}
+
 /// Width of the Sommerfeld band (as in `numerical_relativity::z4c_grid`).
 pub const BAND: usize = 3;
 
@@ -481,12 +557,25 @@ impl GpuZ4c {
         Self::with_storage(n, h, nf, point_major, Storage::Rk4)
     }
 
-    /// As [`Self::new`], choosing the memory layout.
+    /// As [`Self::new`], choosing the memory layout (vacuum, nf = 22, or Maxwell, nf = 28).
     pub fn with_storage(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
+        if nf != solver_fields::Z4C && nf != solver_fields::Z4C + 6 {
+            return Err(format!("{nf} fields per point: use GpuZ4c::with_matter for matter other than Maxwell"));
+        }
+        Self::with_source(n, h, nf, point_major, storage, default_z4c_source())
+    }
+
+    /// Z4c coupled to a user matter model: its CUDA functions are compiled into the kernels.
+    pub fn with_matter(n: usize, h: f64, point_major: &[f64], storage: Storage, matter: &dyn GpuMatter) -> Result<Self, String> {
+        let nm = matter.field_names().len();
+        Self::with_source(n, h, solver_fields::Z4C + nm, point_major, storage, z4c_source(&matter.cuda_source(), nm))
+    }
+
+    fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * nf);
         let npts = n * n * n;
         let gpu = Gpu::new()?;
-        let f = gpu.load(Z4C_SRC, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage"])?;
+        let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let u = gpu.stream.clone_htod(&to_field_major(point_major, nf)).map_err(e)?;
         let r = gpu.stream.alloc_zeros::<f64>(if storage == Storage::Rk4 { point_major.len() } else { 1 }).map_err(e)?;
@@ -869,6 +958,16 @@ impl OutOfCoreZ4c {
     /// From point-major data (as `Z4cGrid::raw`), with slabs of `slab` x-planes
     /// (at least 4, so the faces' NewRad stencils stay within one slab and its halo).
     pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64], slab: usize) -> Result<Self, String> {
+        Self::with_source(n, h, nf, point_major, slab, None)
+    }
+
+    /// As [`Self::new`] for Z4c coupled to a user matter model.
+    pub fn with_matter(n: usize, h: f64, point_major: &[f64], slab: usize, matter: &dyn GpuMatter) -> Result<Self, String> {
+        let nm = matter.field_names().len();
+        Self::with_source(n, h, solver_fields::Z4C + nm, point_major, slab, Some(z4c_source(&matter.cuda_source(), nm)))
+    }
+
+    fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], slab: usize, matter_src: Option<String>) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * nf);
         assert!(nf >= 18 && slab >= 4, "nf ≥ 18 and slabs of at least 4 planes");
         let slab = slab.min(n);
@@ -876,7 +975,11 @@ impl OutOfCoreZ4c {
         let smax = (slab + 3).min(n);
         let nn = n * n;
         let gpu = Gpu::new()?;
-        let f = gpu.load(Z4C_SRC, &["z4c_lsrk_stage_slab", "lsrk_update_slab", "kphys_slab", "weyl_slab"])?;
+        let src = match &matter_src {
+            Some(s) => s.clone(),
+            None => default_z4c_source(),
+        };
+        let f = gpu.load(&src, &["z4c_lsrk_stage_slab", "lsrk_update_slab", "kphys_slab", "weyl_slab"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let planes = smax + 2 * SLAB_HALO;
         let ubuf = [gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?];
@@ -1151,7 +1254,7 @@ impl OutOfCoreLinear {
         let smax = (slab + 3).min(n);
         let nn = n * n;
         let gpu = Gpu::new()?;
-        let src = format!("{Z4C_SRC}\n{LINEAR_SRC}");
+        let src = format!("{}\n{LINEAR_SRC}", default_z4c_source());
         let f = gpu.load(&src, &["lin_lsrk_stage_slab", "lsrk_update_slab", "lin_to_z4c_slab", "gamma_tilde_slab", "kphys_slab", "weyl_slab"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let planes = smax + 2 * LIN_IMAGE_HALO;
@@ -1729,6 +1832,215 @@ mod z4c_tests {
         }
     }
 
+    /// A massless scalar field as a *user* matter model, in Rust and in CUDA
+    /// (the same equations as `numerical-relativity/tests/user_matter_scalar_field.rs`).
+    struct ScalarField;
+    fn sinv(g: &[f64; 6]) -> ([f64; 6], f64) {
+        let [xx, xy, xz, yy, yz, zz] = *g;
+        let det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
+        ([(yy * zz - yz * yz) / det, (xz * yz - xy * zz) / det, (xy * yz - xz * yy) / det, (xx * zz - xz * xz) / det, (xy * xz - xx * yz) / det, (xx * yy - xy * xy) / det], det)
+    }
+    fn ssym(i: usize, j: usize) -> usize {
+        [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j]
+    }
+    impl numerical_relativity::matter::Matter for ScalarField {
+        fn name(&self) -> &str {
+            "scalar-field"
+        }
+        fn field_names(&self) -> &[&'static str] {
+            &["phi", "pi", "psi_x", "psi_y", "psi_z"]
+        }
+        fn stress_energy(&self, p: &numerical_relativity::matter::MatterPoint) -> numerical_relativity::matter::StressEnergy {
+            let (gi, _) = sinv(&p.gamma);
+            let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
+            let mut psi2 = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    psi2 += gi[ssym(i, j)] * psi[i] * psi[j];
+                }
+            }
+            let mut s_ij = [0.0; 6];
+            for i in 0..3 {
+                for j in i..3 {
+                    s_ij[ssym(i, j)] = psi[i] * psi[j] - 0.5 * p.gamma[ssym(i, j)] * (psi2 - pi * pi);
+                }
+            }
+            numerical_relativity::matter::StressEnergy { rho: 0.5 * (pi * pi + psi2), s_i: [-pi * psi[0], -pi * psi[1], -pi * psi[2]], s_ij, s: -0.5 * psi2 + 1.5 * pi * pi }
+        }
+        fn rhs(&self, p: &numerical_relativity::matter::MatterPoint, d: &numerical_relativity::matter::MatterDerivs, out: &mut [f64]) {
+            let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
+            let (gi, det) = sinv(&p.gamma);
+            let sqrtg = det.sqrt();
+            let mut dgi = [[0.0; 6]; 3];
+            let mut dsq = [0.0; 3];
+            for k in 0..3 {
+                for a in 0..3 {
+                    for b in a..3 {
+                        let mut v = 0.0;
+                        for c in 0..3 {
+                            for e in 0..3 {
+                                v -= gi[ssym(a, c)] * d.dgamma[k][ssym(c, e)] * gi[ssym(e, b)];
+                            }
+                        }
+                        dgi[k][ssym(a, b)] = v;
+                    }
+                }
+                let mut tr = 0.0;
+                for a in 0..3 {
+                    for b in 0..3 {
+                        tr += gi[ssym(a, b)] * d.dgamma[k][ssym(a, b)];
+                    }
+                }
+                dsq[k] = 0.5 * sqrtg * tr;
+            }
+            let (dpi, dpsi) = (d.dfields[1], [d.dfields[2], d.dfields[3], d.dfields[4]]);
+            out[0] = p.alpha * pi + p.beta[0] * psi[0] + p.beta[1] * psi[1] + p.beta[2] * psi[2];
+            for i in 0..3 {
+                let mut v = d.dalpha[i] * pi + p.alpha * dpi[i];
+                for j in 0..3 {
+                    v += d.dbeta[i][j] * psi[j] + p.beta[j] * dpsi[j][i];
+                }
+                out[2 + i] = v;
+            }
+            let mut div = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    let g = gi[ssym(i, j)];
+                    div += (d.dalpha[i] * sqrtg * g + p.alpha * dsq[i] * g + p.alpha * sqrtg * dgi[i][ssym(i, j)]) * psi[j] + p.alpha * sqrtg * g * dpsi[j][i];
+                }
+            }
+            out[1] = p.beta[0] * dpi[0] + p.beta[1] * dpi[1] + p.beta[2] * dpi[2] + div / sqrtg + p.alpha * p.ktr * pi;
+        }
+    }
+    impl GpuMatter for ScalarField {
+        fn cuda_source(&self) -> String {
+            r#"
+__device__ int ssym(int i, int j) { const int t[3][3] = {{0,1,2},{1,3,4},{2,4,5}}; return t[i][j]; }
+__device__ void sinv(const double* g, double* o, double* det) {
+    double xx = g[0], xy = g[1], xz = g[2], yy = g[3], yz = g[4], zz = g[5];
+    double d = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
+    o[0] = (yy * zz - yz * yz) / d; o[1] = (xz * yz - xy * zz) / d; o[2] = (xy * yz - xz * yy) / d;
+    o[3] = (xx * zz - xz * xz) / d; o[4] = (xy * xz - xx * yz) / d; o[5] = (xx * yy - xy * xy) / d; *det = d;
+}
+__device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
+    double gi[6], det; sinv(p->gamma, gi, &det);
+    double pi = p->f[1], psi[3] = {p->f[2], p->f[3], p->f[4]};
+    double psi2 = 0.0;
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) psi2 += gi[ssym(i, j)] * psi[i] * psi[j];
+    for (int i = 0; i < 3; i++) for (int j = i; j < 3; j++) out->s_ij[ssym(i, j)] = psi[i] * psi[j] - 0.5 * p->gamma[ssym(i, j)] * (psi2 - pi * pi);
+    out->rho = 0.5 * (pi * pi + psi2);
+    for (int i = 0; i < 3; i++) out->s_i[i] = -pi * psi[i];
+    out->s = -0.5 * psi2 + 1.5 * pi * pi;
+}
+__device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* out) {
+    double pi = p->f[1], psi[3] = {p->f[2], p->f[3], p->f[4]};
+    double gi[6], det; sinv(p->gamma, gi, &det);
+    double sqrtg = sqrt(det);
+    double dgi[3][6], dsq[3];
+    for (int k = 0; k < 3; k++) {
+        for (int a = 0; a < 3; a++) for (int b = a; b < 3; b++) {
+            double v = 0.0;
+            for (int c = 0; c < 3; c++) for (int e = 0; e < 3; e++) v -= gi[ssym(a, c)] * d->dgamma[k][ssym(c, e)] * gi[ssym(e, b)];
+            dgi[k][ssym(a, b)] = v;
+        }
+        double tr = 0.0;
+        for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) tr += gi[ssym(a, b)] * d->dgamma[k][ssym(a, b)];
+        dsq[k] = 0.5 * sqrtg * tr;
+    }
+    const double* dpi = d->df[1];
+    out[0] = p->alpha * pi + p->beta[0] * psi[0] + p->beta[1] * psi[1] + p->beta[2] * psi[2];
+    for (int i = 0; i < 3; i++) {
+        double v = d->dalpha[i] * pi + p->alpha * dpi[i];
+        for (int j = 0; j < 3; j++) v += d->dbeta[i][j] * psi[j] + p->beta[j] * d->df[2 + j][i];
+        out[2 + i] = v;
+    }
+    double div = 0.0;
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
+        double g = gi[ssym(i, j)];
+        div += (d->dalpha[i] * sqrtg * g + p->alpha * dsq[i] * g + p->alpha * sqrtg * dgi[i][ssym(i, j)]) * psi[j] + p->alpha * sqrtg * g * d->df[2 + j][i];
+    }
+    out[1] = p->beta[0] * dpi[0] + p->beta[1] * dpi[1] + p->beta[2] * dpi[2] + div / sqrtg + p->alpha * p->ktr * pi;
+}
+__device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
+"#
+            .to_string()
+        }
+    }
+
+    /// GP13: user-defined matter on the GPU. A scalar field written as user code (Rust +
+    /// CUDA) on a curved, gauge-dynamic test state: (a) verify_matter shows CPU and GPU
+    /// right-hand sides agree to round-off; (b) GPU in-core and out-of-core evolutions
+    /// agree bit for bit; (c) the GPU evolution follows the CPU one to round-off.
+    #[test]
+    fn gpu_user_matter_scalar_field() {
+        if !gpu_available() {
+            println!("GP13 skipped: no CUDA device");
+            return;
+        }
+        let (n, h, eps_ko) = (25, 0.3, 0.05);
+        let p = Z4cParams::default();
+        let base = test_grid(n, h);
+        let mut g = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(ScalarField));
+        let st = Z4C_FIELDS + 5;
+        {
+            let (src, dst) = (base.raw(), g.raw_mut());
+            for q in 0..n * n * n {
+                dst[q * st..q * st + Z4C_FIELDS].copy_from_slice(&src[q * Z4C_FIELDS..(q + 1) * Z4C_FIELDS]);
+            }
+        }
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let x = g.point(ix, iy, iz);
+                    let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+                    let env = 0.05 * (-r2 / 2.0).exp();
+                    let b = g.index(ix, iy, iz) + Z4C_FIELDS;
+                    let row = &mut g.raw_mut()[b..b + 5];
+                    row.copy_from_slice(&[env, 0.3 * env * x[1], -x[0] * env, -x[1] * env, -x[2] * env]);
+                }
+            }
+        }
+        g.set_radpower(Some(4.0));
+        let (d, s) = verify_matter(&ScalarField, &g, &p, eps_ko).unwrap();
+        println!("GP13a verify_matter (scalar field, user code): max |CPU − GPU| = {d:.2e} (scale {s:.2e})");
+        assert!(d <= 1e-12 * s, "user matter CPU/GPU differ: {d:.2e}");
+        let (dt, steps) = (0.25 * h, 4);
+        let mut gz = GpuZ4c::with_matter(n, h, g.raw(), Storage::LowStorage, &ScalarField).unwrap();
+        gz.set_radpower(Some(4.0)).unwrap();
+        for _ in 0..steps {
+            gz.step_lsrk(dt, &p, eps_ko).unwrap();
+        }
+        let mut a = vec![0.0; g.raw().len()];
+        gz.download_state(&mut a).unwrap();
+        let mut oc = OutOfCoreZ4c::with_matter(n, h, g.raw(), 6, &ScalarField).unwrap();
+        oc.set_radpower(Some(4.0)).unwrap();
+        for _ in 0..steps {
+            oc.step_lsrk(dt, &p, eps_ko).unwrap();
+        }
+        let mut b = vec![0.0; a.len()];
+        oc.download_state(&mut b).unwrap();
+        let nd = a.iter().zip(&b).filter(|(x, y)| x != y).count();
+        println!("GP13b user matter, GPU in-core vs out-of-core, {steps} LSRK steps: {nd} of {} values differ", a.len());
+        assert_eq!(nd, 0);
+        // CPU LSRK reference of the same scheme
+        let mut c = g.clone();
+        let mut du = vec![0.0; c.raw().len()];
+        for _ in 0..steps {
+            for (aa, bb) in LSRK_A.iter().zip(LSRK_B.iter()) {
+                let r = c.rhs(&p, eps_ko);
+                for (dv, k) in du.iter_mut().zip(&r) {
+                    *dv = if *aa == 0.0 { dt * k } else { aa * *dv + dt * k };
+                }
+                for (u, dv) in c.raw_mut().iter_mut().zip(&du) {
+                    *u = *u + bb * dv;
+                }
+            }
+        }
+        let (dd, sc) = max_diff(c.raw(), &a);
+        println!("GP13c user matter, GPU vs CPU after {steps} steps: max |Δ| = {dd:.2e} (scale {sc:.2e})");
+        assert!(dd < 1e-11 * sc.max(1.0));
+    }
+
     /// GP4: speed of the Z4c right-hand side on the fine Phase C grid (n = 149).
     #[test]
     fn gpu_z4c_rhs_throughput() {
@@ -1803,7 +2115,7 @@ impl GpuLinear {
         assert_eq!(point_major.len(), n * n * n * LIN_NF);
         let zs = if low_storage { Storage::StateOnly } else { Storage::Rk4 };
         let z = GpuZ4c::with_storage(n, h, numerical_relativity::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * numerical_relativity::z4c::Z4C_FIELDS], zs)?;
-        let src = format!("{Z4C_SRC}\n{LINEAR_SRC}");
+        let src = format!("{}\n{LINEAR_SRC}", default_z4c_source());
         let f = z.gpu.load(&src, &["lin_rhs_interior", "lin_rhs_band", "lin_to_z4c", "gamma_tilde_direct", "lin_lsrk_stage"])?;
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let u = z.gpu.stream.clone_htod(&to_field_major(point_major, LIN_NF)).map_err(e)?;

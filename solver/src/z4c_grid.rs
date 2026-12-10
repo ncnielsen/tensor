@@ -76,6 +76,11 @@ impl Z4cGrid {
         self.radpower = power;
     }
 
+    /// The NewRad power of the outer boundary (None: plain Sommerfeld).
+    pub fn radpower(&self) -> Option<f64> {
+        self.radpower
+    }
+
     pub fn has_maxwell(&self) -> bool {
         self.matter.as_ref().is_some_and(|m| m.name() == "maxwell")
     }
