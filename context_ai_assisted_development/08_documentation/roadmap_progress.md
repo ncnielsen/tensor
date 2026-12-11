@@ -135,7 +135,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
-- 11 Dec 2026, 12:40: 2f done (moving refinement boxes, puncture tracking).
+- 11 Dec 2026, 12:05: 2f done (moving refinement boxes, puncture tracking).
 - 11 Dec 2026, 11:47: Gowdy testbeds (both directions); queued after the matrix.
 - 11 Dec 2026, 11:00: harmonic shift and the shifted gauge wave; queued after the matrix.
 - 11 Dec 2026, 08:50: B8 fixed (spin-weighted harmonics); head-on example ready; repository restructured (studies/, benchmarks/); benchmark queue restarted from benchmarks/.
