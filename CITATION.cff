@@ -1,14 +1,14 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "Numerical relativity in Rust: Einstein–Maxwell evolution on a single GPU"
+title: "numerical-relativity: numerical relativity in Rust with GPU support"
 authors:
   - family-names: "Nielsen"
     given-names: "Niels Christian"
 repository-code: "https://github.com/ncnielsen/tensor"
 url: "https://numericalsolution.com"
 license: "MIT OR Apache-2.0"
-version: "0.1.0-pre"
-date-released: "2026-12-10"
+version: "0.1.0"
+date-released: "2026-12-11"
 keywords:
   - numerical relativity
   - general relativity

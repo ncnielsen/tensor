@@ -1,5 +1,5 @@
 {
-  "title": "numerical-relativity: Einstein–Maxwell evolution on a single GPU, in Rust",
+  "title": "numerical-relativity: numerical relativity in Rust with GPU support",
   "upload_type": "software",
   "description": "Open-source numerical relativity in Rust: the Einstein equations in the Z4c formulation (1+log lapse, Gamma-driver shift) coupled to matter through its stress-energy, with Maxwell built in and user-defined matter on CPU and GPU; one-GPU and out-of-core CUDA backends equal to the CPU code bit for bit; constraint-satisfying initial data, radiative boundaries, Ψ₄ and radiated energy and angular momentum, ADM and Komar integrals, constraint monitors; TOML run files and the nr-run program. Includes the light-pump experiments of the study 'Can spacetime be pumped?' (https://numericalsolution.com).",
   "creators": [

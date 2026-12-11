@@ -1,7 +1,7 @@
 # Numerical relativity in Rust
 
 An open-source numerical-relativity code: the Einstein–Maxwell equations in the Z4c
-formulation, evolved on one GPU (and beyond its memory), with every GPU result checked
+formulation, evolved on the CPU or a GPU (also beyond the GPU's memory), with every GPU result checked
 bit for bit against the CPU code.
 
 - **Website:** <https://numericalsolution.com>

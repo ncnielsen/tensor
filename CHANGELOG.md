@@ -6,7 +6,28 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-Preparation for the first release (0.1.0).
+Toward 0.2.0 (on `main`, not yet published).
+
+### Added
+- **Standard benchmarks**: the "Apples with Apples" testbeds (robust stability, linear wave, gauge
+  wave) in `numerical_relativity::testbeds` and `nr-run testbed`; periodic boxes of any shape
+  (`Z4cGrid::new_box`) and a whole-box constraint monitor (`periodic_constraints`).
+- **Black holes**: Brill–Lindquist and Bowen–York puncture data (`punctures`), an apparent-horizon
+  finder (`horizon`), `CHI_FLOOR` for punctures (CPU and GPU), constraints in a shell.
+- **Fixed mesh refinement** (`refinement`, CPU): nested levels, Berger–Oliger RK4.
+- Examples `schwarzschild_puncture`, `schwarzschild_refined`, `head_on`.
+
+### Fixed
+- `spin_weighted_ylm` had the wrong sign for odd m (review B8); now the Goldberg sum, tested
+  against the closed forms of all ₋₂Y₂m.
+
+### Changed
+- Repository layout: study 1 (crate `numerical-relativity-pump`) in `studies/spacetime-pumping/`,
+  package benchmarks in `benchmarks/`.
+
+## [0.1.0] — 2026-12-11
+
+The first release, published on crates.io.
 
 ### Added
 - **Crates renamed** for publication: `numerical-relativity` (core), `numerical-relativity-gpu`,

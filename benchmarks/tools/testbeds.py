@@ -21,6 +21,9 @@ TIMES = [10, 100, 1000]
 
 def load(path):
     with open(path) as f:
+        if f.readline().startswith("#"):
+            return []
+        f.seek(0)
         return [{k: float(v) for k, v in r.items()} for r in csv.DictReader(f)]
 
 
@@ -44,18 +47,23 @@ def main(root):
             for f in os.listdir(os.path.join(root, cfg)):
                 if f.startswith(test + "_") and f.endswith(".csv"):
                     rho = int(f.rsplit("_rho", 1)[1][:-4])
-                    runs[rho] = load(os.path.join(root, cfg, f))
+                    rows = load(os.path.join(root, cfg, f))
+                    if rows:  # skip placeholders of runs still in progress elsewhere
+                        runs[rho] = rows
             if not runs:
                 continue
             out.append(f"### {test}\n")
-            out.append("| ρ | last finite output, t | " + " | ".join(f"H∞ t={t}" for t in TIMES) + " | " + " | ".join(f"error t={t}" for t in TIMES) + " |")
-            out.append("|---|---|" + "---|" * (2 * len(TIMES)))
+            out.append("| ρ | last finite output, t | status | " + " | ".join(f"H∞ t={t}" for t in TIMES) + " | " + " | ".join(f"error t={t}" for t in TIMES) + " |")
+            out.append("|---|---|---|" + "---|" * (2 * len(TIMES)))
             for rho in sorted(runs):
                 rows = runs[rho]
                 last = rows[-1]["t"]
                 h = [at(rows, t)["H_linf"] if at(rows, t) else None for t in TIMES]
                 e = [at(rows, t)["error"] if at(rows, t) else None for t in TIMES]
-                out.append(f"| {rho} | {last:g} | " + " | ".join(map(fmt, h)) + " | " + " | ".join(map(fmt, e)) + " |")
+                # completed without infinities is not the same as passing: flag constraint blow-up
+                end_h = rows[-1]["H_linf"]
+                status = "crashed" if last < 999 else ("diverged (H∞ > 1e-3)" if end_h > 1e-3 else "ok")
+                out.append(f"| {rho} | {last:g} | {status} | " + " | ".join(map(fmt, h)) + " | " + " | ".join(map(fmt, e)) + " |")
             rhos = sorted(runs)
             conv = []
             for a, b in zip(rhos, rhos[1:]):
