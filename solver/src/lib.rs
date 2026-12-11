@@ -48,6 +48,7 @@ pub mod matter;
 pub mod maxwell;
 pub mod poisson;
 pub mod psi4;
+pub mod punctures;
 pub mod radiation;
 pub mod simulation;
 pub mod sphere;
