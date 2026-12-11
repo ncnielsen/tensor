@@ -830,6 +830,43 @@ mod tests {
         }
     }
 
+    /// Constraint damping against the damped Z4 equations (Gundlach et al. 2005): flat space at rest
+    /// (frozen gauge) with a small constant Θ and Z_i is a solution of the Z4 system whose linear
+    /// evolution is ∂_t Θ = −κ₁(2 + κ₂)Θ, ∂_t Z_i = −κ₁ Z_i (so ∂_t Γ̂^i = −2κ₁ Z̃^i) and
+    /// ∂_t K = −3κ₁(1 + κ₂)Θ. CCZ4 and Z4cc must give exactly these rates.
+    #[test]
+    fn ccz4_damps_the_z4_constraints_at_the_z4_rates() {
+        let (th, z) = (1e-6, [2e-6, -1e-6, 3e-6]);
+        let (k1, k2) = (0.7, 0.3);
+        let d = Z4cDerivs::default();
+        let adv = [0.0; Z4C_FIELDS];
+        let m = Z4cMatter::default();
+        for scheme in [Scheme::Ccz4, Scheme::Z4cc] {
+            let p = Z4cParams { kappa1: k1, kappa2: k2, evolve_lapse: false, evolve_shift: false, scheme, ..Z4cParams::default() };
+            let mut u = [0.0; Z4C_FIELDS];
+            u[Z_CHI] = 1.0;
+            u[Z_GT..Z_GT + 6].copy_from_slice(&[1.0, 0.0, 0.0, 1.0, 0.0, 1.0]);
+            u[Z_ALPHA] = 1.0;
+            u[Z_THETA] = th;
+            u[Z_KHAT] = -2.0 * th; // K = K̂ + 2Θ = 0: the slice is flat and at rest
+            for i in 0..3 {
+                u[Z_GAM + i] = 2.0 * z[i]; // Γ̂ = Γ̃ + 2Z̃ with Γ̃ = 0
+            }
+            let r = z4c_rhs(&u, &d, &adv, &m, &p);
+            let dk = r[Z_KHAT] + 2.0 * r[Z_THETA];
+            // linear in the perturbation: compare up to its square
+            let tol = 1e-11;
+            assert!((r[Z_THETA] + k1 * (2.0 + k2) * th).abs() < tol, "{scheme:?}: dΘ = {:e}", r[Z_THETA]);
+            assert!((dk + 3.0 * k1 * (1.0 + k2) * th).abs() < tol, "{scheme:?}: dK = {dk:e}");
+            for i in 0..3 {
+                assert!((r[Z_GAM + i] + 2.0 * k1 * z[i]).abs() < tol, "{scheme:?}: dΓ̂ = {:e}", r[Z_GAM + i]);
+            }
+            assert!(r[Z_CHI].abs() < tol && r[Z_GT..Z_GT + 6].iter().chain(&r[Z_AT..Z_AT + 6]).all(|v| v.abs() < tol));
+            println!("{scheme:?}: dΘ/Θ = {:.6}, dK/Θ = {:.6}, dZ/Z = {:.6} (Z4: {:.6}, {:.6}, {:.6})",
+                r[Z_THETA] / th, dk / th, r[Z_GAM] / (2.0 * z[0]), -k1 * (2.0 + k2), -3.0 * k1 * (1.0 + k2), -k1);
+        }
+    }
+
     #[test]
     fn round_trip_is_exact_and_invariants_hold() {
         for x in [[0.1, 0.2, 0.3], [-1.0, 0.5, 2.0], [0.7, -0.4, -0.9]] {
