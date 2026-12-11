@@ -226,6 +226,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       the laptop is the first member. Three fixes on the way (example-config placeholder relay addresses; the
       service check; a root-owned relay key). Next: the RTX 4090 machine and the RX 9070 XT machine as members
       (a client script), the first test from outside the home network.*
+      *The GPU machine joined 11 Dec (Linux): direct WireGuard path inside the home (16 ms), SSH over the VPN address,
+      password login off. Pitfall: the home router has no hairpin NAT, so a machine in the same home cannot reach the
+      server's public address; `join.sh` takes the server's home address as a third argument (written to /etc/hosts).
+      Next: the RX 9070 XT machine from the other home (the first path across the internet).*
 - [x] 3y-2. ~~Portable maths~~: dropped by user decision (11 Dec). Tried: a `libm`-based trait gave identical
       initial-data checksums on Linux and Windows (without it they differ in the last bits); reverted because
       the renamed calls cost readability. Cross-platform runs agree to round-off; same-platform runs bit for bit.
@@ -312,6 +316,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 23:11: the GPU machine joined the network; GPU production restarted from the frozen tag (the two Windows points skipped); CPU production queue held for the farm jobs.
 - 11 Dec 2026, 22:47: user approved publishing 0.2 once the ρ = 4 runs and the head-on rerun are done.
 - 11 Dec 2026, 22:44: 3z planned: data-centre GPUs tested by renting cloud instances.
 - 11 Dec 2026, 22:37: 0.2 scope decided: CCZ4 in, HIP out, fluids 0.3; estimate 14–15 Dec.
