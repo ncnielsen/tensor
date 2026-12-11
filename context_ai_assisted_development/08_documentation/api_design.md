@@ -405,7 +405,7 @@ Decisions (user, 11 Dec 2026):
 (needs CMake and a C compiler; no MPI in static mode). `hdf5-pure` is pure Rust (MIT, no C, no build
 script), writes datasets, groups, attributes and compression, and claims interoperability with h5py and
 the C library. Recommendation: `hdf5-pure`, with a test that reads our files with h5py, and the version
-pinned (it is young and changes fast). To confirm with the user.
+pinned (it is young and changes fast). **Decided (user, 11 Dec 2026): `hdf5-pure`.**
 
 ## 11. Fluids: a flux-conservative matter interface (proposal for roadmap 5b, for the user's review)
 
@@ -439,7 +439,5 @@ equation-of-state trait: Γ-law and polytrope first, tabulated later.
 4. Later: migration of an unstable star; magnetohydrodynamics (ideal GRMHD, divergence cleaning or
    constrained transport) as a separate step.
 
-**Open questions for the user:**
-1. Reconstruction: start with PLM (robust, 2nd order) and add PPM/WENO5 later, or start higher-order?
-2. Equation of state for the first release with fluids: Γ-law and polytrope only?
-3. Release: fluids in 0.3 (after 0.2 with black holes and run files), or later?
+**Decisions (user, 11 Dec 2026):** reconstruction starts at 2nd order (PLM with MC limiter; PPM/WENO5
+later); Γ-law and polytropic equations of state only in the first fluids release; fluids in **0.3**.

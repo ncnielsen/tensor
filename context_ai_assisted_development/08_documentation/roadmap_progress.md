@@ -125,6 +125,8 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       in the GPU crate; GP13 uses the library type (to be rerun on the GPU); the exact-wave check passes for
       the built-in model (order 3.63, as the user-code version).*
 - [ ] 5b. Perfect fluid (Valencia formulation, high-resolution shock capturing), a TOV star test.
+      *Design approved 11 Dec (api_design §11): `ConservativeMatter`, PLM+MC and HLLE first, Γ-law/polytrope,
+      release 0.3. Tests: shock tubes, TOV in Cowling, TOV with full GR.*
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
 
 ## 6. A general run-file format
@@ -134,7 +136,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       initial-data/source kind provided by the study crate. Keeps format 1 files working.
 
 ## 6. Releases
-- [ ] 6a. 0.2.0 when items 1 and 2a–2e are done (ask the user before publishing): CHANGELOG, guide,
+- [ ] 6a. 0.2.0 when items 1, 2a–2e and run-file format 2 (centred boxes; one HDF5 file per run via `hdf5-pure`) are done (ask the user before publishing): CHANGELOG, guide,
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
