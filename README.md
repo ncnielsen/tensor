@@ -5,7 +5,7 @@ formulation, evolved on one GPU (and beyond its memory), with every GPU result c
 bit for bit against the CPU code.
 
 - **Website:** <https://numericalsolution.com>
-  - capabilities, an honest comparison with established codes, the roadmap, and the flagship study.
+  - capabilities, an honest comparison with established codes, the roadmap, the programme, and the studies (the first: spacetime pumping).
 - **Research plan (PDF):** <https://numericalsolution.com/papers/spacetime_tornado_plan.pdf>
 - **Licence:** MIT OR Apache-2.0, at your option.
 
