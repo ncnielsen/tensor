@@ -58,6 +58,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       and earlier at ρ = 2 than at ρ = 1 (crash t ≈ 10 at ρ = 4; Daverio et al. report ≈ 30 for all schemes);
       dissipation 0.1 changes almost nothing. The shifted gauge wave A = 0.1 crashes at t = 50 (as published:
       only damped CCZ4 survives). Investigate both together: profiles at the onset, grid-scale vs long-wave.*
+      *First scan results (11 Dec, puncture gauge, A = 0.1): the lapse collapses uniformly to ≈ 0 by t ≈ 300 (ρ = 1),
+      earlier at ρ = 2, with σ = 0.02 or 0.1 alike (more dissipation only delays it). The failure is a slicing
+      collapse (1+log: ∂_tα = −2αK̂ under a growing mean K); the constraint growth follows. Next: the 1/α²-driver runs,
+      then a 1+log variant with K − K₀ (check what Cao & Hilditch used before concluding).*
 - [x] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
       *Done on the Verification page: agreement except the puncture-gauge A = 0.1 gauge wave (open problem).*
       References gathered (11 Dec):
@@ -177,6 +181,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 13:32: 1f: the puncture-gauge failure is a uniform lapse collapse (1+log).
 - 11 Dec 2026, 13:28: 5b-1 (relativistic fluid, 1D, flat). GPU checks prepared for tonight (GP3).
 - 11 Dec 2026, 13:20: 6x-e (format-2 checkpoints).
 - 11 Dec 2026, 13:01: expanding Gowdy fails early and worse at higher ρ; joined to 1f.
