@@ -62,7 +62,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       earlier at ρ = 2, with σ = 0.02 or 0.1 alike (more dissipation only delays it). The failure is a slicing
       collapse (1+log: ∂_tα = −2αK̂ under a growing mean K); the constraint growth follows. Checked 11 Dec: Cao & Hilditch use the same lapse (−2αK̂ + advection, no K₀) and the driver coefficient 1
       (their μ_S α² with μ_S = 1/α²; I had first implemented Γ̃/α², a misreading, corrected before those runs started).
-      Next: the coefficient-1 runs (`--gauge puncture-ch`).*
+      Next: the coefficient-1 runs (`--gauge puncture-ch`).
+      *Coefficient-1 results (11 Dec): no cure. The lapse still collapses uniformly, later at ρ = 1 (σ = 0.02:
+      α ≈ 0.77 at t = 300, ≈ 0 by 600; σ = 0.1: α overshoots to 1.6 at t = 300, 0.07 at 600), by t = 300 at ρ = 2.
+      Remaining difference from Cao & Hilditch: they ran without constraint damping (we used κ₁ = 0.02).
+      Queued: κ₁ = 0 (`run_nodamp.sh`).**
 - [x] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
       *Done on the Verification page: agreement except the puncture-gauge A = 0.1 gauge wave (open problem).*
       References gathered (11 Dec):
@@ -151,6 +155,13 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       Advected pulse converges at 1.99; D, τ conserved to round-off; Martí & Müller problem 1 stable, shell
       velocity 0.719 vs 0.714 (value to confirm). Next: 3D on the curved slice with metric sources and the
       stress-energy for Z4c (5b-2), then TOV in Cowling (5b-3).*
+      *Fix 11 Dec: the 1D wave speeds had (1 − v²c²) for (1 − v²) under the root (too large, so only more
+      diffusive; now tested against (v ± c)/(1 ± vc)).
+      5b-2 first part done 11 Dec (`fluid3d`): Valencia on a fixed curved slice (Cowling), metric sources, curved
+      characteristic speeds, atmosphere; TOV solver (K = 100, Γ = 2, ρ_c = 1.28e-3: M = 1.4002, R = 9.586, rest
+      mass 1.506 as published). Flat 3D shock tube = 1D to 1.5e-15. TOV in Cowling, h = 0.5, to t = 20: ρ_c
+      within 0.22%, rest mass to 3e-5. Next: the stress-energy into Z4c (full coupling), then a longer, finer
+      TOV run (oscillation frequencies against the published ones).*
       *Design approved 11 Dec (api_design §11): `ConservativeMatter`, PLM+MC and HLLE first, Γ-law/polytrope,
       release 0.3. Tests: shock tubes, TOV in Cowling, TOV with full GR.*
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
@@ -182,6 +193,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 15:28: 1f: driver coefficient 1 does not cure the lapse collapse; κ₁ = 0 runs queued.
 - 11 Dec 2026, 15:04: iconia stopped (15:00, late) and powered off after copying the results. GPU checks of main on
   the free card: 13 pass, 1 ignored; GP3 bitwise for harmonic lapse and shift, Gamma driver coefficient 1, χ below
   the floor (items 2b, 1b+); GP13 built-in scalar field GPU = CPU, in-core = out-of-core (5a). Resolution series

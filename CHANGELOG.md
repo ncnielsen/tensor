@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (toward 0.3: fluids)
+- `fluid`: relativistic perfect fluid in 1D special relativity (Γ-law, PLM/MC, HLLE, TVD RK3).
+- `fluid3d`: the Valencia formulation on a fixed curved slice (Cowling), and `Tov`, polytropic
+  TOV stars in isotropic coordinates as initial data.
+- `Z4cGrid::gauge_with_derivatives`.
+
 Toward 0.2.0 (on `main`, not yet published).
 
 ### Added

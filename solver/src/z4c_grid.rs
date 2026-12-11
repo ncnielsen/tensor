@@ -886,6 +886,16 @@ impl Z4cGrid {
     }
 
     /// Physical γ_ij, γ^ij, K_ij (lower), K and √γ at one point.
+    /// Lapse, its gradient, shift and its gradient (`dbeta[j][i]` = ∂_j β^i) at an interior grid
+    /// point, by 4th-order differences (e.g. for the source terms of a fluid).
+    pub fn gauge_with_derivatives(&self, ix: usize, iy: usize, iz: usize) -> (f64, [f64; 3], [f64; 3], [[f64; 3]; 3]) {
+        let alpha = self.get(ix, iy, iz, Z_ALPHA);
+        let beta = [self.get(ix, iy, iz, Z_BETA), self.get(ix, iy, iz, Z_BETA + 1), self.get(ix, iy, iz, Z_BETA + 2)];
+        let dalpha = std::array::from_fn(|a| self.d1(ix, iy, iz, a, Z_ALPHA));
+        let dbeta = std::array::from_fn(|j| std::array::from_fn(|i| self.d1(ix, iy, iz, j, Z_BETA + i)));
+        (alpha, dalpha, beta, dbeta)
+    }
+
     /// Physical γ_ij, K_ij and ∂_k γ_ij (4th-order differences of γ = γ̃/χ) at an interior
     /// grid point of a cubic grid, e.g. for horizon finding ([`crate::horizon`]).
     pub fn adm_with_derivatives(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], [[f64; 6]; 3]) {

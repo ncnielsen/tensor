@@ -54,7 +54,8 @@ impl GammaLaw {
         let cs2 = (self.gamma * q.p / (q.rho * self.h(q))).min(1.0);
         let v = q.v;
         let den = 1.0 - v * v * cs2;
-        let root = (cs2 * (1.0 - v * v) * (1.0 - v * v * cs2)).sqrt();
+        // λ± = (v ± c_s)/(1 ± v c_s), written over the common denominator 1 − v²c_s²
+        let root = cs2.sqrt() * (1.0 - v * v);
         ((v * (1.0 - cs2) - root) / den, (v * (1.0 - cs2) + root) / den)
     }
 
@@ -194,6 +195,18 @@ impl Fluid1d {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The characteristic speeds are the relativistic velocity sums λ± = (v ± c_s)/(1 ± v c_s).
+    #[test]
+    fn speeds_are_relativistic_velocity_sums() {
+        let eos = GammaLaw { gamma: 5.0 / 3.0 };
+        for &(rho, v, p) in &[(1.0, 0.0, 1.0), (10.0, 0.6, 13.3), (1.0, -0.9, 1e-3), (0.5, 0.3, 2.0)] {
+            let q = Prim { rho, v, p };
+            let cs = (eos.gamma * p / (rho * (1.0 + eos.gamma / (eos.gamma - 1.0) * p / rho))).sqrt();
+            let (lm, lp) = eos.speeds(&q);
+            assert!((lm - (v - cs) / (1.0 - v * cs)).abs() < 1e-14 && (lp - (v + cs) / (1.0 + v * cs)).abs() < 1e-14, "{lm} {lp}");
+        }
+    }
 
     #[test]
     fn con2prim_inverts_prim2con() {
