@@ -1,0 +1,5 @@
+nr-run 0.1.0 (git c80beae120cd-modified)
+testbed robust-stability
+rho 4 (nx = 200, dx = 1/200), dt = 0.5 dx, ko 0.02, kappa1 0.02, gauge specified
+t_end 1000, output every 10
+result: completed to t = 1000, 4272 s

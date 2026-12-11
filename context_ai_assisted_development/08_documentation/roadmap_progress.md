@@ -74,6 +74,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       4th order), radius 0.4998 vs 0.5. Θ checked against the exact isotropic profile. Round-off floor
       of the resolved residual ≈ 2e-8 (finite differences of the surface).*
 - [ ] 2e. Head-on Brill–Lindquist collision: merger, common horizon, waveform vs published.
+      *Prepared 11 Dec: `examples/head_on` (BL 0.5 + 0.5 on nested levels, individual and common horizons,
+      |ψ₄₂₀| and radiated energy from Psi4Flux on the coarsest level). Review B8 fixed first:
+      `spin_weighted_ylm` now the Goldberg sum, all five ₋₂Y₂m checked against closed forms (the old
+      form had the wrong sign for odd m). Runs when the CPU (or the GPU) is free.*
 - [ ] 2f. Moving boxes that follow the punctures (needed for orbits); puncture tracking from β.
 - [ ] 2g. Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
       ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
@@ -115,6 +119,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 09:20: B8 fixed (spin-weighted harmonics); head-on example ready; repository restructured (studies/, benchmarks/); benchmark queue restarted from benchmarks/.
 - 11 Dec 2026, 07:02: 3a done (fixed mesh refinement on the CPU).
 - 11 Dec 2026, 05:44: 2d done (apparent-horizon finder).
 - 11 Dec 2026, 05:35: 2a complete (Bowen–York); 2b: χ floor, shell constraint monitor, puncture example.

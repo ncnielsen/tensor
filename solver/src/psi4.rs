@@ -123,18 +123,29 @@ fn factorial(n: i64) -> f64 {
 /// Returns (Re, Im).
 pub fn spin_weighted_ylm(s: i64, l: i64, m: i64, theta: f64, phi: f64) -> [f64; 2] {
     assert!(l >= s.abs() && m.abs() <= l);
-    // ₛY_lm = (−1)^s √((2l+1)/4π) d^l_{m,−s}(θ) e^{imφ}
-    let ms = -s;
+    // Goldberg et al. (1967), as numerical relativity uses it:
+    // ₛY_lm = (−1)^m √((l+m)!(l−m)!(2l+1) / (4π (l+s)!(l−s)!)) sin^{2l}(θ/2)
+    //         Σ_r C(l−s, r) C(l+s, r+s−m) (−1)^{l−r−s} cot^{2r+s−m}(θ/2) e^{imφ},
+    // written with sin^{2l−p}(θ/2) cos^p(θ/2), p = 2r+s−m ≥ 0, so the poles are regular.
+    // (Review B8: the earlier Wigner-d form had the wrong sign for odd m.)
+    let binom = |n: i64, k: i64| -> f64 { if k < 0 || k > n { 0.0 } else { factorial(n) as f64 / (factorial(k) * factorial(n - k)) as f64 } };
     let (c, sn) = ((0.5 * theta).cos(), (0.5 * theta).sin());
-    let pre = ((factorial(l + m) * factorial(l - m) * factorial(l + ms) * factorial(l - ms)) as f64).sqrt();
-    let mut d = 0.0;
-    for k in 0.max(m - ms)..=(l + m).min(l - ms) {
-        let den = factorial(l + m - k) * factorial(l - ms - k) * factorial(k) * factorial(k + ms - m);
-        let sign = if (k + ms - m) % 2 == 0 { 1.0 } else { -1.0 };
-        d += sign * pre / den * c.powi((2 * l + m - ms - 2 * k) as i32) * sn.powi((2 * k + ms - m) as i32);
+    let norm = ((factorial(l + m) * factorial(l - m)) as f64 * (2 * l + 1) as f64 / (4.0 * std::f64::consts::PI * (factorial(l + s) * factorial(l - s)) as f64)).sqrt();
+    let mut sum = 0.0;
+    for r in 0..=(l - s) {
+        let b = binom(l - s, r) * binom(l + s, r + s - m);
+        if b == 0.0 {
+            continue;
+        }
+        let p = 2 * r + s - m;
+        if p < 0 || p > 2 * l {
+            continue;
+        }
+        let sign = if (l - r - s).rem_euclid(2) == 0 { 1.0 } else { -1.0 };
+        sum += sign * b * sn.powi((2 * l - p) as i32) * c.powi(p as i32);
     }
-    let sgn = if s % 2 == 0 { 1.0 } else { -1.0 };
-    let a = sgn * ((2 * l + 1) as f64 / (4.0 * std::f64::consts::PI)).sqrt() * d;
+    let sgn_m = if m.rem_euclid(2) == 0 { 1.0 } else { -1.0 };
+    let a = sgn_m * norm * sum;
     [a * (m as f64 * phi).cos(), a * (m as f64 * phi).sin()]
 }
 
@@ -344,6 +355,29 @@ pub fn ffi_flux(sphere: &crate::sphere::SphereQuadrature, series: &[Vec<[f64; 2]
 
 #[cfg(test)]
 mod tests {
+    use super::spin_weighted_ylm as swy;
+
+    /// ₋₂Y₂m against their closed forms (the convention of numerical relativity), every m,
+    /// so a sign error for odd m (review B8) is caught.
+    #[test]
+    fn spin_weighted_harmonics_l2_match_closed_forms() {
+        let pi = std::f64::consts::PI;
+        let (th, ph): (f64, f64) = (0.7, 0.3);
+        let (st, ct) = (th.sin(), th.cos());
+        let exact: [(i64, f64); 5] = [
+            (2, (5.0 / (64.0 * pi)).sqrt() * (1.0 + ct).powi(2)),
+            (1, (5.0 / (16.0 * pi)).sqrt() * st * (1.0 + ct)),
+            (0, (15.0 / (32.0 * pi)).sqrt() * st * st),
+            (-1, (5.0 / (16.0 * pi)).sqrt() * st * (1.0 - ct)),
+            (-2, (5.0 / (64.0 * pi)).sqrt() * (1.0 - ct).powi(2)),
+        ];
+        for (m, a) in exact {
+            let y = swy(-2, 2, m, th, ph);
+            let (re, im) = (a * (m as f64 * ph).cos(), a * (m as f64 * ph).sin());
+            assert!((y[0] - re).abs() < 1e-14 && (y[1] - im).abs() < 1e-14, "m = {m}: {y:?} vs ({re}, {im})");
+        }
+    }
+
     use super::*;
     use crate::sphere::SphereQuadrature;
     use std::f64::consts::PI;
@@ -352,7 +386,7 @@ mod tests {
     /// closed forms ₋₂Y₂₀ = ¼√(15/2π) sin²θ, ₋₂Y₂₂ = ½√(5/π) cos⁴(θ/2) e^{2iφ}.
     #[test]
     fn spin_weighted_harmonics() {
-        let (th, ph) = (0.7, 0.3);
+        let (th, ph): (f64, f64) = (0.7, 0.3);
         let y20 = spin_weighted_ylm(-2, 2, 0, th, ph);
         assert!((y20[0] - 0.25 * (15.0 / (2.0 * PI)).sqrt() * th.sin().powi(2)).abs() < 1e-14);
         let y22 = spin_weighted_ylm(-2, 2, 2, th, ph);
