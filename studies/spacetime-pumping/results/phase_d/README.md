@@ -285,6 +285,40 @@ A = 0.042426 (ε = 0.0055), for h = 0.149 (r05c), 0.11 (r05), 0.085 (r05f).
 
 The same criteria apply to S_V(t)/J0² from r05k (h = 0.11), r05c and r05f, where available.
 
+## Resolution series: outcome (11 Dec 2026)
+
+Runs `r05c_*` (h = 0.149), `r05_*`/`r05k_*` (0.11), `r05f_*` (0.085), weak point ε = 0.0055, r = 2.
+Per-turn RMS of ν/ε (the quantity fixed on 10 Dec; `tools/phase_d_ladder.py` now prints and
+tabulates it as `turn<k>_rms_r<r>`):
+
+| measure | turn | h = 0.149 | 0.11 | 0.085 | ratios | local orders |
+|---|---|---|---|---|---|---|
+| S | 1 | 0.323 | 0.139 | 0.065 | 2.32, 2.12 | 2.8, 2.9 |
+| S | 2 | 0.353 | 0.256 | 0.109 | 1.38, 2.35 | 1.1, 3.3 |
+| S | 3 | 0.489 | 0.660 | 0.311 | 0.74, 2.12 | −1.0, 2.9 |
+| S_V | 1 | 0.0074 | 0.0112 | 0.0137 | 0.66, 0.82 | grows with resolution |
+| S_V | 2 | 0.0040 | 0.0058 | 0.0090 | 0.69, 0.64 | grows with resolution |
+| S_V | 3 | 0.0017 | 0.0026 | 0.0040 | 0.65, 0.65 | grows with resolution |
+
+**Verdict by the rule fixed before the results:**
+- *S, turn 3 (the named quantity): inconclusive.* It shrinks 2.1× from 0.11 to 0.085 (the
+  numerical criterion asks ≥ 1.5×), but it is smaller at 0.149 than at 0.11, which the criterion
+  excludes. Local order 2.9 on the two finer grids; the coarsest grid is not in the asymptotic range.
+- *S, turns 1 and 2: numerical.* Both conditions hold; local orders 2.8–2.9 (turn 1), 1.1 and 3.3 (turn 2).
+- *Resolution-independent: no, in every turn and every measure* (all change by far more than 15%).
+  The candidate-physical outcome for the turn-by-turn growth of S is ruled out.
+- *S_V: inconclusive, and not converged.* It grows with resolution (by 1.2–1.6× per step),
+  so its size is not yet resolved at h = 0.085. On every grid it falls from turn to turn: no build-up.
+
+**Equal turns (`f05_*`, h = 0.11, ε = 0.0028, one nonlinear point so far):** S grows over the turns
+as at rate 1.5 (RMS 0.19, 0.39, 0.86 at r = 2), while S_V stays level (0.023, 0.037, 0.016): the
+fall of S_V at rate 1.5 was partly the defocusing of later turns, and with equal turns S_V still does
+not accumulate. Nothing persists after pumping (H3 refuted, as for every protocol).
+
+**Consequence:** the growth in S is numerical (it converges away at about third order on the
+finer grids). What remains physical is S_V, a second-order storage that does not build up over the
+turns; its size needs a finer grid (h ≤ 0.07) to be stated with an error bar.
+
 ## Komar check: the turn-by-turn growth is not in the geometry (`r05k_*`, 10 Dec 2026)
 
 The three weak rate-1.5 points rerun with `komar = true`: ε_ref ≈ 3e-6, 0.0028 and 0.0055.

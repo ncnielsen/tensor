@@ -182,6 +182,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 15:04: iconia stopped (15:00, late) and powered off after copying the results. GPU checks of main on
+  the free card: 13 pass, 1 ignored; GP3 bitwise for harmonic lapse and shift, Gamma driver coefficient 1, χ below
+  the floor (items 2b, 1b+); GP13 built-in scalar field GPU = CPU, in-core = out-of-core (5a). Resolution series
+  analysed (study results README).
 - 11 Dec 2026, 13:41: driver option corrected to coefficient 1 (Cao & Hilditch); 1f scans requeued.
 - 11 Dec 2026, 13:32: 1f: the puncture-gauge failure is a uniform lapse collapse (1+log).
 - 11 Dec 2026, 13:28: 5b-1 (relativistic fluid, 1D, flat). GPU checks prepared for tonight (GP3).

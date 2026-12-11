@@ -207,3 +207,86 @@
    [r2c_eps1e-6] checkpoint at step 725
    [r2c_eps1e-6] checkpoint at step 742
    [r2c_eps1e-6] step 750/1309, t = 14.03, M = 7.903404e-6, J = 6.7213e-6, |Θ| = 1.56e-8, α_min = 0.999997
+   [r2c_eps1e-6] checkpoint at step 759
+   [r2c_eps1e-6] checkpoint at step 775
+   [r2c_eps1e-6] checkpoint at step 791
+   [r2c_eps1e-6] step 800/1309, t = 14.97, M = 5.372028e-6, J = 3.9556e-6, |Θ| = 1.66e-8, α_min = 0.999997
+   [r2c_eps1e-6] checkpoint at step 806
+   [r2c_eps1e-6] checkpoint at step 817
+   [r2c_eps1e-6] checkpoint at step 835
+   [r2c_eps1e-6] step 850/1309, t = 15.91, M = 3.036232e-6, J = 2.0338e-6, |Θ| = 1.74e-8, α_min = 0.999997
+   [r2c_eps1e-6] checkpoint at step 853
+   [r2c_eps1e-6] checkpoint at step 871
+   [r2c_eps1e-6] checkpoint at step 889
+   [r2c_eps1e-6] step 900/1309, t = 16.84, M = 1.032222e-6, J = 8.7442e-7, |Θ| = 1.88e-8, α_min = 0.999997
+   [r2c_eps1e-6] checkpoint at step 907
+   [r2c_eps1e-6] checkpoint at step 920
+   [r2c_eps1e-6] checkpoint at step 930
+   [r2c_eps1e-6] checkpoint at step 944
+   [r2c_eps1e-6] step 950/1309, t = 17.78, M = -3.319361e-8, J = 6.1427e-7, |Θ| = 1.82e-8, α_min = 0.999998
+   [r2c_eps1e-6] checkpoint at step 962
+   [r2c_eps1e-6] checkpoint at step 981
+   [r2c_eps1e-6] checkpoint at step 1000
+   [r2c_eps1e-6] step 1000/1309, t = 18.71, M = -1.388520e-7, J = 2.5423e-7, |Θ| = 1.80e-8, α_min = 0.999998
+   [r2c_eps1e-6] checkpoint at step 1018
+   [r2c_eps1e-6] checkpoint at step 1037
+   [r2c_eps1e-6] step 1050/1309, t = 19.65, M = -1.711833e-7, J = 4.1654e-7, |Θ| = 1.90e-8, α_min = 0.999998
+   [r2c_eps1e-6] checkpoint at step 1056
+   [r2c_eps1e-6] checkpoint at step 1074
+   [r2c_eps1e-6] checkpoint at step 1089
+   [r2c_eps1e-6] checkpoint at step 1099
+   [r2c_eps1e-6] step 1100/1309, t = 20.58, M = -8.753378e-8, J = 7.2017e-7, |Θ| = 2.02e-8, α_min = 0.999998
+   [r2c_eps1e-6] checkpoint at step 1109
+   [r2c_eps1e-6] checkpoint at step 1121
+   [r2c_eps1e-6] checkpoint at step 1140
+   [r2c_eps1e-6] step 1150/1309, t = 21.52, M = 9.495413e-8, J = 6.5892e-7, |Θ| = 2.04e-8, α_min = 0.999998
+   [r2c_eps1e-6] checkpoint at step 1159
+   [r2c_eps1e-6] checkpoint at step 1178
+   [r2c_eps1e-6] checkpoint at step 1196
+   [r2c_eps1e-6] step 1200/1309, t = 22.46, M = 2.852607e-7, J = 5.8070e-7, |Θ| = 2.03e-8, α_min = 0.999999
+   [r2c_eps1e-6] checkpoint at step 1214
+   [r2c_eps1e-6] checkpoint at step 1233
+   [r2c_eps1e-6] step 1250/1309, t = 23.39, M = 2.732677e-7, J = 6.8069e-7, |Θ| = 2.02e-8, α_min = 0.999999
+   [r2c_eps1e-6] checkpoint at step 1252
+   [r2c_eps1e-6] checkpoint at step 1268
+   [r2c_eps1e-6] checkpoint at step 1278
+   [r2c_eps1e-6] checkpoint at step 1295
+   [r2c_eps1e-6] step 1300/1309, t = 24.33, M = 7.508191e-7, J = 7.1766e-7, |Θ| = 1.98e-8, α_min = 0.999999
+   [r2c_eps1e-6] R = 8: E_rad = 1.9173e-11, J_rad = -7.5698e-12; caps: E = 4.5419e-12, J = 1.5603e-13
+   [r2c_eps1e-6] R = 9: E_rad = 1.6826e-11, J_rad = 3.3977e-12; caps: E = 4.6184e-12, J = 1.5430e-12
+   [r2c_eps1e-6] FFI ω₀ = 0.5, R = 8: E = 5.8060e-12, J = 1.5546e-12; caps: E = 2.8986e-12, J = 5.1018e-13
+   [r2c_eps1e-6] FFI ω₀ = 0.5, R = 9: E = 6.0621e-12, J = 2.7396e-12; caps: E = 3.2471e-12, J = 8.1347e-13
+   [r2c_eps1e-6] FFI ω₀ = 1, R = 8: E = 4.4442e-12, J = 6.7498e-13; caps: E = 2.3433e-12, J = -8.2425e-14
+   [r2c_eps1e-6] FFI ω₀ = 1, R = 9: E = 4.6467e-12, J = 9.9541e-13; caps: E = 2.5958e-12, J = 6.2311e-14
+   [r2c_eps1e-6] FFI ω₀ = 2, R = 8: E = 2.4932e-12, J = 2.0314e-13; caps: E = 1.2977e-12, J = -2.1727e-13
+   [r2c_eps1e-6] FFI ω₀ = 2, R = 9: E = 2.6102e-12, J = 2.4695e-13; caps: E = 1.4449e-12, J = -1.5297e-13
+== r2c_eps1e-6 done in 43128 s
+== r2c_eps3e-2: n = 335, h = 0.0749, nonlinear, CPU
+   [r2c_eps3e-2] n = 335, h = 0.0749, CTT iterations 14, M_ADM(data) = 3.007737e-1
+   [r2c_eps3e-2] step 0/1309, t = 0.00, M = 3.116199e-1, J = 2.8411e-1, |Θ| = 0.00e0, α_min = 1.000000
+   [r2c_eps3e-2] checkpoint at step 10
+   [r2c_eps3e-2] checkpoint at step 20
+   [r2c_eps3e-2] checkpoint at step 38
+   [r2c_eps3e-2] step 50/1309, t = 0.94, M = 3.120548e-1, J = 2.8449e-1, |Θ| = 4.89e-5, α_min = 0.890623
+   [r2c_eps3e-2] checkpoint at step 57
+   [r2c_eps3e-2] checkpoint at step 76
+   [r2c_eps3e-2] checkpoint at step 94
+   [r2c_eps3e-2] step 100/1309, t = 1.87, M = 3.150454e-1, J = 2.8950e-1, |Θ| = 7.19e-5, α_min = 0.876417
+   [r2c_eps3e-2] checkpoint at step 112
+   [r2c_eps3e-2] checkpoint at step 130
+   [r2c_eps3e-2] checkpoint at step 145
+   [r2c_eps3e-2] step 150/1309, t = 2.81, M = 3.286486e-1, J = 2.9363e-1, |Θ| = 9.89e-5, α_min = 0.863023
+   [r2c_eps3e-2] checkpoint at step 155
+   [r2c_eps3e-2] checkpoint at step 165
+   [r2c_eps3e-2] checkpoint at step 176
+   [r2c_eps3e-2] checkpoint at step 195
+   [r2c_eps3e-2] step 200/1309, t = 3.74, M = 3.326591e-1, J = 2.9663e-1, |Θ| = 1.30e-4, α_min = 0.771912
+   [r2c_eps3e-2] checkpoint at step 213
+   [r2c_eps3e-2] checkpoint at step 231
+   [r2c_eps3e-2] checkpoint at step 250
+   [r2c_eps3e-2] step 250/1309, t = 4.68, M = 3.372861e-1, J = 2.9670e-1, |Θ| = 1.57e-4, α_min = 0.702583
+   [r2c_eps3e-2] checkpoint at step 269
+   [r2c_eps3e-2] checkpoint at step 288
+   [r2c_eps3e-2] step 300/1309, t = 5.61, M = 3.384688e-1, J = 2.9669e-1, |Θ| = 1.76e-4, α_min = 0.663216
+   [r2c_eps3e-2] checkpoint at step 302
+   [r2c_eps3e-2] checkpoint at step 312

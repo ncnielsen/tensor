@@ -283,9 +283,17 @@ def main():
                 peaks = [max((abs(v) for t, v in nu if a <= t <= b), default=float("nan")) / p["eps"] for a, b in turns]
                 for k, pk in enumerate(peaks):
                     row[f"turn{k + 1}_peak_r{r}"] = pk
+                # the pass criteria of the resolution series (fixed 10 Dec) use the per-turn RMS
+                rms = []
+                for a, b in turns:
+                    w = [v for t, v in nu if a <= t <= b]
+                    rms.append(math.sqrt(sum(v * v for v in w) / len(w)) / p["eps"] if w else float("nan"))
+                for k, rm in enumerate(rms):
+                    row[f"turn{k + 1}_rms_r{r}"] = rm
                 grow = peaks[-1] / peaks[0] if peaks[0] > 0 else float("nan")
                 row[f"turn_growth_r{r}"] = grow
                 print(f"      eps {p['eps']:9.2e}: " + "  ".join(f"turn {k + 1} {pk:.3f}" for k, pk in enumerate(peaks)) + f"   last/first {grow:.2f}")
+                print(f"      {'':13}RMS " + "  ".join(f"turn {k + 1} {rm:.4f}" for k, rm in enumerate(rms)))
     if table:
         keys = list(dict.fromkeys(k for row in table for k in row))
         with open(DIR + f"ladder_{PREFIX}{'' if STORAGE == 'S' else '_' + STORAGE}.csv", "w", newline="") as f:
