@@ -173,6 +173,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 Design: `02_design/distributed_compute.md`. Tier 1 (internet): a run farm of independent runs on heterogeneous
 machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Never one run across the internet.
 - [ ] 3y-1. Connectivity: self-hosted Headscale; laptop, RTX 4090 machine (Ubuntu), RX 9070 XT test machine; SSH keys only.
+      *Server done 11 Dec (`farm/vpn/setup_server.sh`): Headscale 0.29.8 on the development laptop, built-in relay,
+      one forwarded range 3478–3479, Let's Encrypt certificate through DNS (auto-renewed), DNS updater every 5 min;
+      the laptop is the first member. Three fixes on the way (example-config placeholder relay addresses; the
+      service check; a root-owned relay key). Next: the RTX 4090 machine and the RX 9070 XT machine as members
+      (a client script), the first test from outside the home network.*
 - [ ] 3y-2. Portable maths (libm) in initial data; cross-machine bit-identity test.
 - [ ] 3y-3. `nr-farm` minimal: coordinator, pull workers, run files as jobs, results upload.
 - [ ] 3y-4. Checkpoint migration, capability matching, per-machine etiquette.
@@ -239,6 +244,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 18:53: 3y-1 Headscale server up on the laptop (own relay, certificate, DNS updater); laptop joined.
 - 11 Dec 2026, 18:53: CCZ4 gauge wave lasts 5–10× longer than Z4c, not yet 1000; gauge-wave growth analysed (continuum mode + numerical part without dissipation).
 - 11 Dec 2026, 17:58: 3y distributed computing planned (design note; Headscale, SSH keys only).
 - 11 Dec 2026, 17:51: 1g CCZ4/Z4cc implemented on the CPU; agrees with Z4c to round-off where the Z4 constraints hold.
