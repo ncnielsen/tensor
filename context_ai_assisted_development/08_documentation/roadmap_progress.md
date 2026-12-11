@@ -130,6 +130,12 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
 
 ## 6. A general run-file format
+- [~] 6x-a. HDF5 run output (`output::RunOutput`, `hdf5-pure` 0.48.0 pinned): series per observer, attributes,
+      atomic write, round-trip test. Not yet cross-checked with h5py/h5dump: neither is installed here or on
+      iconia (needs the user: e.g. `sudo apt install hdf5-tools`).
+- [x] 6x-b. Format-2 parser (`runfile::parse`, `is_format_2`): grid/levels, initial data (flat, punctures,
+      study kinds passed through), gauge (incl. harmonic shift, pre-collapsed lapse), evolution, observers;
+      errors name the section; unknown keys rejected.
 - [ ] 6x. `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
       general run file (grid or refinement levels, initial data: analytic, Brill–Lindquist, Bowen–York,
       matter; gauge; observers: constraints, ADM, Ψ₄ spheres, horizons; checkpoints), with the pump as one
@@ -140,6 +146,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 12:20: 6x-a/b (HDF5 output, format-2 parser).
 - 11 Dec 2026, 12:08: 5a done (built-in scalar field).
 - 11 Dec 2026, 12:05: 2f done (moving refinement boxes, puncture tracking).
 - 11 Dec 2026, 11:47: Gowdy testbeds (both directions); queued after the matrix.

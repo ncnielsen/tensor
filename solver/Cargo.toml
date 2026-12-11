@@ -14,6 +14,9 @@ categories.workspace = true
 
 [dependencies]
 rayon = "1"
+# pure Rust (no C library): run output as one HDF5 file; pinned, the crate is young (api_design §10)
+hdf5-pure = "=0.48.0"
+toml = "0.8"
 
 [dev-dependencies]
 mimalloc = "0.1"

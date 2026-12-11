@@ -274,7 +274,7 @@ pub const Z_ALPHA: usize = 18;
 pub const Z_BETA: usize = 19;
 
 /// Parameters of the Z4c system and gauge.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Z4cParams {
     /// Constraint damping κ₁ (≥ 0).
     pub kappa1: f64,
