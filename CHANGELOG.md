@@ -14,7 +14,8 @@ Toward 0.2.0 (on `main`, not yet published).
   (`Z4cGrid::new_box`) and a whole-box constraint monitor (`periodic_constraints`).
 - **Black holes**: Brill–Lindquist and Bowen–York puncture data (`punctures`), an apparent-horizon
   finder (`horizon`), `CHI_FLOOR` for punctures (CPU and GPU), constraints in a shell.
-- **Fixed mesh refinement** (`refinement`, CPU): nested levels, Berger–Oliger RK4.
+- **Fixed mesh refinement** (`refinement`, CPU): nested levels, Berger–Oliger RK4; levels move in whole
+  parent cells (`shift_level`, `follow`) and punctures are tracked along −β (`track`).
 - Examples `schwarzschild_puncture`, `schwarzschild_refined`, `head_on`.
 - **Harmonic shift** (`Z4cParams::harmonic_shift`, `Shift::Harmonic`; CPU and GPU) and the shifted gauge
   wave testbed (`shifted-gauge-wave-A`), converging at 4th order.

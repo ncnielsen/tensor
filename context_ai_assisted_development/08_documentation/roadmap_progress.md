@@ -89,7 +89,12 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       |ψ₄₂₀| and radiated energy from Psi4Flux on the coarsest level). Review B8 fixed first:
       `spin_weighted_ylm` now the Goldberg sum, all five ₋₂Y₂m checked against closed forms (the old
       form had the wrong sign for odd m). Runs when the CPU (or the GPU) is free.*
-- [ ] 2f. Moving boxes that follow the punctures (needed for orbits); puncture tracking from β.
+- [x] 2f. Moving boxes that follow the punctures (needed for orbits); puncture tracking from β.
+      *Done 11 Dec: levels carry origin offsets (grids keep local coordinates, so nothing else changes);
+      `shift_level` moves a level by whole parent cells (overlap copied, new region prolongated, exact for
+      cubics), `follow` moves a level and its finer ones toward a point keeping them nested, `track`
+      advances a puncture along −β. Concentric results unchanged (1.59e-4 → 6.52e-6 again); a fine box moved
+      by 0.5 mid-run agrees with a uniform fine grid, 6.9e-4 → 1.1e-5 (order 5.9).*
 - [ ] 2g. Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
       ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
 - [ ] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF.
@@ -130,6 +135,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 12:40: 2f done (moving refinement boxes, puncture tracking).
 - 11 Dec 2026, 11:47: Gowdy testbeds (both directions); queued after the matrix.
 - 11 Dec 2026, 11:00: harmonic shift and the shifted gauge wave; queued after the matrix.
 - 11 Dec 2026, 08:50: B8 fixed (spin-weighted harmonics); head-on example ready; repository restructured (studies/, benchmarks/); benchmark queue restarted from benchmarks/.
