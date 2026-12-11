@@ -10,12 +10,19 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{pgfplotstable}
 \usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
 \newcommand{\eps}{\varepsilon}
 \newcommand{\dd}{\mathrm{d}}
 \newcommand{\provisional}[1]{\textcolor{orange!80!black}{#1}}
 \newcommand{\verify}{\textsuperscript{\textcolor{red}{[verify]}}}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+% figure data: the study's analysis tables in the repository
+\newcommand{\data}{../../results/phase_d}
 
 \title{Can light pump angular momentum into spacetime?\\[4pt]
 \large A fully nonlinear test with pre-registered predictions}
@@ -116,8 +123,15 @@ firing pattern rotates; $K$ turns give $NK$ packets. The emitters are not simula
 placed in the initial data, each set back along its path by its firing time. Baseline: $N=4$, $R=3$,
 $b=1$, $\lambda=1.5$, $\sigma=0.8$, $\Delta t=0.75$. Variants: several turns, faster and slower firing,
 circular polarisation, an out-of-plane ``spin pump'' in which the photon spin contributes to $J_z$, and
-packets focused at their emitters so that every turn reaches the centre alike. \todo{figure: the
-machine (from the research plan).}
+packets focused at their emitters so that every turn reaches the centre alike (Fig.~\ref{fig:machine}).
+
+\begin{figure}[t]
+\centering
+\input{../figures/fig_machine_top.tex}
+\caption{The machine seen from above, to scale: emitters (squares) on a ring of radius 3 fire in turn; each
+packet travels along a chord that misses the centre by $b=1$. The firing order rotates.}
+\label{fig:machine}
+\end{figure}
 
 The strength of a pump is $\eps = U/R$, the light's total energy over the ring radius. Nonlinear
 effects scale as $\eps^2$.
@@ -182,19 +196,89 @@ rotating wave (P6 refuted).} \todo{table and figure.}
 \subsection{No storage after pumping}
 \provisional{Table: protocol, range of $\eps$, $|\nu|/\eps$ one crossing time after the last pulse
 ($\le 0.001$--$0.003$ at $r=2$ in every protocol), with three resolutions and two boxes for the baseline.}
-\todo{final values after the resolution series; figure: $\nu(t)$ for the strongest point of each protocol.}
+Figure~\ref{fig:late} shows the result across protocols and strengths.
+\todo{final values after the resolution series.}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[width=0.78\textwidth, height=0.5\textwidth, xlabel={strength $\eps$}, ylabel={$|\nu|/\eps$ at $r=2$},
+  legend style={font=\small, at={(1.02,1)}, anchor=north west}, unbounded coords=discard, ymin=1e-5, ymax=10]
+\foreach \f/\c/\m/\mo/\name in {ladder_eps/black/*/o/baseline, ladder_k3_eps/blue/square*/square/3 turns, ladder_r05_eps/orange/triangle*/triangle/rate 1.5, ladder_sa_eps/teal/diamond*/diamond/spin pump} {
+  \edef\temp{\noexpand\addplot[\c, mark=\m, only marks] table[col sep=comma, x=eps, y expr={abs(\noexpand\thisrow{nu_peak_r2})/\noexpand\thisrow{eps}}] {\data/\f.csv};
+  \noexpand\addlegendentry{\name: peak}
+  \noexpand\addplot[\c, mark=\mo, only marks] table[col sep=comma, x=eps, y expr={abs(\noexpand\thisrow{nu_late_r2})/\noexpand\thisrow{eps}}] {\data/\f.csv};
+  \noexpand\addlegendentry{\name: after}}
+  \temp
+}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{The angular momentum held by spacetime beyond linear theory, $\nu$, at $r=2$: its peak during pumping
+(filled) and its value one light-crossing time after the last pulse (open), in units of $\eps$. After pumping it
+is two to three orders of magnitude below its peak, at the level of the numerical floor, in every protocol and at
+every strength. \provisional{Single resolution except the baseline.}}
+\label{fig:late}
+\end{figure}
 
 \subsection{During pumping}
 \provisional{$\nu$ is a second-order transient that oscillates about zero at the pulse rate. At
 pump rate 1.5 its amplitude grows over three turns ($\times 4.8$) and levels off after the third with six
 turns. $\mathcal S_V$ shows no growth: $0.026$, $0.010$, $0.004$ per turn in units of $\eps$, one curve
 across three strengths within 2--8\%; the growing part lives in $\mathcal S_K-\mathcal S_V$, the
-constraint-violation term, and is numerical.} \todo{figure: $\mathcal S$, $\mathcal S_K$, $\mathcal S_V$ per turn.}
+constraint-violation term, and is numerical.} Figure~\ref{fig:turns} compares the three measures turn by turn.
+
+\pgfplotstableread[col sep=comma]{\data/ladder_r05k_eps.csv}\tS
+\pgfplotstableread[col sep=comma]{\data/ladder_r05k_eps_SK.csv}\tSK
+\pgfplotstableread[col sep=comma]{\data/ladder_r05k_eps_SV.csv}\tSV
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.6\textwidth, height=0.42\textwidth, xlabel={turn}, ylabel={peak per turn$/\eps$, $r=2$},
+  xtick={1,2,3}, legend style={font=\small, at={(1.03,1)}, anchor=north west}]
+\pgfplotstablegetelem{2}{turn1_peak_r2}\of\tS \edef\pa{\pgfplotsretval}
+\pgfplotstablegetelem{2}{turn2_peak_r2}\of\tS \edef\pb{\pgfplotsretval}
+\pgfplotstablegetelem{2}{turn3_peak_r2}\of\tS \edef\pc{\pgfplotsretval}
+\edef\temp{\noexpand\addplot[black, mark=o, thick] coordinates {(1,\pa) (2,\pb) (3,\pc)};}\temp
+\addlegendentry{$\mathcal S$ (flat ADM form)}
+\pgfplotstablegetelem{2}{turn1_peak_r2}\of\tSK \edef\pa{\pgfplotsretval}
+\pgfplotstablegetelem{2}{turn2_peak_r2}\of\tSK \edef\pb{\pgfplotsretval}
+\pgfplotstablegetelem{2}{turn3_peak_r2}\of\tSK \edef\pc{\pgfplotsretval}
+\edef\temp{\noexpand\addplot[blue, mark=square, thick] coordinates {(1,\pa) (2,\pb) (3,\pc)};}\temp
+\addlegendentry{$\mathcal S_K$ (Komar)}
+\pgfplotstablegetelem{2}{turn1_peak_r2}\of\tSV \edef\pa{\pgfplotsretval}
+\pgfplotstablegetelem{2}{turn2_peak_r2}\of\tSV \edef\pb{\pgfplotsretval}
+\pgfplotstablegetelem{2}{turn3_peak_r2}\of\tSV \edef\pc{\pgfplotsretval}
+\edef\temp{\noexpand\addplot[orange, mark=triangle, thick] coordinates {(1,\pa) (2,\pb) (3,\pc)};}\temp
+\addlegendentry{$\mathcal S_V$ (Killing defect)}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Pump rate 1.5, $\eps=0.0055$: the peak of the storage beyond linear theory in each turn, by three
+measures. The growth from turn to turn appears in $\mathcal S$ and $\mathcal S_K$ alike but is absent from the
+constraint-free $\mathcal S_V$, which falls: the growth is the constraint-violation term, a numerical effect.}
+\label{fig:turns}
+\end{figure}
 
 \subsection{Radiation}\label{sec:radiation}
 \provisional{The nonlinear correction to the radiated energy grows in proportion to $\eps$ (a reduction
 of 1--3\% per 0.01 of $\eps$) and stays on that line up to the strongest runs; the radiated angular
-momentum falls slightly below its line (saturation). No threshold.} \todo{figure.}
+momentum falls slightly below its line (saturation). No threshold} (Fig.~\ref{fig:rad}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.6\textwidth, height=0.42\textwidth, xlabel={strength $\eps$}, ylabel={$\Delta E_\text{rad}$ (caps, $R=9$) [\%]},
+  legend style={font=\small, at={(1.03,1)}, anchor=north west}]
+\foreach \f/\c/\m/\name in {ladder_eps/black/o/baseline, ladder_k3_eps/blue/square/3 turns, ladder_r05_eps/orange/triangle/rate 1.5} {
+  \edef\temp{\noexpand\addplot[\c, mark=\m, thick] table[col sep=comma, x=eps, y expr={100*\noexpand\thisrow{Delta_E_caps_R9}}] {\data/\f.csv}; \noexpand\addlegendentry{\name}}
+  \temp
+}
+\end{axis}
+\end{tikzpicture}
+\caption{Relative departure of the radiated energy from linear theory against the pump strength. The departure
+is linear in $\eps$ up to the strongest runs: no threshold. The offset at $\eps\to0$ is the difference between the
+two codes at this resolution (it shrinks with resolution).}
+\label{fig:rad}
+\end{figure}
 
 \subsection{Photon spin}
 \provisional{Spin aligned and anti-aligned with the rotation give the same nonlinear transient within 4\%
