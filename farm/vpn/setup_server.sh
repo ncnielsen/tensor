@@ -110,6 +110,8 @@ yaml.safe_dump(c, open(p, "w"), sort_keys=False)
 print("server_url", c["server_url"])
 EOF
 headscale configtest 2>&1 | tail -3 || true
+# run as root, the check above creates missing key files owned by root: give them back to the service
+chown -R headscale:headscale /var/lib/headscale
 systemctl enable headscale >/dev/null 2>&1
 systemctl restart headscale
 for _ in $(seq 20); do [ "$(systemctl is-active headscale)" = active ] && break; sleep 1; done
