@@ -259,3 +259,20 @@ The pass criteria for the resolution series were fixed beforehand, in the result
 - This handover.
 
 Nothing else is pending except the iconia schedule and the analyses above.
+
+## User guide (since 11 Dec 2026)
+
+Source: `docs/guide/` (mdBook; `cargo install mdbook`). After editing:
+
+```sh
+cd docs/guide && mdbook build
+rm -rf ~/git/NumericalSolutionWWW/docs && cp -r book ~/git/NumericalSolutionWWW/docs
+cd ~/git/NumericalSolutionWWW && git add -A docs && git commit && git push
+aws s3 sync --region eu-north-1 --only-show-errors --delete docs s3://numericalsolution.com/docs
+aws cloudfront create-invalidation --distribution-id E25TF7XESKX9OZ --paths "/*"
+```
+
+Link to `docs/index.html`, never `docs/`: the CDN serves no folder index (403). Code examples in
+the guide were compiled against the 0.1.0 API; recompile them when the API changes.
+Zenodo: `.zenodo.json` is in the repo; the DOI needs the user to enable the repository once at
+zenodo.org (GitHub login), after which each GitHub *release* gets a DOI.
