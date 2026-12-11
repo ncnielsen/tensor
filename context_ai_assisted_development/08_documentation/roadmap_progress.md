@@ -53,15 +53,16 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       runs follow.*
 - [ ] 1f. Open problem: puncture-gauge gauge wave A = 0.1 diverges, worse at higher ρ. Plan: short scans at
       ρ = 1, 2 varying dissipation (0.02 → 0.1), κ1 (0.02 → 0), and a Gamma-driver coefficient option (¾ vs
-      1/α², as Cao & Hilditch); look for the high-frequency signature (grid-scale growth) in the profiles.
+      1, as Cao & Hilditch: their μ_S α² Γ̃ with μ_S = 1/α²); look for the high-frequency signature (grid-scale growth) in the profiles.
       *Related (11 Dec): the expanding Gowdy run shows the same pattern: the relative error grows exponentially
       and earlier at ρ = 2 than at ρ = 1 (crash t ≈ 10 at ρ = 4; Daverio et al. report ≈ 30 for all schemes);
       dissipation 0.1 changes almost nothing. The shifted gauge wave A = 0.1 crashes at t = 50 (as published:
       only damped CCZ4 survives). Investigate both together: profiles at the onset, grid-scale vs long-wave.*
       *First scan results (11 Dec, puncture gauge, A = 0.1): the lapse collapses uniformly to ≈ 0 by t ≈ 300 (ρ = 1),
       earlier at ρ = 2, with σ = 0.02 or 0.1 alike (more dissipation only delays it). The failure is a slicing
-      collapse (1+log: ∂_tα = −2αK̂ under a growing mean K); the constraint growth follows. Next: the 1/α²-driver runs,
-      then a 1+log variant with K − K₀ (check what Cao & Hilditch used before concluding).*
+      collapse (1+log: ∂_tα = −2αK̂ under a growing mean K); the constraint growth follows. Checked 11 Dec: Cao & Hilditch use the same lapse (−2αK̂ + advection, no K₀) and the driver coefficient 1
+      (their μ_S α² with μ_S = 1/α²; I had first implemented Γ̃/α², a misreading, corrected before those runs started).
+      Next: the coefficient-1 runs (`--gauge puncture-ch`).*
 - [x] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
       *Done on the Verification page: agreement except the puncture-gauge A = 0.1 gauge wave (open problem).*
       References gathered (11 Dec):
@@ -181,6 +182,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 13:41: driver option corrected to coefficient 1 (Cao & Hilditch); 1f scans requeued.
 - 11 Dec 2026, 13:32: 1f: the puncture-gauge failure is a uniform lapse collapse (1+log).
 - 11 Dec 2026, 13:28: 5b-1 (relativistic fluid, 1D, flat). GPU checks prepared for tonight (GP3).
 - 11 Dec 2026, 13:20: 6x-e (format-2 checkpoints).

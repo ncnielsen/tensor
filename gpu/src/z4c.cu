@@ -309,8 +309,8 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
             r[BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * gam[i] + 0.5 * gc);
         }
     } else if (evolve_shift == 3) {
-        // Gamma driver with the coefficient 1/α² (Z4cParams::driver_alpha2)
-        for (int i = 0; i < 3; i++) r[BETA + i] = gam[i] / (alpha * alpha) - eta * beta[i];
+        // Gamma driver with the coefficient 1 (Z4cParams::driver_unit)
+        for (int i = 0; i < 3; i++) r[BETA + i] = gam[i] - eta * beta[i];
     } else if (evolve_shift) {
         for (int i = 0; i < 3; i++) r[BETA + i] = 0.75 * gam[i] - eta * beta[i];
     }

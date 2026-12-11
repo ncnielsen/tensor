@@ -738,7 +738,7 @@ impl GpuZ4c {
     fn rhs_interior_of(&mut self, from_stage: bool, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let m = self.n - 2 * BAND;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_alpha2 { 3 } else { 1 }];
+        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
         let src = if from_stage { self.stage.as_ref().unwrap() } else { &self.u };
         let mut b = self.gpu.stream.launch_builder(&self.rhs_fn);
         b.arg(src);
@@ -894,7 +894,7 @@ impl GpuZ4c {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let npts = self.n * self.n * self.n;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_alpha2 { 3 } else { 1 }];
+        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
         let newrad = self.radpower.is_some() as i32;
         let l = (self.nf * npts) as i64;
         for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
@@ -1176,7 +1176,7 @@ impl OutOfCoreZ4c {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, self.nf, self.n * self.n);
         let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_alpha2 { 3 } else { 1 }];
+        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
         let newrad = self.radpower.is_some() as i32;
         let slabs = self.slabs();
         let (up, down, comp) = (self.up.clone(), self.down.clone(), self.gpu.stream.clone());
@@ -1882,7 +1882,7 @@ mod z4c_tests {
             ("harmonic, frozen shift", Z4cParams { kappa2: 0.3, harmonic: true, evolve_shift: false, ..Z4cParams::default() }, 0.0),
             ("frozen lapse", Z4cParams { evolve_lapse: false, ..Z4cParams::default() }, 0.2),
             ("harmonic lapse and shift", Z4cParams { harmonic: true, harmonic_shift: true, ..Z4cParams::default() }, 0.1),
-            ("Gamma driver 1/α²", Z4cParams { driver_alpha2: true, ..Z4cParams::default() }, 0.1),
+            ("Gamma driver, coefficient 1", Z4cParams { driver_unit: true, ..Z4cParams::default() }, 0.1),
         ];
         for (name, p, eps) in variants {
             let cpu = g.rhs(&p, eps);

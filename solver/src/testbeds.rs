@@ -170,18 +170,18 @@ impl Testbed {
     pub fn params(&self, kappa1: f64, gauge: TestbedGauge) -> Z4cParams {
         match gauge {
             TestbedGauge::Specified if matches!(self, Testbed::ShiftedGaugeWave { .. }) => {
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true, driver_alpha2: false }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true, driver_unit: false }
             }
             TestbedGauge::Specified if *self == Testbed::GowdyExpanding => {
                 // lapse prescribed by the runner (frozen in the equations)
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_alpha2: false }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false }
             }
             TestbedGauge::Specified => {
                 let harmonic = !matches!(self, Testbed::LinearWave);
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false, harmonic_shift: false, driver_alpha2: false }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false, harmonic_shift: false, driver_unit: false }
             }
-            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_alpha2: false },
-            TestbedGauge::PunctureAlpha2 => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_alpha2: true },
+            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false },
+            TestbedGauge::PunctureCh => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: true },
         }
     }
 
@@ -239,8 +239,8 @@ pub enum TestbedGauge {
     Specified,
     /// 1+log slicing ∂_t α = −2αK̂ and the Gamma driver ∂_t β^i = ¾Γ̃^i − ηβ^i, η = 2.
     Puncture,
-    /// As `Puncture`, with the Gamma driver's coefficient 1/α² (Cao & Hilditch 2012).
-    PunctureAlpha2,
+    /// As `Puncture`, with the Gamma driver's coefficient 1 instead of ¾ (as Cao & Hilditch 2012 ran Z4c).
+    PunctureCh,
 }
 
 impl TestbedGauge {
@@ -248,7 +248,7 @@ impl TestbedGauge {
         match s {
             "specified" => Some(Self::Specified),
             "puncture" => Some(Self::Puncture),
-            "puncture-a2" => Some(Self::PunctureAlpha2),
+            "puncture-ch" => Some(Self::PunctureCh),
             _ => None,
         }
     }
@@ -256,7 +256,7 @@ impl TestbedGauge {
         match self {
             Self::Specified => "specified",
             Self::Puncture => "puncture",
-            Self::PunctureAlpha2 => "puncture-a2",
+            Self::PunctureCh => "puncture-ch",
         }
     }
 }
