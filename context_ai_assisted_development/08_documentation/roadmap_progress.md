@@ -84,6 +84,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 
 - [ ] 1g. CCZ4 (and Z4cc) as an option next to Z4c (user request 11 Dec): the only scheme that passes the
       specified-gauge gauge wave in Daverio et al. 2018. Design: `02_design/ccz4_option.md`.
+      *Implemented 11 Dec (CPU): `Scheme` {Z4c (default), Ccz4, Z4cc} in `Z4cParams`; `z4_sc_rhs` from the paper's
+      (s, c) system written independently (own R̂_ij); damping as Alic et al. (the paper's Θ equation has −κΘ, the
+      other terms match κ = κ₁). Cross-check: where Θ = 0 and Γ̂ = Γ̃, CCZ4 and Z4cc equal Z4c to 3.5e-17 for two
+      gauge/damping settings; away from it they differ. Vacuum only; GPU refuses non-Z4c. Run file: [gauge]
+      scheme; nr-run testbed --scheme. Next: the A = 0.1 gauge wave, damped CCZ4 (κ₁ = 1), to t = 1000.*
 
 ## 2. Black holes — planned
 - [x] 2a. Puncture initial data. *Done 11 Dec (while the step-1 matrix ran), `numerical_relativity::punctures`:
@@ -217,6 +222,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 17:51: 1g CCZ4/Z4cc implemented on the CPU; agrees with Z4c to round-off where the Z4 constraints hold.
 - 11 Dec 2026, 17:41: 1g CCZ4 option planned (design note from the paper's LaTeX source); gauge-wave growth-rate scan started.
 - 11 Dec 2026, 17:03: 5b-2 full coupling (fluid stress-energy into Z4c); coupled TOV star in equilibrium.
 - 11 Dec 2026, 16:44: CUDA on Windows 11 tested on iconia (all GP tests); device layer 3x-a verified; device table updated.

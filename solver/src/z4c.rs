@@ -273,6 +273,21 @@ pub const Z_GAM: usize = 15;
 pub const Z_ALPHA: usize = 18;
 pub const Z_BETA: usize = 19;
 
+/// The formulation of the Einstein equations (roadmap 1g; design note `02_design/ccz4_option.md`).
+/// All three evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ, Γ̂, α, β) and agree wherever the Z4
+/// constraints Θ = 0, Γ̂ = Γ̃ hold; they differ in the constraint terms they keep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Scheme {
+    /// Z4c (Bernuzzi & Hilditch 2010; Hilditch et al. 2013), [`z4c_rhs`]. The default.
+    #[default]
+    Z4c,
+    /// CCZ4 (Alic et al. 2012): the covariant conformal Z4 system, (s, c) = (0, 1) in the
+    /// notation of Daverio, Dirian & Mitsou 2018, [`z4_sc_rhs`].
+    Ccz4,
+    /// Z4cc (Daverio, Dirian & Mitsou 2018): Z4c variables with the covariant terms, (s, c) = (1, 1).
+    Z4cc,
+}
+
 /// Parameters of the Z4c system and gauge.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Z4cParams {
@@ -295,11 +310,13 @@ pub struct Z4cParams {
     /// Gamma driver with the coefficient 1 instead of ¾: ∂_t β^i = Γ̃^i − ηβ^i (in the notation of
     /// Cao & Hilditch 2012, ∂_t β^i = μ_S α² Γ̃^i − ηβ^i with μ_S = 1/α²).
     pub driver_unit: bool,
+    /// The formulation: Z4c (default), CCZ4 or Z4cc.
+    pub scheme: Scheme,
 }
 
 impl Default for Z4cParams {
     fn default() -> Self {
-        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false }
+        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
     }
 }
 
@@ -349,6 +366,9 @@ pub struct Z4cDerivs {
 /// plus advection on every field. Γ̃^i_d = γ̃^jk Γ̃^i_jk; R_ij from
 /// [`ricci_conformal`] with the evolved Γ̃^i; R = χ γ̃^ij R_ij.
 pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
+    if p.scheme != Scheme::Z4c {
+        return z4_sc_rhs(u, d, adv, m, p);
+    }
     use std::f64::consts::PI;
     // the floor matters only next to a black-hole puncture, where χ = ψ⁻⁴ → 0 (and a
     // finite-difference undershoot could make it negative); above it nothing changes
@@ -489,6 +509,207 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     r
 }
 
+/// The CCZ4 / Z4cc right-hand side at one point (roadmap 1g), from the (s, c) system of Daverio,
+/// Dirian & Mitsou 2018 (sec. 2; CCZ4 = (0, 1), Z4cc = (1, 1)), in our variables: the paper's K is
+/// K̂ for s = 1 and K = K̂ + 2Θ for s = 0, and for s = 0 this returns ∂_t K̂ = ∂_t K − 2∂_t Θ. Damping as
+/// Alic et al. 2012: −κ₁(2 + κ₂)αΘ in Θ, −3κ₁(1 + κ₂)αΘ in K (s = 0) or +κ₁(1 − κ₂)αΘ in K̂ (s = 1, as
+/// in Z4c), −2ακ₁Z̃^i in Γ̂^i (the paper's single κ is κ₁ with κ₂ = 0, except that its Θ equation
+/// reads −κΘ). Gauge and advection as in [`z4c_rhs`]. Vacuum only (matter: next step).
+///
+/// With Θ = 0 and Γ̂ = Γ̃ (the Z4 constraints) it equals [`z4c_rhs`] for every scheme; the unit test
+/// `schemes_agree_where_the_z4_constraints_hold` checks that at a generic point.
+pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
+    let (s, c) = match p.scheme {
+        Scheme::Ccz4 => (0.0, 1.0),
+        Scheme::Z4cc => (1.0, 1.0),
+        Scheme::Z4c => (1.0, 0.0),
+    };
+    z4_sc_rhs_with(u, d, adv, m, p, s, c)
+}
+
+#[allow(clippy::needless_range_loop)]
+fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, s: f64, c: f64) -> [f64; Z4C_FIELDS] {
+    assert!(m.rho == 0.0 && m.s == 0.0 && m.s_i == [0.0; 3] && m.s_ij == [0.0; 6], "CCZ4/Z4cc: vacuum only so far");
+    let chi = u[Z_CHI].max(CHI_FLOOR);
+    let mut gt = [0.0; 6];
+    let mut at = [0.0; 6];
+    gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);
+    at.copy_from_slice(&u[Z_AT..Z_AT + 6]);
+    let (khat, theta, alpha) = (u[Z_KHAT], u[Z_THETA], u[Z_ALPHA]);
+    let ghat = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
+    let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
+    // the paper's K and its gradient
+    let kd = khat + 2.0 * (1.0 - s) * theta;
+    let dkd: [f64; 3] = std::array::from_fn(|j| d.dkhat[j] + 2.0 * (1.0 - s) * d.dtheta[j]);
+    let gi = inverse(&gt);
+    let (gm, gim, am) = (full(&gt), full(&gi), full(&at));
+    let g = |i: usize, j: usize| gm[3 * i + j];
+    let ginv = |i: usize, j: usize| gim[3 * i + j];
+    let a = |i: usize, j: usize| am[3 * i + j];
+    let dgm = [full(&d.dgt[0]), full(&d.dgt[1]), full(&d.dgt[2])];
+    let dg = |k: usize, i: usize, j: usize| dgm[k][3 * i + j];
+    let ddg = |k: usize, l: usize, i: usize, j: usize| d.ddgt[k * 3 + l][sym6(i, j)];
+    let (dchi, dal) = (d.dchi, d.dalpha);
+    let ddchi = |i: usize, j: usize| d.ddchi[i * 3 + j];
+    let ddal = |i: usize, j: usize| d.ddalpha[i * 3 + j];
+    // Γ̃_kij = ½(∂_i γ̃_jk + ∂_j γ̃_ik − ∂_k γ̃_ij) (first index lowered), Γ̃^k_ij, Γ̃^i = γ̃^jk Γ̃^i_jk
+    let mut cl = [[[0.0; 3]; 3]; 3];
+    for k in 0..3 {
+        for i in 0..3 {
+            for j in 0..3 {
+                cl[k][i][j] = 0.5 * (dg(i, j, k) + dg(j, i, k) - dg(k, i, j));
+            }
+        }
+    }
+    let mut cu = [[[0.0; 3]; 3]; 3];
+    for k in 0..3 {
+        for i in 0..3 {
+            for j in 0..3 {
+                cu[k][i][j] = (0..3).map(|l| ginv(k, l) * cl[l][i][j]).sum();
+            }
+        }
+    }
+    let gtd: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| (0..3).map(|k| ginv(j, k) * cu[i][j][k]).sum::<f64>()).sum());
+    let zt: [f64; 3] = std::array::from_fn(|i| 0.5 * (ghat[i] - gtd[i]));
+    let gq = |q: f64| -> [f64; 3] { std::array::from_fn(|i| q * ghat[i] + (1.0 - q) * gtd[i]) };
+    let (ghat_c, ghat_sc) = (gq(c), gq(s * c));
+    // R̂_ij = χ R_ij + (Z terms), the paper's eq. for R̂
+    let lap_chi_part: f64 = (0..3).map(|k| (0..3).map(|l| ginv(k, l) * (ddchi(k, l) - 1.5 * dchi[k] * dchi[l] / chi)).sum::<f64>()).sum();
+    let gc_dchi: f64 = (0..3).map(|k| ghat_c[k] * dchi[k]).sum();
+    let mut rhat = [[0.0; 3]; 3];
+    for i in 0..3 {
+        for j in 0..3 {
+            let mut conf = 0.0;
+            for k in 0..3 {
+                for l in 0..3 {
+                    conf -= 0.5 * ginv(k, l) * ddg(k, l, i, j);
+                }
+                conf += 0.5 * (g(k, i) * d.dgam[j][k] + g(k, j) * d.dgam[i][k]);
+                conf += 0.5 * (cl[i][j][k] + cl[j][i][k]) * ghat_c[k];
+            }
+            for k in 0..3 {
+                for l in 0..3 {
+                    let mut t = 0.0;
+                    for mm in 0..3 {
+                        t += cu[mm][k][i] * cl[mm][l][j] + cu[mm][k][i] * cl[j][mm][l] + cu[mm][k][j] * cl[i][mm][l];
+                    }
+                    conf += ginv(k, l) * t;
+                }
+            }
+            let chi_part = 0.5
+                * (ddchi(i, j) - 0.5 * dchi[i] * dchi[j] / chi + g(i, j) * lap_chi_part
+                    - (0..3).map(|k| cu[k][i][j] * dchi[k]).sum::<f64>()
+                    - g(i, j) * gc_dchi);
+            rhat[i][j] = chi * conf + chi_part;
+        }
+    }
+    let tr_rhat: f64 = (0..3).map(|i| (0..3).map(|j| ginv(i, j) * rhat[i][j]).sum::<f64>()).sum();
+    // Ã^k_j, Ã^ij, Ã_ij Ã^ij
+    let mut a_mix = [[0.0; 3]; 3];
+    let mut a_up = [[0.0; 3]; 3];
+    for i in 0..3 {
+        for j in 0..3 {
+            a_mix[i][j] = (0..3).map(|k| ginv(i, k) * a(k, j)).sum();
+        }
+    }
+    for i in 0..3 {
+        for j in 0..3 {
+            a_up[i][j] = (0..3).map(|k| a_mix[i][k] * ginv(k, j)).sum();
+        }
+    }
+    let aa: f64 = (0..3).map(|i| (0..3).map(|j| a(i, j) * a_up[i][j]).sum::<f64>()).sum();
+    let div_beta = d.dbeta[0][0] + d.dbeta[1][1] + d.dbeta[2][2];
+    let (k1, k2) = (p.kappa1, p.kappa2);
+
+    let mut r = [0.0; Z4C_FIELDS];
+    r[Z_CHI] = 2.0 / 3.0 * chi * (alpha * (kd + 2.0 * s * theta) - div_beta);
+    // Θ
+    let zt_term: f64 = (0..3).map(|i| zt[i] * (alpha * dchi[i] - chi * dal[i])).sum();
+    let dtheta = alpha
+        * (kd * kd / 3.0 - (1.0 - 4.0 / 3.0 * s) * kd * theta - k1 * (2.0 + k2) * theta - 2.0 / 3.0 * s * theta * theta - 0.5 * aa + 0.5 * tr_rhat)
+        + zt_term;
+    // the paper's K
+    let damp_k = if s == 0.0 { -3.0 * k1 * (1.0 + k2) } else { k1 * (1.0 - k2) };
+    let zt_dchi: f64 = (0..3).map(|i| zt[i] * dchi[i]).sum();
+    let mut lap = 0.0;
+    for i in 0..3 {
+        lap += chi * ghat_sc[i] * dal[i];
+        for j in 0..3 {
+            lap += ginv(i, j) * (-chi * ddal(i, j) + 0.5 * dchi[i] * dal[j] + alpha * (1.0 - s) * rhat[i][j]);
+        }
+    }
+    let dk = alpha
+        * ((1.0 - 2.0 / 3.0 * s) * kd * kd - 2.0 * (1.0 - 5.0 / 3.0 * s) * kd * theta + damp_k * theta + 4.0 / 3.0 * s * theta * theta + s * aa
+            + 2.0 * (1.0 - s) * c * zt_dchi)
+        + lap;
+    r[Z_THETA] = dtheta;
+    r[Z_KHAT] = dk - 2.0 * (1.0 - s) * dtheta;
+    // γ̃ and Ã
+    let mut x = [[0.0; 3]; 3];
+    for i in 0..3 {
+        for j in 0..3 {
+            let zc: f64 = (0..3).map(|k| zt[k] * (g(k, i) * dchi[j] + g(k, j) * dchi[i])).sum();
+            x[i][j] = chi * (-ddal(i, j) + (0..3).map(|k| cu[k][i][j] * dal[k]).sum::<f64>()) - 0.5 * (dchi[i] * dal[j] + dchi[j] * dal[i])
+                + c * alpha * zc
+                + alpha * rhat[i][j];
+        }
+    }
+    let x_tr: f64 = (0..3).map(|i| (0..3).map(|j| ginv(i, j) * x[i][j]).sum::<f64>()).sum();
+    for (cc, &(i, j)) in SYM6.iter().enumerate() {
+        let lie_g: f64 = (0..3).map(|k| g(i, k) * d.dbeta[j][k] + g(j, k) * d.dbeta[i][k]).sum();
+        r[Z_GT + cc] = -2.0 * alpha * a(i, j) + lie_g - 2.0 / 3.0 * g(i, j) * div_beta;
+        let aak: f64 = (0..3).map(|k| a(i, k) * a_mix[k][j]).sum();
+        let lie_a: f64 = (0..3).map(|k| a(i, k) * d.dbeta[j][k] + a(j, k) * d.dbeta[i][k]).sum();
+        r[Z_AT + cc] = alpha * (-2.0 * aak + (kd - 2.0 * (1.0 - s) * theta) * a(i, j)) + lie_a - 2.0 / 3.0 * a(i, j) * div_beta
+            + (x[i][j] - g(i, j) * x_tr / 3.0);
+    }
+    // Γ̂
+    for i in 0..3 {
+        let mut v = 0.0;
+        for j in 0..3 {
+            for k in 0..3 {
+                v += 2.0 * alpha * cu[i][j][k] * a_up[j][k];
+                v += ginv(j, k) * d.ddbeta[j * 3 + k][i] + ginv(i, j) * d.ddbeta[j * 3 + k][k] / 3.0;
+            }
+            v += 2.0 * alpha * (-1.5 * a_up[i][j] * dchi[j] / chi + ginv(i, j) * ((1.0 - 4.0 / 3.0 * s) * d.dtheta[j] - 2.0 / 3.0 * dkd[j]));
+            v -= 2.0 * c * theta * ginv(i, j) * dal[j] + 2.0 * a_up[i][j] * dal[j];
+            v -= ghat_c[j] * d.dbeta[j][i];
+        }
+        v -= 2.0 * alpha * c * (2.0 / 3.0 * kd + 4.0 / 3.0 * s * theta + k1) * zt[i];
+        v += 2.0 / 3.0 * ghat_c[i] * div_beta;
+        r[Z_GAM + i] = v;
+    }
+    // gauge: as in z4c_rhs (the slicing uses K − 2(1 − s)Θ = K̂ in both cases)
+    if p.evolve_lapse {
+        r[Z_ALPHA] = if p.harmonic { -alpha * alpha * khat } else { -2.0 * alpha * khat };
+    }
+    if p.evolve_shift && p.harmonic_shift {
+        for i in 0..3 {
+            let (mut ga, mut gc) = (0.0, 0.0);
+            for j in 0..3 {
+                ga += ginv(i, j) * dal[j];
+                gc += ginv(i, j) * dchi[j];
+            }
+            r[Z_BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * ghat[i] + 0.5 * gc);
+        }
+    } else if p.evolve_shift && p.driver_unit {
+        for i in 0..3 {
+            r[Z_BETA + i] = ghat[i] - p.eta * beta[i];
+        }
+    } else if p.evolve_shift {
+        for i in 0..3 {
+            r[Z_BETA + i] = 0.75 * ghat[i] - p.eta * beta[i];
+        }
+    }
+    for f in 0..Z4C_FIELDS {
+        let frozen = (f == Z_ALPHA && !p.evolve_lapse) || (f >= Z_BETA && !p.evolve_shift);
+        if !frozen {
+            r[f] += adv[f];
+        }
+    }
+    r
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -499,6 +720,114 @@ mod tests {
         let g = [1.0 + 0.2 * f, 0.05 * x[0].cos(), 0.03 * f, 1.1 - 0.1 * f, 0.04 * x[1].sin(), 0.9 + 0.15 * f * f];
         let k = [0.1 * f, -0.02, 0.03 * x[2].cos(), 0.05, 0.01 * f, -0.07 * f];
         (g, k)
+    }
+
+    /// The Z4c fields of a smooth, generic spacetime point at x (Θ = 0, Γ̂ not yet set).
+    fn generic_fields(x: [f64; 3]) -> [f64; Z4C_FIELDS] {
+        let (g, k) = metric(x);
+        let z = from_adm(&g, &k);
+        let mut u = [0.0; Z4C_FIELDS];
+        u[Z_CHI] = z.chi;
+        u[Z_GT..Z_GT + 6].copy_from_slice(&z.gamma_t);
+        u[Z_KHAT] = z.k_hat;
+        u[Z_AT..Z_AT + 6].copy_from_slice(&z.a_t);
+        u[Z_ALPHA] = 1.0 + 0.1 * (0.6 * x[0] + 0.2 * x[2]).sin();
+        u[Z_BETA] = 0.05 * (0.3 * x[1]).cos();
+        u[Z_BETA + 1] = 0.02 * x[0] * x[2];
+        u[Z_BETA + 2] = -0.03 * (0.5 * x[0]).sin();
+        u
+    }
+
+    /// At a point where the Z4 constraints hold (Θ = 0, Γ̂^i = γ̃^jk Γ̃^i_jk), CCZ4, Z4cc and the
+    /// paper's Z4c (the general (s, c) right-hand side) all equal our Z4c right-hand side: every
+    /// geometric term, including the independently written Ricci tensor, agrees. Derivatives are
+    /// central differences of a smooth field, so identities such as ∂ det γ̃ = 0 hold to ~1e-8.
+    #[test]
+    fn schemes_agree_where_the_z4_constraints_hold() {
+        let x0 = [0.3, -0.2, 0.5];
+        let (h1, h2) = (1e-4, 1e-3);
+        let at = |dx: [f64; 3]| generic_fields([x0[0] + dx[0], x0[1] + dx[1], x0[2] + dx[2]]);
+        let e = |k: usize, s: f64| -> [f64; 3] { std::array::from_fn(|i| if i == k { s } else { 0.0 }) };
+        let add = |a: [f64; 3], b: [f64; 3]| -> [f64; 3] { std::array::from_fn(|i| a[i] + b[i]) };
+        let d1 = |f: usize, k: usize| (at(e(k, h1))[f] - at(e(k, -h1))[f]) / (2.0 * h1);
+        let d2 = |f: usize, k: usize, l: usize| {
+            if k == l {
+                (at(e(k, h2))[f] - 2.0 * at([0.0; 3])[f] + at(e(k, -h2))[f]) / (h2 * h2)
+            } else {
+                (at(add(e(k, h2), e(l, h2)))[f] - at(add(e(k, h2), e(l, -h2)))[f] - at(add(e(k, -h2), e(l, h2)))[f] + at(add(e(k, -h2), e(l, -h2)))[f]) / (4.0 * h2 * h2)
+            }
+        };
+        let mut u = at([0.0; 3]);
+        let mut d = Z4cDerivs::default();
+        for k in 0..3 {
+            d.dchi[k] = d1(Z_CHI, k);
+            d.dkhat[k] = d1(Z_KHAT, k);
+            d.dalpha[k] = d1(Z_ALPHA, k);
+            for c in 0..6 {
+                d.dgt[k][c] = d1(Z_GT + c, k);
+            }
+            for i in 0..3 {
+                d.dbeta[k][i] = d1(Z_BETA + i, k);
+            }
+            for l in 0..3 {
+                d.ddchi[k * 3 + l] = d2(Z_CHI, k, l);
+                d.ddalpha[k * 3 + l] = d2(Z_ALPHA, k, l);
+                for c in 0..6 {
+                    d.ddgt[k * 3 + l][c] = d2(Z_GT + c, k, l);
+                }
+                for i in 0..3 {
+                    d.ddbeta[k * 3 + l][i] = d2(Z_BETA + i, k, l);
+                }
+            }
+        }
+        // Γ̂ = Γ̃ = γ̃^jk Γ̃^i_jk at x0, and its gradient from the same formula at neighbouring points
+        let gtd = |dx: [f64; 3]| -> [f64; 3] {
+            let uu = at(dx);
+            let mut gt = [0.0; 6];
+            gt.copy_from_slice(&uu[Z_GT..Z_GT + 6]);
+            let gi = inverse(&gt);
+            let dgt: [[f64; 6]; 3] = std::array::from_fn(|k| std::array::from_fn(|c| (at(add(dx, e(k, h1)))[Z_GT + c] - at(add(dx, e(k, -h1)))[Z_GT + c]) / (2.0 * h1)));
+            std::array::from_fn(|i| {
+                let mut v = 0.0;
+                for j in 0..3 {
+                    for k in 0..3 {
+                        for l in 0..3 {
+                            v += gi[sym6(j, k)] * gi[sym6(i, l)] * 0.5 * (dgt[j][sym6(l, k)] + dgt[k][sym6(l, j)] - dgt[l][sym6(j, k)]);
+                        }
+                    }
+                }
+                v
+            })
+        };
+        let g0 = gtd([0.0; 3]);
+        u[Z_GAM..Z_GAM + 3].copy_from_slice(&g0);
+        for k in 0..3 {
+            let (gp, gm) = (gtd(e(k, h2)), gtd(e(k, -h2)));
+            for i in 0..3 {
+                d.dgam[k][i] = (gp[i] - gm[i]) / (2.0 * h2);
+            }
+        }
+        let adv = [0.0; Z4C_FIELDS];
+        let m = Z4cMatter::default();
+        for base in [Z4cParams::default(), Z4cParams { harmonic: true, harmonic_shift: true, kappa1: 0.3, kappa2: 0.1, ..Z4cParams::default() }] {
+            let reference = z4c_rhs(&u, &d, &adv, &m, &base);
+            let scale = reference.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+            for (name, scheme) in [("CCZ4", Scheme::Ccz4), ("Z4cc", Scheme::Z4cc)] {
+                let r = z4c_rhs(&u, &d, &adv, &m, &Z4cParams { scheme, ..base });
+                let diff = r.iter().zip(&reference).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+                println!("{name} vs Z4c where the Z4 constraints hold: max |Δ| = {diff:.2e} (scale {scale:.2e})");
+                assert!(diff < 1e-6 * scale, "{name}: {diff:e} (scale {scale:e}); field-wise {:?}", r.iter().zip(&reference).map(|(a, b)| a - b).collect::<Vec<_>>());
+            }
+            let r = z4_sc_rhs_with(&u, &d, &adv, &m, &base, 1.0, 0.0);
+            let diff = r.iter().zip(&reference).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            assert!(diff < 1e-6 * scale, "(s, c) = (1, 0): {diff:e}");
+            // away from the constraints the schemes must differ (the constraint terms are active)
+            let mut v = u;
+            v[Z_THETA] = 0.05;
+            v[Z_GAM] += 0.01;
+            let (z, cc) = (z4c_rhs(&v, &d, &adv, &m, &base), z4c_rhs(&v, &d, &adv, &m, &Z4cParams { scheme: Scheme::Ccz4, ..base }));
+            assert!(z.iter().zip(&cc).any(|(a, b)| (a - b).abs() > 1e-6), "CCZ4 terms inactive");
+        }
     }
 
     #[test]
@@ -888,7 +1217,7 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
 
         let (chidot, gtdot, ktrdot, atdot) = z4c_from_adm_rates(x);

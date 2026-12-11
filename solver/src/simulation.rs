@@ -128,6 +128,7 @@ impl Gauge {
             evolve_shift: self.shift != Shift::Frozen,
             harmonic_shift: self.shift == Shift::Harmonic,
             driver_unit: false,
+            scheme: crate::z4c::Scheme::Z4c,
         }
     }
 }

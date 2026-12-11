@@ -82,7 +82,7 @@ impl PhaseCConfig {
             adm_radius: 9.5,
             inner_radii: vec![1.0, 2.0],
             eps_ko: 0.05,
-            params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false },
+            params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: numerical_relativity::z4c::Scheme::Z4c },
             radpower: Some(4.0),
             sample_every: 4,
             gpu: false,

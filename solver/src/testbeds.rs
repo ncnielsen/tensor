@@ -170,18 +170,18 @@ impl Testbed {
     pub fn params(&self, kappa1: f64, gauge: TestbedGauge) -> Z4cParams {
         match gauge {
             TestbedGauge::Specified if matches!(self, Testbed::ShiftedGaugeWave { .. }) => {
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true, driver_unit: false }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
             }
             TestbedGauge::Specified if *self == Testbed::GowdyExpanding => {
                 // lapse prescribed by the runner (frozen in the equations)
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
             }
             TestbedGauge::Specified => {
                 let harmonic = !matches!(self, Testbed::LinearWave);
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false, harmonic_shift: false, driver_unit: false }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
             }
-            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false },
-            TestbedGauge::PunctureCh => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: true },
+            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c },
+            TestbedGauge::PunctureCh => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: true, scheme: crate::z4c::Scheme::Z4c },
         }
     }
 
@@ -302,6 +302,8 @@ pub struct TestbedRun {
     /// Z4c constraint damping κ₁.
     pub kappa1: f64,
     pub gauge: TestbedGauge,
+    /// The formulation (Z4c by default; CCZ4 and Z4cc, roadmap 1g).
+    pub scheme: crate::z4c::Scheme,
 }
 
 /// The grid with the test's initial data at t = 0.
@@ -401,7 +403,7 @@ fn step_prescribed_lapse(g: &mut Z4cGrid, test: Testbed, t: f64, dt: f64, params
 /// crashes".
 pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), f64> {
     let mut g = initial_grid(r.test, r.rho);
-    let params = r.test.params(r.kappa1, r.gauge);
+    let params = crate::z4c::Z4cParams { scheme: r.scheme, ..r.test.params(r.kappa1, r.gauge) };
     let dx = 1.0 / (50 * r.rho) as f64;
     let dt = r.test.courant() * dx;
     let steps_per_out = (r.every / dt).round() as usize;
@@ -447,7 +449,7 @@ mod tests {
     #[test]
     fn short_runs_converge() {
         let err = |test: Testbed, rho: usize| {
-            let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified };
+            let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified, scheme: crate::z4c::Scheme::Z4c };
             let mut last = None;
             run(&r, |row| last = Some(*row)).unwrap();
             last.unwrap().error
@@ -498,7 +500,7 @@ mod tests {
             let h = |rho| measure(test, &initial_grid(test, rho), 0.0).hamiltonian_linf;
             let ho = (h(1) / h(2)).log2();
             let err = |rho: usize| {
-                let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified };
+                let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified, scheme: crate::z4c::Scheme::Z4c };
                 let mut last = None;
                 run(&r, |row| last = Some(*row)).unwrap();
                 last.unwrap().error.abs()

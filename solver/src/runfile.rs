@@ -239,7 +239,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         Some(_) => return Err("[gauge] must be a table".into()),
         None => &empty,
     };
-    check_keys(ga, "gauge", &["lapse", "shift", "eta", "kappa1", "kappa2", "initial_lapse"])?;
+    check_keys(ga, "gauge", &["lapse", "shift", "eta", "kappa1", "kappa2", "initial_lapse", "scheme"])?;
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let shift = text(ga, "gauge", "shift", "gamma-driver")?;
     let (evolve_lapse, harmonic) = match lapse {
@@ -259,6 +259,12 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         "pre-collapsed" => true,
         v => return Err(format!("[gauge] initial_lapse: '{v}' (one, pre-collapsed)")),
     };
+    let scheme = match text(ga, "gauge", "scheme", "z4c")? {
+        "z4c" => crate::z4c::Scheme::Z4c,
+        "ccz4" => crate::z4c::Scheme::Ccz4,
+        "z4cc" => crate::z4c::Scheme::Z4cc,
+        v => return Err(format!("[gauge] scheme: '{v}' (z4c, ccz4, z4cc)")),
+    };
     let d = crate::z4c::Z4cParams::default();
     let gauge = GaugeSpec {
         params: crate::z4c::Z4cParams {
@@ -270,6 +276,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             evolve_shift,
             harmonic_shift,
             driver_unit: false,
+            scheme,
         },
         pre_collapsed_lapse: pre,
     };
