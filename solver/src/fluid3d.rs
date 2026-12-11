@@ -10,6 +10,8 @@
 //! axis, the metric averaged to the faces, HLLE with the curved-space characteristic speeds, TVD RK3.
 //! Outside the star an atmosphere: ρ ≥ ρ_atm, and cells at the floor are at rest.
 
+#![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
+
 use crate::fluid::GammaLaw;
 use crate::z4c_grid::Z4cGrid;
 

@@ -30,13 +30,24 @@
 //! grid — and classical RK4. [`cpu_wave_rk4`] is the CPU reference.
 
 pub mod device;
+#[cfg(feature = "hip")]
+mod hip;
 
 use device::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
 use std::sync::Arc;
 
-/// True if a CUDA device can be opened (false without driver or device).
+/// True if a GPU device of the backend (CUDA, or HIP with `--features hip`) can be opened.
+///
+/// With the environment variable `NR_REQUIRE_GPU` set, a missing device is an error (with the
+/// backend's reason) instead of a quiet `false`, so that a test run on a GPU machine cannot pass by
+/// skipping (`gpu/test_on_amd.sh` sets it).
 pub fn gpu_available() -> bool {
-    device::available()
+    let ok = device::available();
+    if !ok && std::env::var_os("NR_REQUIRE_GPU").is_some() {
+        let why = device::CudaContext::new(0).err().map(|e| format!("{e:?}")).unwrap_or_else(|| "opening the device panicked".into());
+        panic!("NR_REQUIRE_GPU is set, but no {} device can be opened: {why}", device::BACKEND);
+    }
+    ok
 }
 
 const WAVE_SRC: &str = r#"
@@ -356,7 +367,7 @@ mod tests {
     #[test]
     fn gpu_wave_matches_cpu() {
         if !gpu_available() {
-            println!("GP1 skipped: no CUDA device");
+            println!("GP1 skipped: no GPU device");
             return;
         }
         let n = 40;
@@ -381,7 +392,7 @@ mod tests {
     #[test]
     fn gpu_wave_throughput() {
         if !gpu_available() {
-            println!("GP2 skipped: no CUDA device");
+            println!("GP2 skipped: no GPU device");
             return;
         }
         let n = 256;
@@ -1864,7 +1875,7 @@ mod z4c_tests {
     #[test]
     fn gpu_z4c_rhs_matches_cpu() {
         if !gpu_available() {
-            println!("GP3 skipped: no CUDA device");
+            println!("GP3 skipped: no GPU device");
             return;
         }
         let (n, h) = (25, 0.3);
@@ -1907,7 +1918,7 @@ mod z4c_tests {
     #[test]
     fn gpu_einstein_maxwell_band_matches_cpu() {
         if !gpu_available() {
-            println!("GP5 skipped: no CUDA device");
+            println!("GP5 skipped: no GPU device");
             return;
         }
         let (n, h) = (25, 0.3);
@@ -1952,7 +1963,7 @@ mod z4c_tests {
     #[test]
     fn gpu_rk4_matches_cpu() {
         if !gpu_available() {
-            println!("GP6 skipped: no CUDA device");
+            println!("GP6 skipped: no GPU device");
             return;
         }
         let (n, h) = (25, 0.3);
@@ -1995,7 +2006,7 @@ mod z4c_tests {
     #[test]
     fn gpu_weyl_and_sphere_match_cpu() {
         if !gpu_available() {
-            println!("GP7 skipped: no CUDA device");
+            println!("GP7 skipped: no GPU device");
             return;
         }
         let (n, h) = (25, 0.3);
@@ -2061,7 +2072,7 @@ mod z4c_tests {
     #[test]
     fn gpu_lsrk_matches_reference_and_rk4() {
         if !gpu_available() {
-            println!("GP9 skipped: no CUDA device");
+            println!("GP9 skipped: no GPU device");
             return;
         }
         let (n, h, eps_ko) = (25, 0.3, 0.05);
@@ -2139,7 +2150,7 @@ mod z4c_tests {
     #[test]
     fn gpu_out_of_core_equals_in_core() {
         if !gpu_available() {
-            println!("GP10 skipped: no CUDA device");
+            println!("GP10 skipped: no GPU device");
             return;
         }
         let (n, h, eps_ko) = (25, 0.3, 0.05);
@@ -2236,7 +2247,7 @@ mod z4c_tests {
     #[test]
     fn gpu_user_matter_scalar_field() {
         if !gpu_available() {
-            println!("GP13 skipped: no CUDA device");
+            println!("GP13 skipped: no GPU device");
             return;
         }
         let (n, h, eps_ko) = (25, 0.3, 0.05);
@@ -2307,7 +2318,7 @@ mod z4c_tests {
     #[test]
     fn gpu_z4c_rhs_throughput() {
         if !gpu_available() {
-            println!("GP4 skipped: no CUDA device");
+            println!("GP4 skipped: no GPU device");
             return;
         }
         let (n, h) = (149, 0.1486);
@@ -2581,7 +2592,7 @@ mod linear_tests {
     #[test]
     fn gpu_linear_matches_cpu() {
         if !gpu_available() {
-            println!("GP8 skipped: no CUDA device");
+            println!("GP8 skipped: no GPU device");
             return;
         }
         let (n, h, eps_ko) = (27, 0.3, 0.1);
@@ -2632,7 +2643,7 @@ mod linear_tests {
     #[test]
     fn gpu_linear_out_of_core_equals_in_core() {
         if !gpu_available() {
-            println!("GP11 skipped: no CUDA device");
+            println!("GP11 skipped: no GPU device");
             return;
         }
         let (n, h, eps_ko) = (27, 0.3, 0.1);
@@ -2676,7 +2687,7 @@ mod linear_tests {
     #[test]
     fn gpu_linear_lsrk_matches_cpu() {
         if !gpu_available() {
-            println!("GP10 skipped: no CUDA device");
+            println!("GP10 skipped: no GPU device");
             return;
         }
         let (n, h, eps_ko, dt) = (27, 0.3, 0.1, 0.075);

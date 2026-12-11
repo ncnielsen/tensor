@@ -5,3 +5,6 @@
 /target*/
 /benchmarks/results/**/checkpoints/
 *.csv.partial
+
+# AMD test logs (gpu/test_on_amd.sh)
+gpu/amd_test_*.log

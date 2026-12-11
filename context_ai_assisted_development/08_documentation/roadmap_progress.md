@@ -143,6 +143,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       bit-for-bit unchanged (GP tests on iconia).
 - [ ] 3x-b. HIP implementation: runtime + hipRTC loaded at run time (the crate still builds without ROCm);
       the same `.cu` kernels (no warp intrinsics, shared memory or atomics), `-ffp-contract=off` as fmad = false.
+      *Written 11 Dec (`gpu/src/hip.rs`, `--features hip`; libloading for libamdhip64/libhiprtc): the subset of the
+      CUDA API the crate uses, under the same names, so lib.rs is unchanged. All streams are one HIP stream
+      (ordering trivially correct; the out-of-core overlap is given up for now); host copies complete before
+      returning. Compiles; with NR_REQUIRE_GPU=1 a missing device is an error, not a skip. Not yet run on AMD.*
 - [ ] 3x-c. First AMD test: Radeon RX 9070 XT (gfx1201), Ubuntu 26.04, ROCm from the Ubuntu archive; a one-script
       test (`gpu/test_on_amd.sh`). Fallback if hipRTC fails: kernels compiled ahead of time with hipcc.
 - [ ] 3x-d. Device table (`gpu/devices.json`, rendered on the Package page) updated from the run: done for the
@@ -203,6 +207,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 16:14: 3x-b HIP backend written (compiles, untested on hardware); gpu/test_on_amd.sh; NR_REQUIRE_GPU.
 - 11 Dec 2026, 15:59: AMD GPUs (3x) added to the roadmap; device table `gpu/devices.json` on the Package page.
 - 11 Dec 2026, 15:28: 1f: driver coefficient 1 does not cure the lapse collapse; κ₁ = 0 runs queued.
 - 11 Dec 2026, 15:04: iconia stopped (15:00, late) and powered off after copying the results. GPU checks of main on

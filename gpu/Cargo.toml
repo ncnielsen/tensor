@@ -16,3 +16,8 @@ categories.workspace = true
 rayon = "1"
 numerical-relativity = { path = "../solver", version = "0.1.0" }
 cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
+libloading = { version = "0.8", optional = true }
+
+[features]
+# AMD GPUs through HIP (ROCm) instead of CUDA: `--features hip` (roadmap 3x)
+hip = ["dep:libloading"]
