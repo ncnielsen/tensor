@@ -315,6 +315,12 @@ as at rate 1.5 (RMS 0.19, 0.39, 0.86 at r = 2), while S_V stays level (0.023, 0.
 fall of S_V at rate 1.5 was partly the defocusing of later turns, and with equal turns S_V still does
 not accumulate. Nothing persists after pumping (H3 refuted, as for every protocol).
 
+**Equal turns at ten times the strength (`f05_eps1e-2`, ε = 0.028; computed on the Windows side of the GPU
+machine, see `windows_f05_eps1e-2/NOTE.md`):** S per-turn RMS/ε at r = 2 is 0.15, 0.20, 0.24 (growth ×1.35, against
+×4.2 at ε = 0.0028: the growing part does not scale with the pumping, as a numerical effect would not); S_V/ε is
+0.017, 0.037, 0.025, the same curve as at ε = 0.0028 (0.023, 0.037, 0.016): second order and no build-up over the
+turns. Nothing persists after pumping.
+
 **Consequence:** the growth in S is numerical (it converges away at about third order on the
 finer grids). What remains physical is S_V, a second-order storage that does not build up over the
 turns; its size needs a finer grid (h ≤ 0.07) to be stated with an error bar.
