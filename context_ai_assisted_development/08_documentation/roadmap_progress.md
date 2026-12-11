@@ -89,6 +89,13 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       other terms match κ = κ₁). Cross-check: where Θ = 0 and Γ̂ = Γ̃, CCZ4 and Z4cc equal Z4c to 3.5e-17 for two
       gauge/damping settings; away from it they differ. Vacuum only; GPU refuses non-Z4c. Run file: [gauge]
       scheme; nr-run testbed --scheme. Next: the A = 0.1 gauge wave, damped CCZ4 (κ₁ = 1), to t = 1000.*
+      *First results (11 Dec): damped CCZ4 (κ₁ = 1, σ = 0.02), A = 0.1: crashes at t = 120 (ρ = 1) and 310 (ρ = 2),
+      against 20–30 for Z4c; error growth 0.13 and 0.10 per crossing (Z4c 0.3–0.4). Not yet the 1000 of Daverio
+      et al. Next: test the constraint terms the cross-check cannot reach (linearised damping of Θ and Z about flat
+      space against the analytic rates), then their damping convention, dissipation and integrator.
+      Gauge-wave growth-rate scan (Z4c, A = 0.1, κ₁ = 0): with σ = 0.02 the rate converges (0.43, 0.37, 0.32 for
+      ρ = 1, 2, 4): a continuum mode; with σ = 0 it rises with resolution (0.44, 0.45, 0.75, 2.5): a numerical
+      instability on top, suppressed by dissipation at moderate resolution.*
 
 ## 2. Black holes — planned
 - [x] 2a. Puncture initial data. *Done 11 Dec (while the step-1 matrix ran), `numerical_relativity::punctures`:
@@ -232,6 +239,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 18:53: CCZ4 gauge wave lasts 5–10× longer than Z4c, not yet 1000; gauge-wave growth analysed (continuum mode + numerical part without dissipation).
 - 11 Dec 2026, 17:58: 3y distributed computing planned (design note; Headscale, SSH keys only).
 - 11 Dec 2026, 17:51: 1g CCZ4/Z4cc implemented on the CPU; agrees with Z4c to round-off where the Z4 constraints hold.
 - 11 Dec 2026, 17:41: 1g CCZ4 option planned (design note from the paper's LaTeX source); gauge-wave growth-rate scan started.
