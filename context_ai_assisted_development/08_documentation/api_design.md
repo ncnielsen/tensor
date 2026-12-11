@@ -337,3 +337,63 @@ The core implements `CpuZ4c` (Z4c plus any `Matter`, RK4 or low-storage RK) and 
 The GPU crate implements `GpuZ4c`, `GpuZ4cOutOfCore`, `GpuLinear` and `GpuLinearOutOfCore`.
 The user chooses with `.evolver(...)`. Observers always see a `Z4cGrid` view; for the
 linear code that view is the Z4c image.
+
+## 10. Run files, format 2 (proposal for 0.2, 11 Dec 2026, for the user's review)
+
+Today `nr-run run` understands one kind of run: the spacetime-pumping study's light-pulse trains
+(format 1). For a general package a run file must describe any evolution the library can do. The
+proposal keeps format 1 working unchanged (read by the study crate) and adds format 2.
+
+```toml
+format = 2
+
+[grid]                         # one level, or several with [[grid.level]]
+spacing = 0.5                  # coarsest spacing h0
+points = 49                    # per side (n ≡ 1 mod 4 for refined levels)
+levels = 3                     # nested boxes, spacing halved each; centred, or on the punctures
+boundary = "radiative"         # "radiative" (Sommerfeld/NewRad) or "periodic"
+
+[initial_data]                 # exactly one kind
+kind = "punctures"             # "punctures", "flat", "gauge-wave", ..., or a study's kind
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.0, 0.0, 1.0]
+momentum = [0.0, 0.0, 0.0]     # Bowen–York if momentum or spin is non-zero
+spin = [0.0, 0.0, 0.0]
+
+[matter]                       # optional
+kind = "maxwell"               # or "none"; user matter only through the library
+
+[gauge]                        # as format 1, plus shift = "harmonic"
+lapse = "1+log"
+shift = "gamma-driver"
+initial_lapse = "pre-collapsed"
+
+[evolution]
+t_end = 60.0
+courant = 0.25
+integrator = "rk4"             # or "lsrk"
+dissipation = 0.1
+backend = "cpu"                # "gpu", "gpu-out-of-core" (refined levels: CPU until roadmap 3b)
+
+[[observe]]                    # any number of observers
+kind = "constraints"           # "constraints", "adm", "psi4", "horizon", "track"
+every = 1.0                    # in time units
+radius = 4.0                   # kind-specific keys
+```
+
+Design points:
+- **Library first:** each section maps to a library type (`Gauge`, `Integrator`, evolvers,
+  observers), so a run file never does what the library cannot.
+- **Studies:** the pumping study registers its initial-data kind (`kind = "pump-train"` with the
+  format-1 `[pump]` keys), so its runs move to format 2 without losing format-1 files.
+- **Outputs:** one CSV per observer, the provenance file and atomic writes, as now.
+- **Checks:** `nr-run check` reports grid sizes, memory, the levels' nesting and whether each
+  observer fits its level, before any compute.
+
+Open questions for the user:
+1. Is format 2 the right scope for 0.2, or should 0.2 ship black holes through the library only
+   (examples), with format 2 in 0.3?
+2. Should observers write one CSV each (simple), or one HDF5 file (planned for 0.2 earlier)?
+3. Should puncture-centred refinement be in the run file (`levels` on the punctures, moving), or
+   only concentric boxes at first?
