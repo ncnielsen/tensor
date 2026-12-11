@@ -27,8 +27,10 @@ protocols and resolutions, dozens of separate runs.
 - **Unit of work:** one run file, with the code version (git commit) and its outputs.
 - **Coordinator** (`nr-farm`): the queue with priorities, dependencies (a run's linear partner first)
   and estimated cost.
-- **Workers** (`nr-farm worker`): report capabilities (CUDA / HIP / CPU, memory, speed from a short
-  benchmark), pull a matching job, build the pinned commit, run it, upload results and provenance.
+- **Workers:** listed with their capabilities (CUDA / HIP / CPU), slots and etiquette. **Push model**
+  (refined 11 Dec): the coordinator does everything over SSH: ships the code of the pinned commit
+  (cached per commit), builds, starts the job under the worker's etiquette, polls, fetches results.
+  Workers hold no keys and never connect back. (Capability benchmarks: later.)
 - **Checkpoint migration:** a worker that has to stop hands its checkpoint back; another resumes it.
 - **Verification by duplicates:** now and then the same segment of a job runs on two different
   workers and must give identical bits. Prerequisite: everything that feeds the evolved state uses a

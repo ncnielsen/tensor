@@ -190,7 +190,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       service check; a root-owned relay key). Next: the RTX 4090 machine and the RX 9070 XT machine as members
       (a client script), the first test from outside the home network.*
 - [ ] 3y-2. Portable maths (libm) in initial data; cross-machine bit-identity test.
-- [ ] 3y-3. `nr-farm` minimal: coordinator, pull workers, run files as jobs, results upload.
+- [ ] 3y-3. `nr-farm` minimal: coordinator, workers, jobs, results back.
+      *First version 11 Dec (`farm/`, binary `nr-farm`): push model over SSH (or local), job = commit + build +
+      command + inputs, results = the job folder; per-worker slots, nice, CPU list, environment; add / status /
+      dispatch / collect / run. End-to-end test with a local worker (inputs, environment, slots, failure, results).
+      Next: the GPU machine and the AMD machine as SSH workers once they are in the network; Windows workers.*
 - [ ] 3y-4. Checkpoint migration, capability matching, per-machine etiquette.
 - [ ] 3y-5. Verification by duplicate segments on different machines.
 - [ ] 3y-6. Tier 2: one run across devices in one machine / LAN (with 4a).
@@ -255,6 +259,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 19:52: 3y-3 nr-farm first version (push model; local end-to-end test).
 - 11 Dec 2026, 19:33: 1g CCZ4/Z4cc on the GPU, bit for bit with the CPU (GP3, RTX 4090 under Windows).
 - 11 Dec 2026, 19:19: 1g decisive: damped CCZ4 with the paper's dissipation (σ = 1) passes the A = 0.1 gauge wave to t = 1000.
 - 11 Dec 2026, 18:53: 3y-1 Headscale server up on the laptop (own relay, certificate, DNS updater); laptop joined.

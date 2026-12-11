@@ -7,6 +7,7 @@ members = [
     "gpu",
     "legacy",
     "nr-run",
+    "farm",
 ]
 # Everything but `legacy` builds on stable Rust. Nightly + Enzyme is needed for the
 # tensor crate's `autodiff` feature and for `legacy` (ADM evolution, Newton solver):
