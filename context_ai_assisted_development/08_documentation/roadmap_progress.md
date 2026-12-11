@@ -82,6 +82,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
         crashes at T ≈ 30 for every scheme; contracting reaches T = 1000.
 - [ ] 1e. Guide chapter "Standard benchmarks", website roadmap pill, plan PDF, release notes.
 
+- [ ] 1g. CCZ4 (and Z4cc) as an option next to Z4c (user request 11 Dec): the only scheme that passes the
+      specified-gauge gauge wave in Daverio et al. 2018. Design: `02_design/ccz4_option.md`.
+
 ## 2. Black holes — planned
 - [x] 2a. Puncture initial data. *Done 11 Dec (while the step-1 matrix ran), `numerical_relativity::punctures`:
       Brill–Lindquist (`brill_lindquist`; H at 4.19 away from the punctures, M = 0; flat ADM integral
@@ -214,6 +217,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 17:41: 1g CCZ4 option planned (design note from the paper's LaTeX source); gauge-wave growth-rate scan started.
 - 11 Dec 2026, 17:03: 5b-2 full coupling (fluid stress-energy into Z4c); coupled TOV star in equilibrium.
 - 11 Dec 2026, 16:44: CUDA on Windows 11 tested on iconia (all GP tests); device layer 3x-a verified; device table updated.
 - 11 Dec 2026, 16:14: 3x-b HIP backend written (compiles, untested on hardware); gpu/test_on_amd.sh; NR_REQUIRE_GPU.
