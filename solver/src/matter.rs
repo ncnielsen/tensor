@@ -99,3 +99,88 @@ impl Matter for Maxwell {
         out[3..6].copy_from_slice(&bdot);
     }
 }
+
+/// A massless scalar field, built in (roadmap 5a), first-order form: φ, Π = (∂_t φ − β^i ∂_i φ)/α,
+/// Ψ_i = ∂_i φ, with fields `phi`, `pi`, `psi_x`, `psi_y`, `psi_z`:
+///   ∂_t φ = α Π + β^i Ψ_i,  ∂_t Ψ_i = ∂_i(α Π + β^j Ψ_j),
+///   ∂_t Π = β^i ∂_i Π + γ^{-1/2} ∂_i(α √γ γ^ij Ψ_j) + α K Π,
+/// and T_μν = ∂_μφ ∂_νφ − ½ g_μν (∂φ)². On the GPU it runs with the CUDA of
+/// `numerical_relativity_gpu::SCALAR_FIELD_CUDA`, which equals this code bit for bit.
+pub struct ScalarField;
+fn sf_inverse(g: &[f64; 6]) -> ([f64; 6], f64) {
+    let [xx, xy, xz, yy, yz, zz] = *g;
+    let det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
+    ([(yy * zz - yz * yz) / det, (xz * yz - xy * zz) / det, (xy * yz - xz * yy) / det, (xx * zz - xz * xz) / det, (xy * xz - xx * yz) / det, (xx * yy - xy * xy) / det], det)
+}
+fn sf_sym(i: usize, j: usize) -> usize {
+    [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j]
+}
+impl Matter for ScalarField {
+    fn name(&self) -> &str {
+        "scalar-field"
+    }
+    fn field_names(&self) -> &[&'static str] {
+        &["phi", "pi", "psi_x", "psi_y", "psi_z"]
+    }
+    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+        let (gi, _) = sf_inverse(&p.gamma);
+        let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
+        let mut psi2 = 0.0;
+        for i in 0..3 {
+            for j in 0..3 {
+                psi2 += gi[sf_sym(i, j)] * psi[i] * psi[j];
+            }
+        }
+        let mut s_ij = [0.0; 6];
+        for i in 0..3 {
+            for j in i..3 {
+                s_ij[sf_sym(i, j)] = psi[i] * psi[j] - 0.5 * p.gamma[sf_sym(i, j)] * (psi2 - pi * pi);
+            }
+        }
+        StressEnergy { rho: 0.5 * (pi * pi + psi2), s_i: [-pi * psi[0], -pi * psi[1], -pi * psi[2]], s_ij, s: -0.5 * psi2 + 1.5 * pi * pi }
+    }
+    fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
+        let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
+        let (gi, det) = sf_inverse(&p.gamma);
+        let sqrtg = det.sqrt();
+        let mut dgi = [[0.0; 6]; 3];
+        let mut dsq = [0.0; 3];
+        for k in 0..3 {
+            for a in 0..3 {
+                for b in a..3 {
+                    let mut v = 0.0;
+                    for c in 0..3 {
+                        for e in 0..3 {
+                            v -= gi[sf_sym(a, c)] * d.dgamma[k][sf_sym(c, e)] * gi[sf_sym(e, b)];
+                        }
+                    }
+                    dgi[k][sf_sym(a, b)] = v;
+                }
+            }
+            let mut tr = 0.0;
+            for a in 0..3 {
+                for b in 0..3 {
+                    tr += gi[sf_sym(a, b)] * d.dgamma[k][sf_sym(a, b)];
+                }
+            }
+            dsq[k] = 0.5 * sqrtg * tr;
+        }
+        let (dpi, dpsi) = (d.dfields[1], [d.dfields[2], d.dfields[3], d.dfields[4]]);
+        out[0] = p.alpha * pi + p.beta[0] * psi[0] + p.beta[1] * psi[1] + p.beta[2] * psi[2];
+        for i in 0..3 {
+            let mut v = d.dalpha[i] * pi + p.alpha * dpi[i];
+            for j in 0..3 {
+                v += d.dbeta[i][j] * psi[j] + p.beta[j] * dpsi[j][i];
+            }
+            out[2 + i] = v;
+        }
+        let mut div = 0.0;
+        for i in 0..3 {
+            for j in 0..3 {
+                let g = gi[sf_sym(i, j)];
+                div += (d.dalpha[i] * sqrtg * g + p.alpha * dsq[i] * g + p.alpha * sqrtg * dgi[i][sf_sym(i, j)]) * psi[j] + p.alpha * sqrtg * g * dpsi[j][i];
+            }
+        }
+        out[1] = p.beta[0] * dpi[0] + p.beta[1] * dpi[1] + p.beta[2] * dpi[2] + div / sqrtg + p.alpha * p.ktr * pi;
+    }
+}

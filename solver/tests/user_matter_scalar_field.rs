@@ -129,14 +129,14 @@ fn exact(x: [f64; 3], t: f64) -> [f64; 5] {
     [phi, dphi_dt, dphi_dr * x[0] / r, dphi_dr * x[1] / r, dphi_dr * x[2] / r]
 }
 
-#[test]
-fn user_scalar_field_follows_the_flat_space_wave_equation() {
+/// The exact-wave check for any scalar-field model; returns (error at n = 49, order).
+fn wave_check(matter: Arc<dyn Matter>, label: &str) -> (f64, f64) {
     let t_end = 1.0;
     let mut errs = Vec::new();
     for n in [33usize, 49] {
         let half = 4.0;
         let h = 2.0 * half / (n - 1) as f64;
-        let mut g = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, Arc::new(ScalarField));
+        let mut g = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, matter.clone());
         g.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
         let st = g.raw().len() / (n * n * n);
         for ix in 0..n {
@@ -175,11 +175,25 @@ fn user_scalar_field_follows_the_flat_space_wave_equation() {
         // normalise by the largest exact |φ| at time t in the compared region
         // (φ is identically zero at t = 0: the wave starts in Π)
         let scale = smax;
-        println!("user scalar field, n = {n}: max |φ − exact| / max|φ_exact| = {:.3e} at t = {t:.3}", e / scale);
+        println!("{label}, n = {n}: max |φ − exact| / max|φ_exact| = {:.3e} at t = {t:.3}", e / scale);
         errs.push(e / scale);
     }
     let order = (errs[0] / errs[1]).ln() / (48.0f64 / 32.0).ln();
-    println!("user scalar field: convergence order {order:.2}");
-    assert!(errs[1] < 2e-2, "error {}", errs[1]);
+    println!("{label}: convergence order {order:.2}");
+    (errs[1], order)
+}
+
+#[test]
+fn user_scalar_field_follows_the_flat_space_wave_equation() {
+    let (e, order) = wave_check(Arc::new(ScalarField), "user scalar field");
+    assert!(e < 2e-2, "error {e}");
+    assert!(order > 3.0, "convergence order {order}");
+}
+
+/// The built-in model (`numerical_relativity::matter::ScalarField`) passes the same check.
+#[test]
+fn built_in_scalar_field_follows_the_flat_space_wave_equation() {
+    let (e, order) = wave_check(Arc::new(numerical_relativity::matter::ScalarField), "built-in scalar field");
+    assert!(e < 2e-2, "error {e}");
     assert!(order > 3.0, "convergence order {order}");
 }

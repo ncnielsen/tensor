@@ -3,6 +3,10 @@
 Gravity sees matter only through its stress-energy in the 3+1 split: ρ, S_i, S_ij and
 S. A matter model provides that, plus its own evolution equations on the curved slice.
 
+A massless scalar field is built in: `numerical_relativity::matter::ScalarField` (CPU) with
+its CUDA in `numerical_relativity_gpu::SCALAR_FIELD_CUDA` (GPU, bit for bit). The rest of this
+chapter shows how to write your own model.
+
 ## On the CPU: the `Matter` trait
 
 ```rust

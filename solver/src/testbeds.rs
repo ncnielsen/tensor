@@ -52,7 +52,7 @@ pub fn bessel_j01(x: f64) -> (f64, f64) {
     if x <= 25.0 {
         let n = 2 * ((x as usize) + 30);
         let (mut jp1, mut j) = (0.0f64, 1e-300f64);
-        let (mut j0, mut j1, mut norm) = (0.0, 0.0, 0.0);
+        let (mut j1, mut norm) = (0.0, 0.0);
         for k in (1..=n).rev() {
             let jm1 = 2.0 * k as f64 / x * j - jp1;
             jp1 = j;
@@ -72,7 +72,7 @@ pub fn bessel_j01(x: f64) -> (f64, f64) {
                 norm *= 1e-250;
             }
         }
-        j0 = j;
+        let j0 = j;
         norm += j0;
         return (j0 / norm, j1 / norm);
     }

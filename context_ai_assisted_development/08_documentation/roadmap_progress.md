@@ -120,7 +120,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 4c. Scaling measurements and a guide chapter.
 
 ## 5. More matter — later
-- [ ] 5a. The scalar field (now a test in the repository) as a built-in matter model, CPU and GPU.
+- [x] 5a. The scalar field (now a test in the repository) as a built-in matter model, CPU and GPU.
+      *Done 11 Dec: `matter::ScalarField` (the GPU test's bit-matching Rust) and `SCALAR_FIELD_CUDA` + `GpuMatter`
+      in the GPU crate; GP13 uses the library type (to be rerun on the GPU); the exact-wave check passes for
+      the built-in model (order 3.63, as the user-code version).*
 - [ ] 5b. Perfect fluid (Valencia formulation, high-resolution shock capturing), a TOV star test.
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
 
@@ -135,6 +138,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 12:08: 5a done (built-in scalar field).
 - 11 Dec 2026, 12:05: 2f done (moving refinement boxes, puncture tracking).
 - 11 Dec 2026, 11:47: Gowdy testbeds (both directions); queued after the matrix.
 - 11 Dec 2026, 11:00: harmonic shift and the shifted gauge wave; queued after the matrix.

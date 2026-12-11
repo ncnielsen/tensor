@@ -278,6 +278,64 @@ pub fn cpu_wave_rk4(n: usize, h: f64, phi: &mut [f64], pi: &mut [f64], dt: f64, 
     pi.copy_from_slice(&acc[npts..]);
 }
 
+/// CUDA device functions of [`numerical_relativity::matter::ScalarField`], operation for operation
+/// like its Rust implementation, so that CPU and GPU agree bit for bit.
+pub const SCALAR_FIELD_CUDA: &str = r#"
+__device__ int ssym(int i, int j) { const int t[3][3] = {{0,1,2},{1,3,4},{2,4,5}}; return t[i][j]; }
+__device__ void sinv(const double* g, double* o, double* det) {
+    double xx = g[0], xy = g[1], xz = g[2], yy = g[3], yz = g[4], zz = g[5];
+    double d = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
+    o[0] = (yy * zz - yz * yz) / d; o[1] = (xz * yz - xy * zz) / d; o[2] = (xy * yz - xz * yy) / d;
+    o[3] = (xx * zz - xz * xz) / d; o[4] = (xy * xz - xx * yz) / d; o[5] = (xx * yy - xy * xy) / d; *det = d;
+}
+__device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
+    double gi[6], det; sinv(p->gamma, gi, &det);
+    double pi = p->f[1], psi[3] = {p->f[2], p->f[3], p->f[4]};
+    double psi2 = 0.0;
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) psi2 += gi[ssym(i, j)] * psi[i] * psi[j];
+    for (int i = 0; i < 3; i++) for (int j = i; j < 3; j++) out->s_ij[ssym(i, j)] = psi[i] * psi[j] - 0.5 * p->gamma[ssym(i, j)] * (psi2 - pi * pi);
+    out->rho = 0.5 * (pi * pi + psi2);
+    for (int i = 0; i < 3; i++) out->s_i[i] = -pi * psi[i];
+    out->s = -0.5 * psi2 + 1.5 * pi * pi;
+}
+__device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* out) {
+    double pi = p->f[1], psi[3] = {p->f[2], p->f[3], p->f[4]};
+    double gi[6], det; sinv(p->gamma, gi, &det);
+    double sqrtg = sqrt(det);
+    double dgi[3][6], dsq[3];
+    for (int k = 0; k < 3; k++) {
+        for (int a = 0; a < 3; a++) for (int b = a; b < 3; b++) {
+            double v = 0.0;
+            for (int c = 0; c < 3; c++) for (int e = 0; e < 3; e++) v -= gi[ssym(a, c)] * d->dgamma[k][ssym(c, e)] * gi[ssym(e, b)];
+            dgi[k][ssym(a, b)] = v;
+        }
+        double tr = 0.0;
+        for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) tr += gi[ssym(a, b)] * d->dgamma[k][ssym(a, b)];
+        dsq[k] = 0.5 * sqrtg * tr;
+    }
+    const double* dpi = d->df[1];
+    out[0] = p->alpha * pi + p->beta[0] * psi[0] + p->beta[1] * psi[1] + p->beta[2] * psi[2];
+    for (int i = 0; i < 3; i++) {
+        double v = d->dalpha[i] * pi + p->alpha * dpi[i];
+        for (int j = 0; j < 3; j++) v += d->dbeta[i][j] * psi[j] + p->beta[j] * d->df[2 + j][i];
+        out[2 + i] = v;
+    }
+    double div = 0.0;
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
+        double g = gi[ssym(i, j)];
+        div += (d->dalpha[i] * sqrtg * g + p->alpha * dsq[i] * g + p->alpha * sqrtg * dgi[i][ssym(i, j)]) * psi[j] + p->alpha * sqrtg * g * d->df[2 + j][i];
+    }
+    out[1] = p->beta[0] * dpi[0] + p->beta[1] * dpi[1] + p->beta[2] * dpi[2] + div / sqrtg + p->alpha * p->ktr * pi;
+}
+__device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
+"#;
+
+impl GpuMatter for numerical_relativity::matter::ScalarField {
+    fn cuda_source(&self) -> String {
+        SCALAR_FIELD_CUDA.to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2161,138 +2219,6 @@ mod z4c_tests {
 
     /// A massless scalar field as a *user* matter model, in Rust and in CUDA
     /// (the same equations as `numerical-relativity/tests/user_matter_scalar_field.rs`).
-    struct ScalarField;
-    fn sinv(g: &[f64; 6]) -> ([f64; 6], f64) {
-        let [xx, xy, xz, yy, yz, zz] = *g;
-        let det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
-        ([(yy * zz - yz * yz) / det, (xz * yz - xy * zz) / det, (xy * yz - xz * yy) / det, (xx * zz - xz * xz) / det, (xy * xz - xx * yz) / det, (xx * yy - xy * xy) / det], det)
-    }
-    fn ssym(i: usize, j: usize) -> usize {
-        [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j]
-    }
-    impl numerical_relativity::matter::Matter for ScalarField {
-        fn name(&self) -> &str {
-            "scalar-field"
-        }
-        fn field_names(&self) -> &[&'static str] {
-            &["phi", "pi", "psi_x", "psi_y", "psi_z"]
-        }
-        fn stress_energy(&self, p: &numerical_relativity::matter::MatterPoint) -> numerical_relativity::matter::StressEnergy {
-            let (gi, _) = sinv(&p.gamma);
-            let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
-            let mut psi2 = 0.0;
-            for i in 0..3 {
-                for j in 0..3 {
-                    psi2 += gi[ssym(i, j)] * psi[i] * psi[j];
-                }
-            }
-            let mut s_ij = [0.0; 6];
-            for i in 0..3 {
-                for j in i..3 {
-                    s_ij[ssym(i, j)] = psi[i] * psi[j] - 0.5 * p.gamma[ssym(i, j)] * (psi2 - pi * pi);
-                }
-            }
-            numerical_relativity::matter::StressEnergy { rho: 0.5 * (pi * pi + psi2), s_i: [-pi * psi[0], -pi * psi[1], -pi * psi[2]], s_ij, s: -0.5 * psi2 + 1.5 * pi * pi }
-        }
-        fn rhs(&self, p: &numerical_relativity::matter::MatterPoint, d: &numerical_relativity::matter::MatterDerivs, out: &mut [f64]) {
-            let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
-            let (gi, det) = sinv(&p.gamma);
-            let sqrtg = det.sqrt();
-            let mut dgi = [[0.0; 6]; 3];
-            let mut dsq = [0.0; 3];
-            for k in 0..3 {
-                for a in 0..3 {
-                    for b in a..3 {
-                        let mut v = 0.0;
-                        for c in 0..3 {
-                            for e in 0..3 {
-                                v -= gi[ssym(a, c)] * d.dgamma[k][ssym(c, e)] * gi[ssym(e, b)];
-                            }
-                        }
-                        dgi[k][ssym(a, b)] = v;
-                    }
-                }
-                let mut tr = 0.0;
-                for a in 0..3 {
-                    for b in 0..3 {
-                        tr += gi[ssym(a, b)] * d.dgamma[k][ssym(a, b)];
-                    }
-                }
-                dsq[k] = 0.5 * sqrtg * tr;
-            }
-            let (dpi, dpsi) = (d.dfields[1], [d.dfields[2], d.dfields[3], d.dfields[4]]);
-            out[0] = p.alpha * pi + p.beta[0] * psi[0] + p.beta[1] * psi[1] + p.beta[2] * psi[2];
-            for i in 0..3 {
-                let mut v = d.dalpha[i] * pi + p.alpha * dpi[i];
-                for j in 0..3 {
-                    v += d.dbeta[i][j] * psi[j] + p.beta[j] * dpsi[j][i];
-                }
-                out[2 + i] = v;
-            }
-            let mut div = 0.0;
-            for i in 0..3 {
-                for j in 0..3 {
-                    let g = gi[ssym(i, j)];
-                    div += (d.dalpha[i] * sqrtg * g + p.alpha * dsq[i] * g + p.alpha * sqrtg * dgi[i][ssym(i, j)]) * psi[j] + p.alpha * sqrtg * g * dpsi[j][i];
-                }
-            }
-            out[1] = p.beta[0] * dpi[0] + p.beta[1] * dpi[1] + p.beta[2] * dpi[2] + div / sqrtg + p.alpha * p.ktr * pi;
-        }
-    }
-    impl GpuMatter for ScalarField {
-        fn cuda_source(&self) -> String {
-            r#"
-__device__ int ssym(int i, int j) { const int t[3][3] = {{0,1,2},{1,3,4},{2,4,5}}; return t[i][j]; }
-__device__ void sinv(const double* g, double* o, double* det) {
-    double xx = g[0], xy = g[1], xz = g[2], yy = g[3], yz = g[4], zz = g[5];
-    double d = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
-    o[0] = (yy * zz - yz * yz) / d; o[1] = (xz * yz - xy * zz) / d; o[2] = (xy * yz - xz * yy) / d;
-    o[3] = (xx * zz - xz * xz) / d; o[4] = (xy * xz - xx * yz) / d; o[5] = (xx * yy - xy * xy) / d; *det = d;
-}
-__device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
-    double gi[6], det; sinv(p->gamma, gi, &det);
-    double pi = p->f[1], psi[3] = {p->f[2], p->f[3], p->f[4]};
-    double psi2 = 0.0;
-    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) psi2 += gi[ssym(i, j)] * psi[i] * psi[j];
-    for (int i = 0; i < 3; i++) for (int j = i; j < 3; j++) out->s_ij[ssym(i, j)] = psi[i] * psi[j] - 0.5 * p->gamma[ssym(i, j)] * (psi2 - pi * pi);
-    out->rho = 0.5 * (pi * pi + psi2);
-    for (int i = 0; i < 3; i++) out->s_i[i] = -pi * psi[i];
-    out->s = -0.5 * psi2 + 1.5 * pi * pi;
-}
-__device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* out) {
-    double pi = p->f[1], psi[3] = {p->f[2], p->f[3], p->f[4]};
-    double gi[6], det; sinv(p->gamma, gi, &det);
-    double sqrtg = sqrt(det);
-    double dgi[3][6], dsq[3];
-    for (int k = 0; k < 3; k++) {
-        for (int a = 0; a < 3; a++) for (int b = a; b < 3; b++) {
-            double v = 0.0;
-            for (int c = 0; c < 3; c++) for (int e = 0; e < 3; e++) v -= gi[ssym(a, c)] * d->dgamma[k][ssym(c, e)] * gi[ssym(e, b)];
-            dgi[k][ssym(a, b)] = v;
-        }
-        double tr = 0.0;
-        for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) tr += gi[ssym(a, b)] * d->dgamma[k][ssym(a, b)];
-        dsq[k] = 0.5 * sqrtg * tr;
-    }
-    const double* dpi = d->df[1];
-    out[0] = p->alpha * pi + p->beta[0] * psi[0] + p->beta[1] * psi[1] + p->beta[2] * psi[2];
-    for (int i = 0; i < 3; i++) {
-        double v = d->dalpha[i] * pi + p->alpha * dpi[i];
-        for (int j = 0; j < 3; j++) v += d->dbeta[i][j] * psi[j] + p->beta[j] * d->df[2 + j][i];
-        out[2 + i] = v;
-    }
-    double div = 0.0;
-    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
-        double g = gi[ssym(i, j)];
-        div += (d->dalpha[i] * sqrtg * g + p->alpha * dsq[i] * g + p->alpha * sqrtg * dgi[i][ssym(i, j)]) * psi[j] + p->alpha * sqrtg * g * d->df[2 + j][i];
-    }
-    out[1] = p->beta[0] * dpi[0] + p->beta[1] * dpi[1] + p->beta[2] * dpi[2] + div / sqrtg + p->alpha * p->ktr * pi;
-}
-__device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
-"#
-            .to_string()
-        }
-    }
 
     /// GP13: user-defined matter on the GPU. A scalar field written as user code (Rust +
     /// CUDA) on a curved, gauge-dynamic test state: (a) verify_matter shows CPU and GPU
@@ -2307,7 +2233,7 @@ __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0
         let (n, h, eps_ko) = (25, 0.3, 0.05);
         let p = Z4cParams::default();
         let base = test_grid(n, h);
-        let mut g = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(ScalarField));
+        let mut g = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(numerical_relativity::matter::ScalarField));
         let st = Z4C_FIELDS + 5;
         {
             let (src, dst) = (base.raw(), g.raw_mut());
@@ -2328,18 +2254,18 @@ __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0
             }
         }
         g.set_radpower(Some(4.0));
-        let (d, s) = verify_matter(&ScalarField, &g, &p, eps_ko).unwrap();
+        let (d, s) = verify_matter(&numerical_relativity::matter::ScalarField, &g, &p, eps_ko).unwrap();
         println!("GP13a verify_matter (scalar field, user code): max |CPU − GPU| = {d:.2e} (scale {s:.2e})");
         assert!(d <= 1e-12 * s, "user matter CPU/GPU differ: {d:.2e}");
         let (dt, steps) = (0.25 * h, 4);
-        let mut gz = GpuZ4c::with_matter(n, h, g.raw(), Storage::LowStorage, &ScalarField).unwrap();
+        let mut gz = GpuZ4c::with_matter(n, h, g.raw(), Storage::LowStorage, &numerical_relativity::matter::ScalarField).unwrap();
         gz.set_radpower(Some(4.0)).unwrap();
         for _ in 0..steps {
             gz.step_lsrk(dt, &p, eps_ko).unwrap();
         }
         let mut a = vec![0.0; g.raw().len()];
         gz.download_state(&mut a).unwrap();
-        let mut oc = OutOfCoreZ4c::with_matter(n, h, g.raw(), 6, &ScalarField).unwrap();
+        let mut oc = OutOfCoreZ4c::with_matter(n, h, g.raw(), 6, &numerical_relativity::matter::ScalarField).unwrap();
         oc.set_radpower(Some(4.0)).unwrap();
         for _ in 0..steps {
             oc.step_lsrk(dt, &p, eps_ko).unwrap();
