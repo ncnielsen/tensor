@@ -277,3 +277,11 @@ Link to `docs/index.html`, never `docs/`: the CDN serves no folder index (403). 
 the guide were compiled against the 0.1.0 API; recompile them when the API changes.
 Zenodo: `.zenodo.json` is in the repo; the DOI needs the user to enable the repository once at
 zenodo.org (GitHub login), after which each GitHub *release* gets a DOI.
+
+## Website: Results versus Progress (since 11 Dec 2026)
+
+The study has five parts: Goal, Science, Plan, **Results** (`results.html`), Progress.
+- **Results** holds only the current main findings: the answer so far, a verdict per hypothesis, the findings with their evidence, and what is still being checked.
+- **Progress** is the dated log.
+
+When a run changes a finding, update Results (and its date) as well as adding the dated entry to Progress.
