@@ -119,7 +119,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
-- 11 Dec 2026, 09:20: B8 fixed (spin-weighted harmonics); head-on example ready; repository restructured (studies/, benchmarks/); benchmark queue restarted from benchmarks/.
+- 11 Dec 2026, 08:50: B8 fixed (spin-weighted harmonics); head-on example ready; repository restructured (studies/, benchmarks/); benchmark queue restarted from benchmarks/.
 - 11 Dec 2026, 07:02: 3a done (fixed mesh refinement on the CPU).
 - 11 Dec 2026, 05:44: 2d done (apparent-horizon finder).
 - 11 Dec 2026, 05:35: 2a complete (Bowen–York); 2b: χ floor, shell constraint monitor, puncture example.
