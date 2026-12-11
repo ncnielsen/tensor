@@ -282,6 +282,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       stage). TOV with Z4c (1+log, Gamma driver, κ₁ = 0.02), h = 0.5, to t = 20: ρ_c within 3.2%, α_c within
       0.7%, rest mass to 2e-5. Next: the same at h = 0.25 (the 3.2% must shrink), then the radial oscillation
       frequency against the published value.*
+      *h = 0.25 (n = 97) result 11 Dec: ρ_c within 1.8% (h = 0.5: 3.2%; ratio 1.74, order ≈ 0.8), α_c within 0.56%
+      (0.67%), rest mass to 3e-5. The drift shrinks, below second order: the surface (kink + atmosphere) is first order
+      and drives the radial oscillation that dominates ρ_c. Next: h = 0.125 (n = 193) as a farm job on the GPU machine's
+      processor; then the oscillation frequency.*
       *Design approved 11 Dec (api_design §11): `ConservativeMatter`, PLM+MC and HLLE first, Γ-law/polytrope,
       release 0.3. Tests: shock tubes, TOV in Cowling, TOV with full GR.*
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
@@ -319,6 +323,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 23:17: coupled TOV at h = 0.25: drift 3.2% → 1.8% (order ≈ 0.8, surface-limited).
 - 11 Dec 2026, 23:15: 3y-4 done: nr-farm migrate (checkpoint migration, tested); cancel stops the whole process group. Publication dry run of all release crates passes.
 - 11 Dec 2026, 23:11: the GPU machine joined the network; GPU production restarted from the frozen tag (the two Windows points skipped); CPU production queue held for the farm jobs.
 - 11 Dec 2026, 22:47: user approved publishing 0.2 once the ρ = 4 runs and the head-on rerun are done.
