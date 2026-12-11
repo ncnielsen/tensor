@@ -285,16 +285,17 @@ this backend, GPU (driver or memory), initial data did not converge, I/O, and a 
 
 ## 8. Field names and their Einstein Toolkit counterparts
 
-Draft mapping, to be checked against the Einstein Toolkit documentation before release.
+Checked 11 Dec 2026 against the thorns' `interface.ccl` files (McLachlan `ML_BSSN`, `ML_CCZ4`;
+`TmunuBase`), from the Einstein Toolkit repositories on Bitbucket.
 ADMBase holds the physical 3+1 variables shared by all thorns. The conformal variables are
 those of the McLachlan thorns (ML_BSSN / ML_CCZ4), which use the same decomposition with
 different letters.
 
 | Ours (Rust) | Meaning | Einstein Toolkit |
 |---|---|---|
-| `chi` | conformal factor χ = (det γ)^(−1/3) | ML: `phi` (or `W`, depending on `conformalMethod`; a different power of det γ) |
+| `chi` | conformal factor χ = (det γ)^(−1/3) | ML: `phi` (a different function of det γ; ML_BSSN declares `phi` only) |
 | `gamma_t[6]` | conformal metric γ̃_ij | ML: `gt11 gt12 gt13 gt22 gt23 gt33` |
-| `khat` | K̂ = K − 2Θ | ML_BSSN: `trK` (BSSN has no Θ); ML_CCZ4: `trK` with `Theta` separate |
+| `khat` | K̂ = K − 2Θ | ML_BSSN: `trK` (BSSN has no Θ); ML_CCZ4: `trK`, with `Theta` evolved separately |
 | `a_t[6]` | trace-free conformal extrinsic curvature Ã_ij | ML: `At11 … At33` |
 | `theta` | Z4 constraint variable Θ | ML_CCZ4: `Theta` |
 | `gamma_hat[3]` | conformal connection Γ̃^i | ML: `Xt1 Xt2 Xt3` |
@@ -303,7 +304,8 @@ different letters.
 | derived `gamma[6]` | physical metric γ_ij | ADMBase: `gxx gxy gxz gyy gyz gzz` |
 | derived `k[6]` | extrinsic curvature K_ij | ADMBase: `kxx kxy kxz kyy kyz kzz` |
 | `e[3]`, `b[3]` | electric and magnetic field | no common interface; thorn-specific |
-| `StressEnergy` | ρ, S_i, S_ij, S | TmunuBase: `eTtt eTtx … eTzz` (4-tensor; ρ = n^μ n^ν T_μν etc.) |
+| `StressEnergy` | ρ, S_i, S_ij, S | TmunuBase: `eTtt eTtx eTty eTtz eTxx eTxy eTxz eTyy eTyz eTzz` (4-tensor; ρ = n^μ n^ν T_μν etc.) |
+| `ConstraintReport` | Hamiltonian H, momentum M_i | ML: `H`, `M1 M2 M3` |
 | Ψ₄ on spheres | Weyl scalar | WeylScal4: `Psi4r Psi4i`, Multipole |
 
 ---
@@ -321,7 +323,7 @@ different letters.
 | 5. Constraint monitor (`Z4cGrid::constraints`, `ConstraintNorms` observer; H and M converge at order 4.2 / 4.0), atomic CSV and run-file writes, provenance files with the build commit, checkpoint removed only after outputs (reviews A6, C1, C2, C6) | done | (this commit) |
 | 6. Pump crate on the public API (runners on `Simulation`); `nr-run` crate (`run`, `check`, `convert`; parses all files before running, review C5); TOML run files (format 1) read through the same parser as format 0, all 124 repository run files convert losslessly; `harmonic` gauge key (review A8) | done; a TOML file run by `nr-run` gives CSVs byte-identical to `main` | (this commit) |
 | 7. `numerical-relativity-tensor` on stable: Enzyme behind the `autodiff` feature, 4th-order finite differences (`jacobian_fd4`) by default; Kretschmann test (48M²/r⁶ to 3e-8) and pair-symmetry test (review E5) | done; stable 58 tests, nightly with Enzyme 67 + legacy | (this commit) |
-| 8. rustdoc, examples, Einstein Toolkit table checked, `cargo publish --dry-run` | | |
+| 8. Crate docs (rustdoc builds with warnings as errors), README and CHANGELOG for the new layout, Einstein Toolkit table checked against the thorns' `interface.ccl`, `cargo publish --dry-run` | done; 159 stable tests; dry run packages and verifies all five crates | (this commit) |
 
 **Design refinement found while building step 3.** The GPU crate depends on the core, so the
 core cannot name GPU types. The builder therefore works through an `Evolver` trait, one per

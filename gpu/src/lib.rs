@@ -1,5 +1,20 @@
-//! GPU (CUDA) evolution — the port of the grid evolution to the RTX 4090
-//! (research plan; `08_documentation/gpu_machine_and_port.md`).
+//! # numerical-relativity-gpu
+//!
+//! CUDA backend for `numerical-relativity`: the Z4c (+ matter) and linear evolutions on
+//! one GPU, in-core or **out-of-core** (state in pinned host memory, streamed through the
+//! card in slabs), every path bit for bit equal to the CPU code.
+//!
+//! - Evolvers for `numerical_relativity::simulation::Simulation`: [`evolvers`].
+//! - Your own matter on the GPU: implement [`GpuMatter`] (CUDA C device functions) and
+//!   check it against the Rust implementation with [`verify_matter`].
+//!
+//! Kernels are compiled at run time by NVRTC, and the CUDA driver is loaded at run time,
+//! so the crate builds without CUDA; running needs an NVIDIA driver and the NVRTC library.
+//!
+//! ## History
+//!
+//! The port of the grid evolution to the RTX 4090 (research plan;
+//! `08_documentation/gpu_machine_and_port.md`).
 //!
 //! Kernels are CUDA C, compiled at run time by NVRTC for the device found;
 //! the CUDA driver is loaded at run time, so the crate builds on machines
@@ -1382,8 +1397,8 @@ impl OutOfCoreLinear {
         Ok(())
     }
 
-    /// The Z4c image and its Weyl fields, slab by slab: [`Self::weyl`] always,
-    /// [`Self::image`] (field-major) if `with_image`. As `GpuLinear::to_z4c` + `weyl`.
+    /// The Z4c image and its Weyl fields, slab by slab: the Weyl fields ([`Self::weyl_fields`]) always,
+    /// the image ([`Self::download_image`]) if `with_image`. As `GpuLinear::to_z4c` + `weyl`.
     pub fn image_and_weyl(&mut self, with_image: bool) -> Result<(), String> {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let (n, nn, zf) = (self.n, self.n * self.n, numerical_relativity::z4c::Z4C_FIELDS);

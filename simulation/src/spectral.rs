@@ -118,7 +118,7 @@ pub fn wavenumber(m: usize, n: usize, h: f64) -> f64 {
     2.0 * PI * mm / (n as f64 * h)
 }
 
-/// One-way magnetic field: B_c = IDFT[ q̂ × DFT[E_c] ] for the three complex
+/// One-way magnetic field: B_c = IDFT[ q̂ × `DFT[E_c]` ] for the three complex
 /// components of E_c on an n³ grid of spacing h. Returns B_c.
 pub fn one_way_magnetic_field(e_c: &[Vec<C>; 3], n: usize, h: f64) -> [Vec<C>; 3] {
     let mut eh = e_c.clone();

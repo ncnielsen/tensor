@@ -1,7 +1,7 @@
 //! Maxwell's equations on a curved spatial slice (research plan, M6a).
 //!
 //! With E^i and B^i measured by the normal observer (E^i = F^{iμ} n_μ,
-//! B^i = ½ ε^{ijk} F_jk, ε^{ijk} = [ijk]/√γ), the 3+1 Maxwell equations
+//! B^i = ½ ε^{ijk} F_jk, ε^{ijk} = `[ijk]`/√γ), the 3+1 Maxwell equations
 //! (Baumgarte & Shapiro 2003) are
 //! ```text
 //!   ∂_t E^i = ε^{ijk} ∂_j(α B_k) − 4πα J^i + α K E^i + β^j ∂_j E^i − E^j ∂_j β^i
@@ -86,7 +86,7 @@ pub fn maxwell_rhs(
 
 /// 3+1 stress–energy of the field on a slice with metric γ (lower spatial
 /// indices; same conventions as `AdmMatter` (legacy feature)):
-/// ρ = (E² + B²)/8π, S_i = ε_ijk E^j B^k/4π (ε_ijk = √γ [ijk]),
+/// ρ = (E² + B²)/8π, S_i = ε_ijk E^j B^k/4π (ε_ijk = √γ `[ijk]`),
 /// S_ij = [−E_iE_j − B_iB_j + ½ γ_ij (E² + B²)]/4π, S = γ^ij S_ij = ρ.
 pub fn em_matter(e: &[f64; 3], b: &[f64; 3], gamma: &[f64; 6]) -> (f64, [f64; 3], [f64; 6], f64) {
     let el = lower(gamma, e);

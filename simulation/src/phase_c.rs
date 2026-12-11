@@ -434,12 +434,7 @@ impl Recorder {
     }
 }
 
-/// A run's state on disk: the grid after `next_step − 1` steps and the
-/// recorder. Little-endian f64 throughout; written to `<path>.tmp` and renamed,
-/// so a run killed while writing keeps the previous checkpoint. [`Checkpoint::save`]
-/// also keeps the one before as `<path>.prev` and refuses a non-finite state;
-/// [`Checkpoint::load`] falls back to `.prev` if the latest is damaged.
-/// Execute a run. `log` receives progress lines.
+/// Execute a run (checkpoints: `numerical_relativity::simulation::Simulation::checkpoint`). `log` receives progress lines.
 pub fn run(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
     run_until(cfg, log, None).expect("run halted")
 }

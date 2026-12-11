@@ -1,6 +1,6 @@
 use crate::tensor::Tensor;
 
-/// Build the full Jacobian J[i][j] = dF_i/dx_j using reverse-mode autodiff.
+/// Build the full Jacobian `J[i][j]` = dF_i/dx_j using reverse-mode autodiff.
 ///
 /// Calls `reverse_pass(i)` for each output index `i`. The closure should:
 /// 1. Zero the input shadow buffer

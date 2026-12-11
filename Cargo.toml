@@ -8,10 +8,11 @@ members = [
     "legacy",
     "nr-run",
 ]
-# The production crates build on stable Rust. tensor-core and the `legacy`
-# crate (the ADM evolution, Newton solver, Enzyme residuals) need nightly + Enzyme:
-#   RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p tensor-core -p legacy
+# Everything but `legacy` builds on stable Rust. Nightly + Enzyme is needed for the
+# tensor crate's `autodiff` feature and for `legacy` (ADM evolution, Newton solver):
+#   RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor --features autodiff -p legacy
 default-members = [
+    "tensor-core",
     "solver",
     "simulation",
     "gpu",

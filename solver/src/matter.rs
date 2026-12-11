@@ -39,13 +39,13 @@ pub struct MatterPoint<'a> {
 /// First derivatives at the point: of the geometry and of the matter fields.
 #[derive(Debug, Clone, Copy)]
 pub struct MatterDerivs<'a> {
-    /// ∂_k γ_ij, index [k][ij].
+    /// ∂_k γ_ij, index `[k][ij]`.
     pub dgamma: [[f64; 6]; 3],
     /// ∂_k α.
     pub dalpha: [f64; 3],
-    /// ∂_k β^i, index [k][i].
+    /// ∂_k β^i, index `[k][i]`.
     pub dbeta: [[f64; 3]; 3],
-    /// ∂_k of each matter field, index [field][k].
+    /// ∂_k of each matter field, index `[field][k]`.
     pub dfields: &'a [[f64; 3]],
 }
 
