@@ -35,7 +35,8 @@
 //! worker, and everything in it comes back. Builds share one `CARGO_TARGET_DIR` per worker. On a
 //! Windows worker the build and the command are PowerShell and the folder is `$env:JOB`; jobs are
 //! started through WMI so that they outlive the SSH session, and the build runs under the same
-//! etiquette as the job.
+//! etiquette as the job. While a job runs the machine does not go to sleep (the job asks Windows for
+//! "system required", as a video player does; nothing in the power settings changes).
 //!
 //! Commands: `add JOB.toml`, `status`, `dispatch`, `collect`, `run [SECONDS]` (dispatch + collect
 //! in a loop until no job is queued or running), `cancel NAME` (a queued job; a running one is
@@ -378,6 +379,9 @@ Set-Content -Path (Join-Path $j 'run.ps1') -Value @'
 $env:JOB = Join-Path $HOME '{jdir}'
 $env:CARGO_TARGET_DIR = Join-Path $HOME '{wdir}/target'
 {env}Set-Location {workdir}
+# keep the machine awake while the job runs (no power settings changed; released when this script ends)
+Add-Type -Namespace NrFarm -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
+[NrFarm.Power]::SetThreadExecutionState([uint32]"0x80000001") | Out-Null
 {polite}$b = Run-Polite (Join-Path $env:JOB 'build.ps1') (Join-Path $env:JOB 'build.log')
 if ($b -ne 0) {{ 'build-failed' | Set-Content (Join-Path $env:JOB 'exit'); exit }}
 $r = Run-Polite (Join-Path $env:JOB 'cmd.ps1') (Join-Path $env:JOB 'run.log')
