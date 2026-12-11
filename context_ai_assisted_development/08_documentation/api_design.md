@@ -399,4 +399,4 @@ Decisions (user, 11 Dec 2026):
 3. Moving boxes in run files: pros and cons discussed with the user (11 Dec). Recommendation:
    centred boxes in 0.2, with the format shaped so that following is additive (an optional
    `follow` on a `[[grid.box]]` table), added with multi-box levels (one box per puncture), which
-   binaries need anyway. Awaiting the user's choice.
+   binaries need anyway. **Decided (user, 11 Dec 2026): as recommended.**
