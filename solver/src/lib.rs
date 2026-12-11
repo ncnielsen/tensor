@@ -42,7 +42,12 @@
 
 pub mod boundary;
 pub mod flux;
+/// Relativistic perfect fluid, 1D special relativity (work in progress for 0.3; feature `unstable-fluids`).
+#[cfg(feature = "unstable-fluids")]
 pub mod fluid;
+/// Relativistic perfect fluid on a curved slice, coupled to Z4c; TOV stars (work in progress for 0.3;
+/// feature `unstable-fluids`).
+#[cfg(feature = "unstable-fluids")]
 pub mod fluid3d;
 pub mod horizon;
 pub mod initial_data;

@@ -71,7 +71,8 @@ pub struct Z4cGrid {
     matter: Option<std::sync::Arc<dyn crate::matter::Matter>>,
     /// Stress-energy from outside, one value per point (point index `(ix·ny + iy)·nz + iz`),
     /// added to that of `matter`: for matter evolved by its own scheme, such as the fluid of
-    /// [`crate::fluid3d`]. None: no extra source (the code path is the one without it).
+    /// the fluid module (feature `unstable-fluids`). None: no extra source (the code path is the one
+    /// without it).
     source: Option<std::sync::Arc<Vec<Z4cMatter>>>,
 }
 
