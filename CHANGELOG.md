@@ -16,12 +16,15 @@ Toward 0.2.0 (on `main`, not yet published).
   finder (`horizon`), `CHI_FLOOR` for punctures (CPU and GPU), constraints in a shell.
 - **Fixed mesh refinement** (`refinement`, CPU): nested levels, Berger–Oliger RK4.
 - Examples `schwarzschild_puncture`, `schwarzschild_refined`, `head_on`.
+- **Harmonic shift** (`Z4cParams::harmonic_shift`, `Shift::Harmonic`; CPU and GPU) and the shifted gauge
+  wave testbed (`shifted-gauge-wave-A`), converging at 4th order.
 
 ### Fixed
 - `spin_weighted_ylm` had the wrong sign for odd m (review B8); now the Goldberg sum, tested
   against the closed forms of all ₋₂Y₂m.
 
 ### Changed
+- **Breaking:** `Z4cParams` has a new field `harmonic_shift`; `Shift` a new variant `Harmonic`.
 - Repository layout: study 1 (crate `numerical-relativity-pump`) in `studies/spacetime-pumping/`,
   package benchmarks in `benchmarks/`.
 

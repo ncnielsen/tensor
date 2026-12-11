@@ -680,7 +680,7 @@ impl GpuZ4c {
     fn rhs_interior_of(&mut self, from_stage: bool, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let m = self.n - 2 * BAND;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
+        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else { 1 }];
         let src = if from_stage { self.stage.as_ref().unwrap() } else { &self.u };
         let mut b = self.gpu.stream.launch_builder(&self.rhs_fn);
         b.arg(src);
@@ -836,7 +836,7 @@ impl GpuZ4c {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let npts = self.n * self.n * self.n;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
+        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else { 1 }];
         let newrad = self.radpower.is_some() as i32;
         let l = (self.nf * npts) as i64;
         for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
@@ -1118,7 +1118,7 @@ impl OutOfCoreZ4c {
         let e = |e: cudarc::driver::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, self.nf, self.n * self.n);
         let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32];
+        let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else { 1 }];
         let newrad = self.radpower.is_some() as i32;
         let slabs = self.slabs();
         let (up, down, comp) = (self.up.clone(), self.down.clone(), self.gpu.stream.clone());

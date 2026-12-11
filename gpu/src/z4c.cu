@@ -298,8 +298,19 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
         r[GAM + i] = v;
     }
     if (evolve_lapse) r[ALPHA] = harmonic ? -alpha * alpha * khat : -2.0 * alpha * khat;
-    if (evolve_shift)
+    if (evolve_shift == 2) {
+        // harmonic shift (numerical_relativity::z4c, Z4cParams::harmonic_shift); same order as Rust
+        for (int i = 0; i < 3; i++) {
+            double ga = 0.0, gc = 0.0;
+            for (int j = 0; j < 3; j++) {
+                ga += GI(i, j) * d.dalpha[j];
+                gc += GI(i, j) * d.dchi[j];
+            }
+            r[BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * gam[i] + 0.5 * gc);
+        }
+    } else if (evolve_shift) {
         for (int i = 0; i < 3; i++) r[BETA + i] = 0.75 * gam[i] - eta * beta[i];
+    }
     for (int f = 0; f < NZ4C; f++) {
         bool frozen = (f == ALPHA && !evolve_lapse) || (f >= BETA && !evolve_shift);
         if (!frozen) r[f] += adv[f];

@@ -3,13 +3,14 @@
 The community "Apples with Apples" testbeds (Alcubierre et al., *Toward standard testbeds for
 numerical relativity*, Class. Quantum Grav. 21, 589 (2004)) compare evolution codes on simple
 problems with known answers: a periodic channel x ∈ [0, 1) of 50ρ points, ρ = 1, 2, 4, run for
-1000 crossing times. `nr-run` runs three of them as specified:
+1000 crossing times. `nr-run` runs four of them as specified:
 
 | Test | Data | Gauge (as specified) | Time step | What it checks |
 |---|---|---|---|---|
 | `robust-stability` | flat space + noise ±10⁻¹⁰/ρ² in every field | harmonic slicing, zero shift | dx/2 | no exponential growth |
 | `linear-wave` | γ_yy = 1 + b, γ_zz = 1 − b, b = 10⁻⁸ sin 2π(x − t) | lapse 1, zero shift | dx/4 | error against the exact wave |
 | `gauge-wave-0.01`, `gauge-wave-0.1` | flat space in coordinates with H = 1 + A sin 2π(x − t) | harmonic slicing, zero shift | dx/4 | error, constraints, crash time |
+| `shifted-gauge-wave-0.01`, `-0.1` | the same with a shift: ds² = −H dt² + 2(H−1)dt dx + (2−H)dx² + …, H = 1 − A sin 2π(x − t) | harmonic slicing, harmonic shift | dx/4 | error, constraints, crash time |
 
 ```sh
 nr-run testbed gauge-wave-0.01 --rho 1,2,4 --t-end 1000 --every 10 --out results
@@ -33,10 +34,9 @@ From the library: `numerical_relativity::testbeds::{Testbed, TestbedRun, run}`.
 
 ## Not yet run
 
-- **The shifted gauge wave** needs a harmonic shift condition, which the code does not have.
 - **The polarized Gowdy waves** (expanding direction) need a prescribed time-dependent lapse.
 
-Neither is run until the code can run it as specified.
+It is not run until the code can run it as specified.
 
 ## Results
 

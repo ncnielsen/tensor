@@ -29,6 +29,10 @@ pub enum Testbed {
     /// ds² = −H dt² + H dx² + dy² + dz², H = 1 + A sin 2π(x − t), A = 0.01 or 0.1; harmonic
     /// slicing, zero shift; dt = dx/4. Error: RMS of γ_xx − exact.
     GaugeWave { amplitude: f64 },
+    /// ds² = −H dt² + 2(H−1) dt dx + (2−H) dx² + dy² + dz², H = 1 − A sin 2π(x − t) (Babiuc et al.
+    /// 2008): flat space in harmonic coordinates with a shift. Harmonic slicing and harmonic shift;
+    /// dt = dx/4. Error: RMS of γ_xx − exact.
+    ShiftedGaugeWave { amplitude: f64 },
 }
 
 impl Testbed {
@@ -37,7 +41,13 @@ impl Testbed {
         match s {
             "robust-stability" => Some(Testbed::RobustStability),
             "linear-wave" => Some(Testbed::LinearWave),
-            _ => s.strip_prefix("gauge-wave-").and_then(|a| a.parse().ok()).map(|amplitude| Testbed::GaugeWave { amplitude }),
+            _ => {
+                if let Some(a) = s.strip_prefix("shifted-gauge-wave-") {
+                    a.parse().ok().map(|amplitude| Testbed::ShiftedGaugeWave { amplitude })
+                } else {
+                    s.strip_prefix("gauge-wave-").and_then(|a| a.parse().ok()).map(|amplitude| Testbed::GaugeWave { amplitude })
+                }
+            }
         }
     }
 
@@ -46,6 +56,7 @@ impl Testbed {
             Testbed::RobustStability => "robust-stability".into(),
             Testbed::LinearWave => "linear-wave".into(),
             Testbed::GaugeWave { amplitude } => format!("gauge-wave-{amplitude}"),
+            Testbed::ShiftedGaugeWave { amplitude } => format!("shifted-gauge-wave-{amplitude}"),
         }
     }
 
@@ -62,11 +73,14 @@ impl Testbed {
     /// driver (η = 2), as Cao and Hilditch, PRD 85, 124032 (2012), ran Z4c.
     pub fn params(&self, kappa1: f64, gauge: TestbedGauge) -> Z4cParams {
         match gauge {
+            TestbedGauge::Specified if matches!(self, Testbed::ShiftedGaugeWave { .. }) => {
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true }
+            }
             TestbedGauge::Specified => {
                 let harmonic = !matches!(self, Testbed::LinearWave);
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false, harmonic_shift: false }
             }
-            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true },
+            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false },
         }
     }
 
@@ -86,6 +100,13 @@ impl Testbed {
                 let hh = 1.0 + a * ph.sin();
                 let kxx = PI * a * ph.cos() / hh.sqrt();
                 ([hh, 0.0, 0.0, 1.0, 0.0, 1.0], [kxx, 0.0, 0.0, 0.0, 0.0, 0.0], hh.sqrt(), [0.0; 3])
+            }
+            Testbed::ShiftedGaugeWave { amplitude: a } => {
+                // γ_xx = 2 − H, β_x = H − 1 so β^x = (H − 1)/(2 − H), α = 1/√(2 − H),
+                // K_xx = (−∂_tγ_xx + 2D_xβ_x)/2α = −πA cos φ/√(2 − H)
+                let hh = 1.0 - a * ph.sin();
+                let gxx = 2.0 - hh;
+                ([gxx, 0.0, 0.0, 1.0, 0.0, 1.0], [-PI * a * ph.cos() / gxx.sqrt(), 0.0, 0.0, 0.0, 0.0, 0.0], 1.0 / gxx.sqrt(), [(hh - 1.0) / gxx, 0.0, 0.0])
             }
         }
     }
@@ -203,7 +224,7 @@ pub fn measure(test: Testbed, g: &Z4cGrid, t: f64) -> TestbedRow {
         e2 += e * e;
     }
     let error = match test {
-        Testbed::GaugeWave { .. } => (e2 / n as f64).sqrt(),
+        Testbed::GaugeWave { .. } | Testbed::ShiftedGaugeWave { .. } => (e2 / n as f64).sqrt(),
         _ => emax,
     };
     TestbedRow {
@@ -252,7 +273,7 @@ mod tests {
     /// error, and for the gauge and linear waves the error against the exact solution is 0.
     #[test]
     fn initial_data_are_exact() {
-        for test in [Testbed::LinearWave, Testbed::GaugeWave { amplitude: 0.1 }] {
+        for test in [Testbed::LinearWave, Testbed::GaugeWave { amplitude: 0.1 }, Testbed::ShiftedGaugeWave { amplitude: 0.1 }] {
             let g = initial_grid(test, 1);
             let m = measure(test, &g, 0.0);
             assert!(m.error < 1e-15, "{test:?}: error {}", m.error);
@@ -273,6 +294,11 @@ mod tests {
         let gw = Testbed::GaugeWave { amplitude: 0.1 };
         let (e1, e2) = (err(gw, 1), err(gw, 2));
         let order = (e1 / e2).log2();
+        let sgw = Testbed::ShiftedGaugeWave { amplitude: 0.1 };
+        let (s1, s2) = (err(sgw, 1), err(sgw, 2));
+        let sorder = (s1 / s2).log2();
+        println!("shifted gauge wave A = 0.1, T = 1: {s1:.2e} → {s2:.2e} (order {sorder:.2})");
+        assert!(sorder > 3.5 && s2 < 1e-4, "shifted gauge wave order {sorder:.2}, error {s2:e}");
         let (l1, l2) = (err(Testbed::LinearWave, 1), err(Testbed::LinearWave, 2));
         let lorder = (l1 / l2).log2();
         println!("gauge wave A = 0.1, T = 1: {e1:.2e} → {e2:.2e} (order {order:.2}); linear wave: {l1:.2e} → {l2:.2e} (order {lorder:.2})");
@@ -284,7 +310,7 @@ mod tests {
 
     #[test]
     fn names_round_trip() {
-        for t in [Testbed::RobustStability, Testbed::LinearWave, Testbed::GaugeWave { amplitude: 0.01 }, Testbed::GaugeWave { amplitude: 0.1 }] {
+        for t in [Testbed::RobustStability, Testbed::LinearWave, Testbed::GaugeWave { amplitude: 0.01 }, Testbed::GaugeWave { amplitude: 0.1 }, Testbed::ShiftedGaugeWave { amplitude: 0.1 }] {
             assert_eq!(Testbed::parse(&t.name()), Some(t));
         }
     }

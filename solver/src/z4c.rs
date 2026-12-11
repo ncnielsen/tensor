@@ -289,11 +289,14 @@ pub struct Z4cParams {
     pub harmonic: bool,
     /// Evolve β with the Gamma-driver (else β frozen).
     pub evolve_shift: bool,
+    /// With `evolve_shift`: the harmonic shift condition (harmonic coordinates together with
+    /// `harmonic` slicing) instead of the Gamma driver.
+    pub harmonic_shift: bool,
 }
 
 impl Default for Z4cParams {
     fn default() -> Self {
-        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true }
+        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false }
     }
 }
 
@@ -454,7 +457,18 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     if p.evolve_lapse {
         r[Z_ALPHA] = if p.harmonic { -alpha * alpha * khat } else { -2.0 * alpha * khat };
     }
-    if p.evolve_shift {
+    if p.evolve_shift && p.harmonic_shift {
+        // harmonic shift: ∂_t β^i = β^j∂_jβ^i − α γ^ij ∂_jα + α² Γ^i, with γ^ij = χγ̃^ij and
+        // Γ^i = γ^jk Γ^i_jk = χΓ̃^i + ½γ̃^ij ∂_jχ (advection added below); same order as z4c.cu
+        for i in 0..3 {
+            let (mut ga, mut gc) = (0.0, 0.0);
+            for j in 0..3 {
+                ga += ginv(i, j) * d.dalpha[j];
+                gc += ginv(i, j) * d.dchi[j];
+            }
+            r[Z_BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * gam[i] + 0.5 * gc);
+        }
+    } else if p.evolve_shift {
         for i in 0..3 {
             r[Z_BETA + i] = 0.75 * gam[i] - p.eta * beta[i];
         }
@@ -867,7 +881,7 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
 
         let (chidot, gtdot, ktrdot, atdot) = z4c_from_adm_rates(x);

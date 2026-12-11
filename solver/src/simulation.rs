@@ -75,6 +75,8 @@ pub enum Shift {
     GammaDriver { eta: f64 },
     /// The shift is not evolved.
     Frozen,
+    /// Harmonic shift (with harmonic slicing: harmonic coordinates).
+    Harmonic,
 }
 
 /// Gauge and constraint damping of the Z4c evolution.
@@ -104,7 +106,11 @@ impl Gauge {
         } else {
             Lapse::OnePlusLog
         };
-        let shift = if p.evolve_shift { Shift::GammaDriver { eta: p.eta } } else { Shift::Frozen };
+        let shift = match (p.evolve_shift, p.harmonic_shift) {
+            (false, _) => Shift::Frozen,
+            (true, true) => Shift::Harmonic,
+            (true, false) => Shift::GammaDriver { eta: p.eta },
+        };
         Self { lapse, shift, kappa1: p.kappa1, kappa2: p.kappa2 }
     }
 
@@ -115,11 +121,12 @@ impl Gauge {
             kappa2: self.kappa2,
             eta: match self.shift {
                 Shift::GammaDriver { eta } => eta,
-                Shift::Frozen => Z4cParams::default().eta,
+                Shift::Frozen | Shift::Harmonic => Z4cParams::default().eta,
             },
             evolve_lapse: self.lapse != Lapse::Frozen,
             harmonic: self.lapse == Lapse::Harmonic,
-            evolve_shift: matches!(self.shift, Shift::GammaDriver { .. }),
+            evolve_shift: self.shift != Shift::Frozen,
+            harmonic_shift: self.shift == Shift::Harmonic,
         }
     }
 }
