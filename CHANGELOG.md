@@ -6,14 +6,6 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-### Added (toward 0.3: fluids)
-- `fluid`: relativistic perfect fluid in 1D special relativity (Γ-law, PLM/MC, HLLE, TVD RK3).
-- `fluid3d`: the Valencia formulation on a fixed curved slice (Cowling), and `Tov`, polytropic
-  TOV stars in isotropic coordinates as initial data.
-- `Z4cGrid::gauge_with_derivatives`.
-- CCZ4 and Z4cc as options next to Z4c (`Z4cParams::scheme`, run-file `[gauge] scheme`, `nr-run testbed --scheme`); CPU and GPU (bit for bit), vacuum.
-- `Z4cGrid::set_source` and `fluid3d::FluidZ4c`: the fluid coupled to Z4c (its stress-energy as the source).
-
 Toward 0.2.0 (on `main`, not yet published).
 
 ### Added
@@ -31,6 +23,16 @@ Toward 0.2.0 (on `main`, not yet published).
   wave testbed (`shifted-gauge-wave-A`), converging at 4th order.
 - **Gowdy testbeds** (`gowdy-expanding` with the exact lapse prescribed, `gowdy-collapsing` with
   harmonic slicing): all "Apples with Apples" tests of the 2004 specification now run.
+- **CCZ4 and Z4cc** as options next to Z4c (`Z4cParams::scheme`, run-file `[gauge] scheme`,
+  `nr-run testbed --scheme`), with matter, on CPU and GPU (bit for bit). Where the Z4 constraints hold they
+  equal Z4c to round-off; they damp the constraints at the damped-Z4 rates. With the comparison paper's
+  dissipation, damped CCZ4 passes the strong gauge wave to t = 1000.
+- Gamma driver with coefficient 1 (`Z4cParams::driver_unit`; testbed gauge `puncture-ch`).
+- Stress-energy from outside for matter evolved by its own scheme (`Z4cGrid::set_source`), and the
+  lapse and shift with derivatives at a point (`Z4cGrid::gauge_with_derivatives`).
+- GPU: the CUDA interface behind one module (`device`); `NR_REQUIRE_GPU=1` turns a missing GPU into an
+  error instead of skipped tests; tested on Windows 11 as well as Linux (`gpu/test_on_windows.ps1`); a
+  table of supported GPUs (`gpu/devices.json`).
 
 ### Added (run files)
 - **Run-file format 2** (`runfile`, `runner`): grids and centred refinement levels, flat and puncture
@@ -43,9 +45,16 @@ Toward 0.2.0 (on `main`, not yet published).
   against the closed forms of all ₋₂Y₂m.
 
 ### Changed
-- **Breaking:** `Z4cParams` has a new field `harmonic_shift`; `Shift` a new variant `Harmonic`.
+- **Breaking:** `Z4cParams` has new fields `harmonic_shift`, `driver_unit` and `scheme`; `Shift` a new
+  variant `Harmonic`.
 - Repository layout: study 1 (crate `numerical-relativity-pump`) in `studies/spacetime-pumping/`,
   package benchmarks in `benchmarks/`.
+
+### On `main` but not part of 0.2 (behind non-default features)
+- `unstable-fluids` (numerical-relativity): a relativistic perfect fluid, 1D (`fluid`) and on a curved
+  slice coupled to Z4c with TOV stars (`fluid3d`). Planned for 0.3.
+- `hip` (numerical-relativity-gpu): an AMD backend (HIP/ROCm) for the same kernels; not yet run on AMD
+  hardware (`gpu/test_on_amd.sh`).
 
 ## [0.1.0] — 2026-12-11
 
