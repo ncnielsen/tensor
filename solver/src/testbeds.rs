@@ -33,6 +33,98 @@ pub enum Testbed {
     /// 2008): flat space in harmonic coordinates with a shift. Harmonic slicing and harmonic shift;
     /// dt = dx/4. Error: RMS of γ_xx − exact.
     ShiftedGaugeWave { amplitude: f64 },
+    /// Polarized Gowdy spacetime, expanding direction, from t = 1 with the exact lapse
+    /// α = t^{-1/4} e^{λ/4} prescribed; zero shift; dt = dx/4. The paper's z is our x.
+    /// Error: max relative difference of γ_xx (Gowdy g_zz) and γ_yy (Gowdy g_xx) from exact.
+    GowdyExpanding,
+    /// Polarized Gowdy spacetime, collapsing direction: from t₀ (the 20th zero of J₀(2πt)),
+    /// time-reversed, harmonic slicing from lapse 1, zero shift; dt = dx/4. Same error measure.
+    GowdyCollapsing,
+}
+
+/// J₀(x) and J₁(x) for x ≥ 0 to near machine precision: Miller's backward recurrence for
+/// x ≤ 25, the Hankel asymptotic expansion above.
+pub fn bessel_j01(x: f64) -> (f64, f64) {
+    assert!(x >= 0.0);
+    if x == 0.0 {
+        return (1.0, 0.0);
+    }
+    if x <= 25.0 {
+        let n = 2 * ((x as usize) + 30);
+        let (mut jp1, mut j) = (0.0f64, 1e-300f64);
+        let (mut j0, mut j1, mut norm) = (0.0, 0.0, 0.0);
+        for k in (1..=n).rev() {
+            let jm1 = 2.0 * k as f64 / x * j - jp1;
+            jp1 = j;
+            j = jm1;
+            // j is now J_{k-1}
+            if k - 1 == 1 {
+                j1 = j;
+            }
+            if (k - 1) % 2 == 0 && k - 1 > 0 {
+                norm += 2.0 * j;
+            }
+            if jp1.abs() > 1e250 {
+                // rescale to avoid overflow
+                jp1 *= 1e-250;
+                j *= 1e-250;
+                j1 *= 1e-250;
+                norm *= 1e-250;
+            }
+        }
+        j0 = j;
+        norm += j0;
+        return (j0 / norm, j1 / norm);
+    }
+    // Hankel: J_ν(x) = √(2/πx) (P cos χ − Q sin χ), χ = x − νπ/2 − π/4
+    let hankel = |nu: f64| {
+        let mu = 4.0 * nu * nu;
+        let (mut p, mut q) = (1.0, 0.0);
+        let mut term = 1.0;
+        let z8 = 8.0 * x;
+        for k in 1..40 {
+            let kf = k as f64;
+            term *= (mu - (2.0 * kf - 1.0).powi(2)) / (kf * z8);
+            if k % 2 == 1 {
+                q += if (k / 2) % 2 == 0 { term } else { -term };
+            } else {
+                p += if (k / 2) % 2 == 1 { -term } else { term };
+            }
+            if term.abs() < 1e-17 {
+                break;
+            }
+        }
+        let chi = x - nu * PI / 2.0 - PI / 4.0;
+        (2.0 / (PI * x)).sqrt() * (p * chi.cos() - q * chi.sin())
+    };
+    (hankel(0.0), hankel(1.0))
+}
+
+/// The polarized Gowdy solution P = J₀(2πt) cos 2πz (Alcubierre et al. 2004, eqs. 4.15–4.24) at
+/// Gowdy time t and position z: (g_xx, g_yy, g_zz), their t-derivatives, and λ.
+fn gowdy(t: f64, z: f64) -> ([f64; 3], [f64; 3], f64) {
+    let (j0, j1) = bessel_j01(2.0 * PI * t);
+    let (a0, a1) = bessel_j01(2.0 * PI);
+    let (c, sn) = ((2.0 * PI * z).cos(), (2.0 * PI * z).sin());
+    let p = j0 * c;
+    let p_t = -2.0 * PI * j1 * c;
+    let p_z = -2.0 * PI * j0 * sn;
+    let lam = -2.0 * PI * t * j0 * j1 * c * c + 2.0 * PI * PI * t * t * (j0 * j0 + j1 * j1)
+        - 0.5 * ((2.0 * PI).powi(2) * (a0 * a0 + a1 * a1) - 2.0 * PI * a0 * a1);
+    let lam_t = t * (p_t * p_t + p_z * p_z);
+    let (gxx, gyy, gzz) = (t * p.exp(), t * (-p).exp(), t.powf(-0.5) * (0.5 * lam).exp());
+    let dg = [p.exp() * (1.0 + t * p_t), (-p).exp() * (1.0 - t * p_t), gzz * (-0.5 / t + 0.5 * lam_t)];
+    ([gxx, gyy, gzz], dg, lam)
+}
+
+/// The 20th zero of J₀(2πt), the collapsing run's initial Gowdy time.
+pub const GOWDY_T0: f64 = 9.8753205829098;
+
+/// c of the collapsing run, t = t₀ e^{−c s}: chosen so that the harmonic lapse c t^{3/4} e^{λ/4}
+/// is 1 at t₀ (λ is uniform there since J₀(2πt₀) = 0).
+pub fn gowdy_c() -> f64 {
+    let (_, _, lam0) = gowdy(GOWDY_T0, 0.0);
+    GOWDY_T0.powf(-0.75) * (-0.25 * lam0).exp()
 }
 
 impl Testbed {
@@ -41,6 +133,8 @@ impl Testbed {
         match s {
             "robust-stability" => Some(Testbed::RobustStability),
             "linear-wave" => Some(Testbed::LinearWave),
+            "gowdy-expanding" => Some(Testbed::GowdyExpanding),
+            "gowdy-collapsing" => Some(Testbed::GowdyCollapsing),
             _ => {
                 if let Some(a) = s.strip_prefix("shifted-gauge-wave-") {
                     a.parse().ok().map(|amplitude| Testbed::ShiftedGaugeWave { amplitude })
@@ -57,6 +151,8 @@ impl Testbed {
             Testbed::LinearWave => "linear-wave".into(),
             Testbed::GaugeWave { amplitude } => format!("gauge-wave-{amplitude}"),
             Testbed::ShiftedGaugeWave { amplitude } => format!("shifted-gauge-wave-{amplitude}"),
+            Testbed::GowdyExpanding => "gowdy-expanding".into(),
+            Testbed::GowdyCollapsing => "gowdy-collapsing".into(),
         }
     }
 
@@ -75,6 +171,10 @@ impl Testbed {
         match gauge {
             TestbedGauge::Specified if matches!(self, Testbed::ShiftedGaugeWave { .. }) => {
                 Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true }
+            }
+            TestbedGauge::Specified if *self == Testbed::GowdyExpanding => {
+                // lapse prescribed by the runner (frozen in the equations)
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false }
             }
             TestbedGauge::Specified => {
                 let harmonic = !matches!(self, Testbed::LinearWave);
@@ -107,6 +207,25 @@ impl Testbed {
                 let hh = 1.0 - a * ph.sin();
                 let gxx = 2.0 - hh;
                 ([gxx, 0.0, 0.0, 1.0, 0.0, 1.0], [-PI * a * ph.cos() / gxx.sqrt(), 0.0, 0.0, 0.0, 0.0, 0.0], 1.0 / gxx.sqrt(), [(hh - 1.0) / gxx, 0.0, 0.0])
+            }
+            Testbed::GowdyExpanding | Testbed::GowdyCollapsing => {
+                // our x is the paper's z; our (y, z) its (x, y). K_ij = −∂_tγ_ij/(2α) with the
+                // geometric lapse α = t^{-1/4}e^{λ/4} of Gowdy time t; time reversal flips K.
+                let (gt, sign, lapse) = if *self == Testbed::GowdyExpanding {
+                    (1.0 + t, 1.0, None)
+                } else {
+                    let c = gowdy_c();
+                    let tg = GOWDY_T0 * (-c * t).exp();
+                    (tg, -1.0, Some(c))
+                };
+                let (g, dg, lam) = gowdy(gt, x);
+                let a_geo = gt.powf(-0.25) * (0.25 * lam).exp();
+                let k = |i: usize| -sign * dg[i] / (2.0 * a_geo);
+                let alpha = match lapse {
+                    None => a_geo,
+                    Some(c) => c * gt.powf(0.75) * (0.25 * lam).exp(),
+                };
+                ([g[2], 0.0, 0.0, g[0], 0.0, g[1]], [k(2), 0.0, 0.0, k(0), 0.0, k(1)], alpha, [0.0; 3])
             }
         }
     }
@@ -218,6 +337,11 @@ pub fn measure(test: Testbed, g: &Z4cGrid, t: f64) -> TestbedRow {
         let (ge, _, _, _) = test.exact(x, t);
         let e = match test {
             Testbed::LinearWave => g.get(ix, 0, 0, Z_GT + 5) / chi - ge[5],
+            Testbed::GowdyExpanding | Testbed::GowdyCollapsing => {
+                let ex = (g.get(ix, 0, 0, Z_GT) / chi - ge[0]) / ge[0];
+                let ey = (g.get(ix, 0, 0, Z_GT + 3) / chi - ge[3]) / ge[3];
+                if ex.abs() > ey.abs() { ex } else { ey }
+            }
             _ => g.get(ix, 0, 0, Z_GT) / chi - ge[0],
         };
         emax = emax.max(e.abs());
@@ -239,6 +363,34 @@ pub fn measure(test: Testbed, g: &Z4cGrid, t: f64) -> TestbedRow {
     }
 }
 
+/// One RK4 step with the lapse prescribed by the exact solution: set at every stage time
+/// (its own right-hand side is zero, as a frozen field).
+fn step_prescribed_lapse(g: &mut Z4cGrid, test: Testbed, t: f64, dt: f64, params: &Z4cParams, eps_ko: f64) {
+    let n = g.dims()[0];
+    let set_lapse = |g: &mut Z4cGrid, time: f64| {
+        for ix in 0..n {
+            let x = g.point(ix, 0, 0)[0];
+            let b = g.index(ix, 0, 0);
+            g.raw_mut()[b + Z_ALPHA] = test.exact(x, time).2;
+        }
+    };
+    let y0 = g.raw().to_vec();
+    set_lapse(g, t);
+    let k1 = g.rhs(params, eps_ko);
+    let stage = |g: &mut Z4cGrid, k: &[f64], c: f64| g.raw_mut().iter_mut().zip(&y0).zip(k).for_each(|((v, y), k)| *v = y + c * k);
+    stage(g, &k1, 0.5 * dt);
+    set_lapse(g, t + 0.5 * dt);
+    let k2 = g.rhs(params, eps_ko);
+    stage(g, &k2, 0.5 * dt);
+    set_lapse(g, t + 0.5 * dt);
+    let k3 = g.rhs(params, eps_ko);
+    stage(g, &k3, dt);
+    set_lapse(g, t + dt);
+    let k4 = g.rhs(params, eps_ko);
+    g.raw_mut().iter_mut().enumerate().for_each(|(i, v)| *v = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
+    set_lapse(g, t + dt);
+}
+
 /// Run a testbed; `row` is called at t = 0 and every `every` crossing times. Stops early
 /// (returning the time) if the state stops being finite: the paper's "or until the code
 /// crashes".
@@ -253,7 +405,11 @@ pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), f64> 
     let mut step = 0usize;
     for _ in 0..n_out {
         for _ in 0..steps_per_out {
-            g.step_rk4(dt, &params, r.eps_ko);
+            if r.test == Testbed::GowdyExpanding && r.gauge == TestbedGauge::Specified {
+                step_prescribed_lapse(&mut g, r.test, step as f64 * dt, dt, &params, r.eps_ko);
+            } else {
+                g.step_rk4(dt, &params, r.eps_ko);
+            }
             step += 1;
         }
         let t = step as f64 * dt;
@@ -308,9 +464,56 @@ mod tests {
         assert!(lorder > 2.8 && l2 < 2e-14, "linear wave order {lorder:.2}, error {l2:e}");
     }
 
+    /// The Bessel functions: known values, the 20th zero quoted by the paper, J₀′ = −J₁ across the
+    /// switch between recurrence and asymptotic expansion; and the collapsing run's constant c,
+    /// which the paper quotes as 0.0021195119214617 (a check of the λ formula).
+    #[test]
+    fn gowdy_ingredients() {
+        let (j0, j1) = bessel_j01(1.0);
+        assert!((j0 - 0.7651976865579666).abs() < 1e-14 && (j1 - 0.4400505857449335).abs() < 1e-14, "{j0} {j1}");
+        assert!(bessel_j01(2.0 * PI * GOWDY_T0).0.abs() < 1e-12);
+        for x in [5.0, 24.9, 25.1, 60.0, 6000.0] {
+            let d = 1e-5;
+            let dj0 = (bessel_j01(x + d).0 - bessel_j01(x - d).0) / (2.0 * d);
+            assert!((dj0 + bessel_j01(x).1).abs() < 1e-8, "x = {x}: J0' {dj0} vs -J1 {}", -bessel_j01(x).1);
+        }
+        let c = gowdy_c();
+        println!("Gowdy c = {c:.16} (paper: 0.0021195119214617)");
+        assert!((c / 0.0021195119214617 - 1.0).abs() < 1e-10, "c = {c}");
+        // the collapsing run starts with lapse 1 everywhere
+        assert!((Testbed::GowdyCollapsing.exact(0.3, 0.0).2 - 1.0).abs() < 1e-12);
+    }
+
+    /// Gowdy, both directions: the constraints converge at 4th order on the expanding initial data
+    /// (the collapsing data at t₀ are homogeneous, so there H is round-off), and short runs
+    /// converge to the exact solution at 4th order.
+    #[test]
+    fn gowdy_converges() {
+        for test in [Testbed::GowdyExpanding, Testbed::GowdyCollapsing] {
+            let h = |rho| measure(test, &initial_grid(test, rho), 0.0).hamiltonian_linf;
+            let ho = (h(1) / h(2)).log2();
+            let err = |rho: usize| {
+                let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified };
+                let mut last = None;
+                run(&r, |row| last = Some(*row)).unwrap();
+                last.unwrap().error.abs()
+            };
+            let (e1, e2) = (err(1), err(2));
+            let eo = (e1 / e2).log2();
+            println!("{test:?}: H at t = 0 {:.1e} → {:.1e} (order {ho:.2}); error at T = 1 {e1:.2e} → {e2:.2e} (order {eo:.2})", h(1), h(2));
+            if test == Testbed::GowdyCollapsing {
+                // at t₀, J₀(2πt₀) = 0 makes P ≡ 0: the slice is homogeneous and H is round-off
+                assert!(h(1) < 1e-12 && h(2) < 1e-12, "H at t₀: {:e}, {:e}", h(1), h(2));
+            } else {
+                assert!(ho > 3.5, "{test:?}: H order {ho:.2}");
+            }
+            assert!(eo > 3.5, "{test:?}: error order {eo:.2}");
+        }
+    }
+
     #[test]
     fn names_round_trip() {
-        for t in [Testbed::RobustStability, Testbed::LinearWave, Testbed::GaugeWave { amplitude: 0.01 }, Testbed::GaugeWave { amplitude: 0.1 }, Testbed::ShiftedGaugeWave { amplitude: 0.1 }] {
+        for t in [Testbed::RobustStability, Testbed::LinearWave, Testbed::GaugeWave { amplitude: 0.01 }, Testbed::GaugeWave { amplitude: 0.1 }, Testbed::ShiftedGaugeWave { amplitude: 0.1 }, Testbed::GowdyExpanding, Testbed::GowdyCollapsing] {
             assert_eq!(Testbed::parse(&t.name()), Some(t));
         }
     }

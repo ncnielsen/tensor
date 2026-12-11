@@ -18,6 +18,8 @@ Toward 0.2.0 (on `main`, not yet published).
 - Examples `schwarzschild_puncture`, `schwarzschild_refined`, `head_on`.
 - **Harmonic shift** (`Z4cParams::harmonic_shift`, `Shift::Harmonic`; CPU and GPU) and the shifted gauge
   wave testbed (`shifted-gauge-wave-A`), converging at 4th order.
+- **Gowdy testbeds** (`gowdy-expanding` with the exact lapse prescribed, `gowdy-collapsing` with
+  harmonic slicing): all "Apples with Apples" tests of the 2004 specification now run.
 
 ### Fixed
 - `spin_weighted_ylm` had the wrong sign for odd m (review B8); now the Goldberg sum, tested

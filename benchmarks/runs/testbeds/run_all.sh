@@ -16,9 +16,9 @@ for rho in 4 2 1; do
     for t in robust-stability linear-wave gauge-wave-0.01 gauge-wave-0.1; do
       jobs+=("$1 $2 $3 $4 $t $rho")
     done
-    # the shifted gauge wave needs harmonic coordinates: only in the specified gauge
+    # the shifted gauge wave and Gowdy are defined with their own gauges: only in the specified gauge
     if [ "$2" = specified ]; then
-      for t in shifted-gauge-wave-0.01 shifted-gauge-wave-0.1; do jobs+=("$1 $2 $3 $4 $t $rho"); done
+      for t in shifted-gauge-wave-0.01 shifted-gauge-wave-0.1 gowdy-expanding gowdy-collapsing; do jobs+=("$1 $2 $3 $4 $t $rho"); done
     fi
   done
 done

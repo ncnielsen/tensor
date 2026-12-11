@@ -41,6 +41,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       the kernel flags) and the shifted gauge wave testbed (Babiuc et al. 2008 form; exact data derived:
       α = 1/√(2−H), β^x = (H−1)/(2−H), γ_xx = 2−H, K_xx = −πA cos φ/√(2−H)); 4th order (3.99) on short runs.
       Pump run byte-identical before/after. GPU bit-equality of the new branch still to test on iconia.
+- [x] 1b++. Gowdy waves (both directions): Bessel J₀/J₁ (Miller recurrence + Hankel), exact data with
+      K derived (−∂_tγ/2α; time reversal for the collapsing run), prescribed exact lapse via a runner RK4 hook
+      (expanding), harmonic slicing from lapse 1 (collapsing). c = 0.0021195119214608 vs the paper's
+      0.0021195119214617 (checks λ). Short runs 4th order (3.95, 3.99). All tests of the 2004 spec now run.
 - [ ] 1c. Run all at ρ = 1, 2, 4 to T = 1000 (CPU; 1D channels are cheap); convergence factors.
 - [ ] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
       References gathered (11 Dec):
@@ -126,6 +130,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 11:47: Gowdy testbeds (both directions); queued after the matrix.
 - 11 Dec 2026, 11:00: harmonic shift and the shifted gauge wave; queued after the matrix.
 - 11 Dec 2026, 08:50: B8 fixed (spin-weighted harmonics); head-on example ready; repository restructured (studies/, benchmarks/); benchmark queue restarted from benchmarks/.
 - 11 Dec 2026, 07:02: 3a done (fixed mesh refinement on the CPU).

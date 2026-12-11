@@ -3,13 +3,15 @@
 The community "Apples with Apples" testbeds (Alcubierre et al., *Toward standard testbeds for
 numerical relativity*, Class. Quantum Grav. 21, 589 (2004)) compare evolution codes on simple
 problems with known answers: a periodic channel x ∈ [0, 1) of 50ρ points, ρ = 1, 2, 4, run for
-1000 crossing times. `nr-run` runs four of them as specified:
+1000 crossing times. `nr-run` runs all of them as specified:
 
 | Test | Data | Gauge (as specified) | Time step | What it checks |
 |---|---|---|---|---|
 | `robust-stability` | flat space + noise ±10⁻¹⁰/ρ² in every field | harmonic slicing, zero shift | dx/2 | no exponential growth |
 | `linear-wave` | γ_yy = 1 + b, γ_zz = 1 − b, b = 10⁻⁸ sin 2π(x − t) | lapse 1, zero shift | dx/4 | error against the exact wave |
 | `gauge-wave-0.01`, `gauge-wave-0.1` | flat space in coordinates with H = 1 + A sin 2π(x − t) | harmonic slicing, zero shift | dx/4 | error, constraints, crash time |
+| `gowdy-expanding` | polarized Gowdy cosmology from t = 1 | exact lapse t^(−1/4)e^(λ/4) prescribed, zero shift | dx/4 | relative error of γ, crash time |
+| `gowdy-collapsing` | the same toward the singularity, from the 20th zero of J₀(2πt) | harmonic slicing from lapse 1, zero shift | dx/4 | relative error of γ, constraints |
 | `shifted-gauge-wave-0.01`, `-0.1` | the same with a shift: ds² = −H dt² + 2(H−1)dt dx + (2−H)dx² + …, H = 1 − A sin 2π(x − t) | harmonic slicing, harmonic shift | dx/4 | error, constraints, crash time |
 
 ```sh
@@ -31,12 +33,6 @@ This gives bit-for-bit the results of the specified 3 × 3 cross-section (a test
 repository proves it).
 
 From the library: `numerical_relativity::testbeds::{Testbed, TestbedRun, run}`.
-
-## Not yet run
-
-- **The polarized Gowdy waves** (expanding direction) need a prescribed time-dependent lapse.
-
-It is not run until the code can run it as specified.
 
 ## Results
 
