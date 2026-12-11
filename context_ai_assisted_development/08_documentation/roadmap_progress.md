@@ -196,6 +196,9 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       dispatch / collect / run. End-to-end test with a local worker (inputs, environment, slots, failure, results).
       Next: the GPU machine and the AMD machine as SSH workers once they are in the network; Windows workers.*
 - [ ] 3y-4. Checkpoint migration, capability matching, per-machine etiquette.
+      *Part done 11 Dec: priorities, dependencies (`after`), cancel and retry in nr-farm; tested end to end. Capability
+      matching by kind and per-machine etiquette (nice, CPU list, environment) are in the first version. Open:
+      checkpoint migration.*
 - [ ] 3y-5. Verification by duplicate segments on different machines.
 - [ ] 3y-6. Tier 2: one run across devices in one machine / LAN (with 4a).
 
@@ -259,6 +262,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 20:08: nr-farm: priorities, dependencies, cancel, retry.
 - 11 Dec 2026, 19:52: 3y-3 nr-farm first version (push model; local end-to-end test).
 - 11 Dec 2026, 19:33: 1g CCZ4/Z4cc on the GPU, bit for bit with the CPU (GP3, RTX 4090 under Windows).
 - 11 Dec 2026, 19:19: 1g decisive: damped CCZ4 with the paper's dissipation (σ = 1) passes the A = 0.1 gauge wave to t = 1000.

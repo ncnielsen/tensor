@@ -26,12 +26,15 @@
 //! build = "cargo build --release -p nr-run"
 //! command = "./target/release/nr-run testbed gauge-wave-0.1 --rho 2 --out $JOB/out"
 //! inputs = []             # files copied into the job folder ($JOB) on the worker
+//! priority = 0            # higher first (default 0); ties in the order added
+//! after = ["other-job"]   # start only when these jobs are done
 //! ```
 //! The command runs in the code tree (or in `$JOB` without code); `$JOB` is the job folder on the
 //! worker, and everything in it comes back. Builds share one `CARGO_TARGET_DIR` per worker.
 //!
 //! Commands: `add JOB.toml`, `status`, `dispatch`, `collect`, `run [SECONDS]` (dispatch + collect
-//! in a loop until no job is queued or running).
+//! in a loop until no job is queued or running), `cancel NAME` (a queued job; a running one is
+//! stopped on its worker), `retry NAME` (a failed or cancelled job back into the queue).
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -73,6 +76,10 @@ struct Job {
     command: String,
     #[serde(default)]
     inputs: Vec<String>,
+    #[serde(default)]
+    priority: i64,
+    #[serde(default)]
+    after: Vec<String>,
 }
 
 fn head() -> String {
@@ -84,8 +91,11 @@ fn cpu() -> String {
 
 #[derive(Deserialize, Serialize, Clone, Debug, Default)]
 struct State {
-    /// queued | running | done | failed | collected
+    /// queued | running | done | failed | cancelled
     status: String,
+    /// order of `add`, for ties in priority
+    #[serde(default)]
+    seq: u64,
     worker: Option<String>,
     started: Option<String>,
     finished: Option<String>,
@@ -217,7 +227,8 @@ fn add(dir: &Path, spec: &Path) -> Result<(), String> {
         std::fs::copy(&src, jd.join("inputs").join(name)).map_err(|e| format!("{}: {e}", src.display()))?;
     }
     write_toml(&jd.join("job.toml"), &job)?;
-    write_toml(&jd.join("state.toml"), &State { status: "queued".into(), ..Default::default() })?;
+    let seq = jobs(dir).iter().map(|(_, _, s)| s.seq).max().map_or(0, |m| m + 1);
+    write_toml(&jd.join("state.toml"), &State { status: "queued".into(), seq, ..Default::default() })?;
     println!("queued {} (commit {}, requires {})", job.name, &job.commit[..job.commit.len().min(10)], job.requires);
     Ok(())
 }
@@ -275,8 +286,15 @@ fn dispatch(dir: &Path, workers: &[Worker]) -> Result<usize, String> {
             *busy.entry(s.worker.clone().unwrap_or_default()).or_default() += 1;
         }
     }
+    let done: std::collections::HashSet<String> = all.iter().filter(|(_, _, s)| s.status == "done").map(|(_, j, _)| j.name.clone()).collect();
+    let mut queued: Vec<_> = all.into_iter().filter(|(_, _, s)| s.status == "queued").collect();
+    // highest priority first, then the order added
+    queued.sort_by(|a, b| b.1.priority.cmp(&a.1.priority).then(a.2.seq.cmp(&b.2.seq)));
     let mut started = 0;
-    for (jd, job, mut st) in all.into_iter().filter(|(_, _, s)| s.status == "queued") {
+    for (jd, job, mut st) in queued {
+        if !job.after.iter().all(|a| done.contains(a)) {
+            continue;
+        }
         let Some(w) = workers.iter().find(|w| w.kinds.contains(&job.requires) && busy.get(&w.name).copied().unwrap_or(0) < w.slots) else {
             continue;
         };
@@ -322,6 +340,42 @@ fn collect(dir: &Path, workers: &[Worker]) -> Result<usize, String> {
     Ok(n)
 }
 
+fn find_job(dir: &Path, name: &str) -> Result<(PathBuf, Job, State), String> {
+    jobs(dir).into_iter().find(|(_, j, _)| j.name == name).ok_or_else(|| format!("no job {name}"))
+}
+
+/// Cancel a queued job, or stop a running one on its worker (the process group started by run.sh).
+fn cancel(dir: &Path, workers: &[Worker], name: &str) -> Result<(), String> {
+    let (jd, job, mut st) = find_job(dir, name)?;
+    match st.status.as_str() {
+        "queued" => {}
+        "running" => {
+            let w = workers.iter().find(|w| Some(&w.name) == st.worker.as_ref()).ok_or("unknown worker")?;
+            let jdir = format!("{}/jobs/{}", w.dir, job.name);
+            on(w, &format!("pkill -f \"bash {jdir}/run.sh\" || true; pkill -f \"bash $HOME/{jdir}/cmd.sh\" || true\n"), None)?;
+        }
+        other => return Err(format!("{name} is {other}")),
+    }
+    st.status = "cancelled".into();
+    st.finished = Some(now());
+    write_toml(&jd.join("state.toml"), &st)?;
+    println!("{name} cancelled");
+    Ok(())
+}
+
+/// Put a failed or cancelled job back into the queue.
+fn retry(dir: &Path, name: &str) -> Result<(), String> {
+    let (jd, _, mut st) = find_job(dir, name)?;
+    if st.status != "failed" && st.status != "cancelled" {
+        return Err(format!("{name} is {}", st.status));
+    }
+    st = State { status: "queued".into(), seq: st.seq, ..Default::default() };
+    let _ = std::fs::remove_dir_all(jd.join("result"));
+    write_toml(&jd.join("state.toml"), &st)?;
+    println!("{name} queued again");
+    Ok(())
+}
+
 fn status(dir: &Path) {
     let all = jobs(dir);
     if all.is_empty() {
@@ -344,18 +398,31 @@ fn main() -> ExitCode {
         }
         Some("dispatch") => workers().and_then(|w| dispatch(&dir, &w).map(|_| ())),
         Some("collect") => workers().and_then(|w| collect(&dir, &w).map(|_| ())),
+        Some("cancel") if args.len() == 2 => workers().and_then(|w| cancel(&dir, &w, &args[1])),
+        Some("retry") if args.len() == 2 => retry(&dir, &args[1]),
         Some("run") => workers().and_then(|w| {
             let every = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(60u64);
             loop {
                 dispatch(&dir, &w)?;
                 collect(&dir, &w)?;
-                if !jobs(&dir).iter().any(|(_, _, s)| s.status == "queued" || s.status == "running") {
+                let all = jobs(&dir);
+                let done: std::collections::HashSet<String> = all.iter().filter(|(_, _, s)| s.status == "done").map(|(_, j, _)| j.name.clone()).collect();
+                let running = all.iter().any(|(_, _, s)| s.status == "running");
+                // queued jobs that can still start (their prerequisites are done or may yet be)
+                let blocked = |j: &Job| j.after.iter().any(|a| !done.contains(a) && !all.iter().any(|(_, k, s)| &k.name == a && (s.status == "queued" || s.status == "running")));
+                let startable = all.iter().any(|(_, j, s)| s.status == "queued" && !blocked(j));
+                if !running && !startable {
+                    for (_, j, s) in &all {
+                        if s.status == "queued" {
+                            println!("{}: waits for a job that will not finish ({:?})", j.name, j.after);
+                        }
+                    }
                     return Ok(());
                 }
                 std::thread::sleep(std::time::Duration::from_secs(every));
             }
         }),
-        _ => Err("usage: nr-farm add JOB.toml | status | dispatch | collect | run [SECONDS]  (state in $NR_FARM_DIR, default ~/.nr-farm)".into()),
+        _ => Err("usage: nr-farm add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME  (state in $NR_FARM_DIR, default ~/.nr-farm)".into()),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,

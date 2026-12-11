@@ -16,20 +16,35 @@ fn jobs_run_on_a_local_worker_and_come_back() {
     std::fs::write(farm.join("specs/a.toml"), "name = \"a\"\ncommit = \"none\"\ncommand = \"cat $JOB/in.txt > $JOB/out/a.txt; echo $NR_FARM_TEST >> $JOB/out/a.txt\"\ninputs = [\"in.txt\"]\n").unwrap();
     std::fs::write(farm.join("specs/b.toml"), "name = \"b\"\ncommit = \"none\"\ncommand = \"exit 3\"\n").unwrap();
     std::fs::write(farm.join("specs/c.toml"), "name = \"c\"\ncommit = \"none\"\ncommand = \"echo third > $JOB/out/c.txt\"\n").unwrap();
+    // d waits for a; e waits for b, which fails; f is cancelled while queued, then retried
+    std::fs::write(farm.join("specs/d.toml"), "name = \"d\"\ncommit = \"none\"\npriority = 5\nafter = [\"a\"]\ncommand = \"date +%s%N > $JOB/out/d.txt\"\n").unwrap();
+    std::fs::write(farm.join("specs/e.toml"), "name = \"e\"\ncommit = \"none\"\nafter = [\"b\"]\ncommand = \"true\"\n").unwrap();
+    std::fs::write(farm.join("specs/f.toml"), "name = \"f\"\ncommit = \"none\"\ncommand = \"echo f > $JOB/out/f.txt\"\n").unwrap();
     let run = |args: &[&str]| {
         let o = Command::new(bin).args(args).env("NR_FARM_DIR", &farm).output().unwrap();
         assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
         String::from_utf8_lossy(&o.stdout).to_string()
     };
-    for j in ["a", "b", "c"] {
+    for j in ["a", "b", "c", "d", "e", "f"] {
         run(&["add", farm.join(format!("specs/{j}.toml")).to_str().unwrap()]);
     }
+    run(&["cancel", "f"]);
+    let out = run(&["run", "1"]);
+    assert!(out.contains("e: waits for a job that will not finish"), "{out}");
+    assert!(!farm.join("jobs/f/result").exists(), "a cancelled job must not run");
+    run(&["retry", "f"]);
     run(&["run", "1"]);
+    assert_eq!(std::fs::read_to_string(farm.join("jobs/f/result/out/f.txt")).unwrap(), "f\n");
+    // d started only after a was done
+    let a_done = std::fs::metadata(farm.join("jobs/a/result/out/a.txt")).unwrap().modified().unwrap();
+    let d_ran = std::fs::metadata(farm.join("jobs/d/result/out/d.txt")).unwrap().modified().unwrap();
+    assert!(d_ran >= a_done, "d ran before a finished");
     let status = run(&["status"]);
     println!("{status}");
     assert_eq!(std::fs::read_to_string(farm.join("jobs/a/result/out/a.txt")).unwrap(), "forty-two\n7\n");
     assert_eq!(std::fs::read_to_string(farm.join("jobs/c/result/out/c.txt")).unwrap(), "third\n");
     assert!(status.lines().any(|l| l.starts_with("b ") && l.contains("failed") && l.contains("exit 3")), "{status}");
+    assert!(status.lines().any(|l| l.starts_with("e ") && l.contains("queued")), "{status}");
     let _ = std::fs::remove_dir_all(&farm);
     let _ = std::fs::remove_dir_all(format!("{home}/{worker_dir}"));
 }
