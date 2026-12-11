@@ -210,6 +210,9 @@ Test the GPU backends on data-centre cards by renting cloud instances by the hou
       ns per point per right-hand side; f64 is about 30× faster than on the RTX 4090). Moves rows of `gpu/devices.json`
       from "expected" to "tested".
 - [ ] 3z-b. AMD Instinct (MI250/MI300) with the HIP backend, after the RX 9070 XT test (3x-c): GP tests and speed.
+- [ ] 3z-c. NVIDIA data-centre card under Windows Server (e.g. Azure's NC A100 v4 / NCads H100 v5 families offer
+      Windows images with the data-centre driver; check availability per card and region when renting), with
+      `gpu/test_on_windows.ps1`: completes the Windows column of the device table for data-centre cards.
 - Practicalities: Linux images with the driver (CUDA / ROCm); the repository's test scripts (`gpu/test_on_amd.sh`, a CUDA
   counterpart), strict mode NR_REQUIRE_GPU=1; an hour or two per card; results and costs recorded here. Ask the user
   before renting (it costs money); no account details in the repository.
