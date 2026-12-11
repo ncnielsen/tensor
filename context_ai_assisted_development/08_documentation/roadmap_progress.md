@@ -65,7 +65,12 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       h = 0.3M stable to t = 5M. Still to do: GPU tests (GP suite on iconia, when the card is free)
       and the 2c runs.*
 - [ ] 2c. Single Schwarzschild puncture: stable to t ≫ M, trumpet slice, convergent constraints.
-- [ ] 2d. Apparent-horizon finder (fast flow or spectral); mass of Schwarzschild to < 1e-3.
+- [x] 2d. Apparent-horizon finder (fast flow or spectral); mass of Schwarzschild to < 1e-3.
+      *Done 11 Dec: `numerical_relativity::horizon::find_horizon` (star-shaped surface in real Y_lm,
+      simplified fast flow, stops when the projection of Θ on the harmonics vanishes; the remainder
+      max|Θ| is reported as the accuracy). Schwarzschild m = 1: M_irr 0.999488 → 0.999967 (h = 0.1 → 0.05,
+      4th order), radius 0.4998 vs 0.5. Θ checked against the exact isotropic profile. Round-off floor
+      of the resolved residual ≈ 2e-8 (finite differences of the surface).*
 - [ ] 2e. Head-on Brill–Lindquist collision: merger, common horizon, waveform vs published.
 
 ## 3. Mesh refinement — planned
@@ -77,6 +82,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 ## 5. More matter — later (scalar field built in, fluids, MHD)
 
 ## Log
+- 11 Dec 2026, 07:30: 2d done (apparent-horizon finder).
 - 11 Dec 2026, 06:30: 2a complete (Bowen–York); 2b: χ floor, shell constraint monitor, puncture example.
 - 11 Dec 2026, 05:45: 2a (Brill–Lindquist part) done; step-1 matrix running in the background.
 - 11 Dec 2026, 04:00: 1b done (testbed runner, nr-run testbed, puncture-gauge option).

@@ -42,6 +42,7 @@
 
 pub mod boundary;
 pub mod flux;
+pub mod horizon;
 pub mod initial_data;
 pub mod linear;
 pub mod matter;

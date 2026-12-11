@@ -875,6 +875,21 @@ impl Z4cGrid {
     }
 
     /// Physical γ_ij, γ^ij, K_ij (lower), K and √γ at one point.
+    /// Physical γ_ij, K_ij and ∂_k γ_ij (4th-order differences of γ = γ̃/χ) at an interior
+    /// grid point of a cubic grid, e.g. for horizon finding ([`crate::horizon`]).
+    pub fn adm_with_derivatives(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], [[f64; 6]; 3]) {
+        let (g, _, k, _, _) = self.adm_point(ix, iy, iz);
+        let chi = self.get(ix, iy, iz, Z_CHI);
+        let mut dg = [[0.0; 6]; 3];
+        for (a, row) in dg.iter_mut().enumerate() {
+            let dchi = self.d1(ix, iy, iz, a, Z_CHI);
+            for (c, v) in row.iter_mut().enumerate() {
+                *v = self.d1(ix, iy, iz, a, Z_GT + c) / chi - self.get(ix, iy, iz, Z_GT + c) * dchi / (chi * chi);
+            }
+        }
+        (g, k, dg)
+    }
+
     fn adm_point(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], [f64; 6], f64, f64) {
         let u = &self.data[self.base(ix, iy, iz)..self.base(ix, iy, iz) + F];
         let chi = u[Z_CHI];
