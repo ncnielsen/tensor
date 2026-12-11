@@ -88,7 +88,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 ## 5. More matter — later (scalar field built in, fluids, MHD)
 
 ## Log
-- 11 Dec 2026, 07:25: 3a done (fixed mesh refinement on the CPU).
+- 11 Dec 2026, 07:02: 3a done (fixed mesh refinement on the CPU).
 - 11 Dec 2026, 05:44: 2d done (apparent-horizon finder).
 - 11 Dec 2026, 05:35: 2a complete (Bowen–York); 2b: χ floor, shell constraint monitor, puncture example.
 - 11 Dec 2026, 05:16: 2a (Brill–Lindquist part) done; step-1 matrix running in the background.

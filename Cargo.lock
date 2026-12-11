@@ -134,6 +134,7 @@ dependencies = [
 name = "nr-run"
 version = "0.1.0"
 dependencies = [
+ "numerical-relativity",
  "numerical-relativity-pump",
 ]
 
