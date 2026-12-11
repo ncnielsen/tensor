@@ -303,18 +303,54 @@ two codes at this resolution (it shrinks with resolution).}
 \provisional{Spin aligned and anti-aligned with the rotation give the same nonlinear transient within 4\%
 at equal energy; circular polarisation of either sense is identical to eleven digits (mirror images).}
 
-\section{Checks still running}\label{sec:open}
-\todo{Replace by the results.} The resolution series at pump rate 1.5 ($h=0.149$, $0.11$, $0.085$) is
-read by the rule fixed before its results: the per-turn RMS of $\nu/\eps$ at $r=2$ in turn 3 at
-$\eps=0.0055$ counts as resolution-independent if it changes by at most 15\%, and as numerical if it
-shrinks by at least $1.5\times$ from $h=0.11$ to $0.085$ and is larger at $0.149$. Runs with every turn
-focused alike, a larger box, and a different slicing complete the test.
+\section{Resolution and fair turns}\label{sec:open}
+\textbf{Resolution series.} The pump at rate 1.5 was run on three grids ($h = 0.149$, $0.11$, $0.085$) and read
+by the rule fixed before its results: the per-turn RMS of $\nu/\eps$ at $r = 2$ in turn 3 at $\eps = 0.0055$
+counts as resolution-independent if it changes by at most 15\%, and as numerical if it shrinks by at least
+$1.5\times$ from $h = 0.11$ to $0.085$ and is larger at $0.149$. In $\mathcal S$ it is $0.489$, $0.660$, $0.311$:
+it shrinks $2.1\times$ between the two finer grids (local order 2.9) but is smaller on the coarsest grid, so turn 3
+is formally inconclusive; turns 1 and 2 meet the numerical criterion outright (local orders 2.8--2.9 and
+1.1--3.3), and in no turn is the growth resolution-independent. The constraint-free $\mathcal S_V$ falls from turn
+to turn on every grid, but its size still grows by 20--60\% per refinement: it is not yet resolved and needs a finer
+grid for an error bar.
+
+\textbf{Equal turns.} In the runs above, pulses of later turns reach the centre less focused than the first
+(they are focused at their emitters, which fire later). Runs in which every turn is focused alike give, at
+$\eps = 0.0028$ and $0.028$, the same $\mathcal S_V/\eps$ per turn within the spread of one curve
+($0.023, 0.037, 0.016$ and $0.017, 0.037, 0.025$): second order, and no build-up over the turns. The growth of
+$\mathcal S$ is $\times 4.2$ over three turns at the weaker and $\times 1.35$ at the stronger point: it does not
+scale with the pumping, as a numerical effect would not.
+
+\provisional{Still open: a larger box at rate 1.5, and a different slicing (the quasi-local measures depend on
+the slicing).}
 
 \section{Discussion}
-\todo{Interpretation: why nothing remains (the light leaves, and the nonlinear field it sources is
-bound to it or radiated); the role of the linear partner and of constraint-free measures in excluding
-false positives; limits (protocols, strengths, single resolution for some protocols, gauge dependence of
-quasi-local measures); what would change the conclusion.}
+\textbf{Why nothing remains.} At linear order the result is exact: the light leaves the region within one
+crossing time and its field goes with it (P1, P5). At second order the gravitational field sourced by the light
+is of two kinds: the part bound to the pulses, which travels with them and leaves when they leave, and the part
+radiated as gravitational waves, which also leaves. A field that stays behind would need a nonlinear
+mechanism that traps energy or angular momentum without a source, and in the range of strengths studied here
+there is no sign of one: the radiation departs from linear theory smoothly and in proportion to $\eps$, with no
+threshold, and nothing is left one crossing time after the last pulse, in any protocol.
+
+\textbf{Excluding false positives.} Two features of the method matter most. The linear partner, run on the same
+grid with the same protocol, removes the numerical artefacts that both codes share, so that what is reported is
+the part beyond linear theory. And the measures of storage were chosen so that a numerical effect and a physical
+one can be told apart: the apparent turn-by-turn build-up seen in the simplest measure is absent from the
+constraint-free Killing-defect storage $\mathcal S_V$, shrinks with resolution at roughly third order, and does
+not scale with the pump's strength. Without the second measure and the resolution series, that build-up would have
+read as the hypothesised accumulation.
+
+\textbf{What remains physical.} A small, positive, second-order angular momentum is held by the geometry while the
+pulses overlap, largest in the first turn and gone after pumping. It does not build up over turns, whether later
+turns arrive defocused or equally focused.
+
+\textbf{Limits.} The protocols are those of the pre-registered plan, at strengths up to $\eps \approx 0.27$
+(central lapse down to 0.56); several protocols were run at one resolution only; the storage measures are
+quasi-local and depend on the slicing; the box size has been varied for the baseline only. Each limit would change
+the conclusion only if storage appeared in a regime not covered: much stronger pumping, much longer trains, or a
+slicing in which the quasi-local measures behave differently. The study's design makes such a claim testable with
+the same code.
 
 \section{Conclusion}
 \todo{One paragraph after the final results.}
