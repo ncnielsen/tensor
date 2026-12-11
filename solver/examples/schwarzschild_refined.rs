@@ -3,7 +3,10 @@
 //! the constraints in the shell 1.2 < r ≤ 2.4 on the finest level, and the apparent horizon
 //! (irreducible mass and mean coordinate radius).
 //!
-//!     cargo run --release -p numerical-relativity --example schwarzschild_refined -- [n] [h0] [levels] [t_end] [every]
+//!     cargo run --release -p numerical-relativity --example schwarzschild_refined -- [n] [h0] [levels] [t_end] [every] [r_in] [r_out] [constraint level]
+//!
+//! The constraint shell defaults to 1.2 < r ≤ 2.4 on the finest level; the settled horizon sits near
+//! r ≈ 1.2, so use e.g. 1.6 3.0 and a level that contains the shell.
 use numerical_relativity::horizon::{find_horizon, HorizonSettings};
 use numerical_relativity::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
 use numerical_relativity::refinement::{nested_cubes, Refined};
@@ -16,9 +19,11 @@ fn main() {
     let nl = a.get(2).map_or(3, |&v| v as usize);
     let t_end = a.get(3).copied().unwrap_or(30.0);
     let every = a.get(4).copied().unwrap_or(2.0);
+    let (r_in, r_out) = (a.get(5).copied().unwrap_or(1.2), a.get(6).copied().unwrap_or(2.4));
     let mut levels = nested_cubes(n, h0, nl);
     levels[0].set_radpower(Some(1.0));
     let hf = h0 / (1u64 << (nl - 1)) as f64;
+    let cl = a.get(7).map_or(nl - 1, |&v| v as usize);
     let centre = staggered([0.0; 3], hf);
     let mut r = Refined::new(levels);
     r.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: centre }], InitialLapse::PreCollapsed));
@@ -27,14 +32,14 @@ fn main() {
     let steps = (t_end / dt).round() as usize;
     let out_every = ((every / dt).round() as usize).max(1);
     println!("# {nl} levels of {n}^3, h = {h0} .. {hf} (M/{:.0}), outer half-width {}, dt0 = {dt}", 1.0 / hf, (n - 1) as f64 / 2.0 * h0);
-    println!("# t, alpha_min(finest), H_rms(1.2<r<=2.4), M_rms, M_irr, AH mean radius, wall s");
+    println!("# t, alpha_min(finest), H_rms({r_in}<r<={r_out}, level {cl}), M_rms, M_irr, AH mean radius, wall s");
     let start = std::time::Instant::now();
     let mut guess = 1.0;
     for s in 0..=steps {
         if s % out_every == 0 {
             let f = r.levels.last().unwrap();
             let amin = f.raw().chunks(f.raw().len() / (n * n * n)).map(|p| p[Z_ALPHA]).fold(f64::INFINITY, f64::min);
-            let c = f.constraints_in_shell(centre, 1.2, 2.4);
+            let c = r.levels[cl].constraints_in_shell(centre, r_in, r_out);
             let ah = find_horizon(f, centre, guess * 1.3, &HorizonSettings { l_max: 4, n_theta: 8, tol: 1e-7, ..Default::default() });
             let (m, rad) = ah.as_ref().map_or((f64::NAN, f64::NAN), |h| (h.irreducible_mass, h.mean_radius));
             if rad.is_finite() {

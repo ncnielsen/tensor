@@ -65,8 +65,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       h = 0.3M stable to t = 5M. Still to do: GPU tests (GP suite on iconia, when the card is free)
       and the 2c runs.*
 - [~] 2c. Single Schwarzschild puncture: stable to t ≫ M, trumpet slice, convergent constraints.
-      *Running since 11 Dec 07:10: 3 refinement levels of 49³, h = 0.5 … 0.125 (M/8), outer ±12M, to t = 40M
-      (`examples/schwarzschild_refined`, output benchmarks/results/black_holes/). Then a second resolution.*
+      *Run 1 (11 Dec, 3 levels of 49³, h = 0.5 … 0.125 = M/8, outer ±12M): stable to t = 40M; horizon
+      coordinate radius settles at ≈ 1.22 (trumpet); M_irr 0.9991 → 0.9901 at t = 40 (1% loss at M/8).
+      Its constraint shell (1.2 < r ≤ 2.4) touched the horizon, so constraints are re-measured in
+      1.6 < r ≤ 3.0: run 2 (4 levels of 57³, finest M/16) running, then run 1 again with that shell
+      (queued). Outputs: benchmarks/results/black_holes/.*
 - [x] 2d. Apparent-horizon finder (fast flow or spectral); mass of Schwarzschild to < 1e-3.
       *Done 11 Dec: `numerical_relativity::horizon::find_horizon` (star-shaped surface in real Y_lm,
       simplified fast flow, stops when the projection of Θ on the harmonics vanishes; the remainder
