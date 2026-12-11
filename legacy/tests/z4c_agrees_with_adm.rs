@@ -35,7 +35,7 @@ fn z4c_agrees_with_adm() {
         // Z4c
         let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         z.fill_from_adm(|x| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], alpha0(x), [0.0; 3]));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: false, harmonic_shift: false };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_alpha2: false };
         for _ in 0..steps {
             z.step_rk4(dt, &params, 0.0);
         }

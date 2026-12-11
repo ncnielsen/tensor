@@ -127,6 +127,7 @@ impl Gauge {
             harmonic: self.lapse == Lapse::Harmonic,
             evolve_shift: self.shift != Shift::Frozen,
             harmonic_shift: self.shift == Shift::Harmonic,
+            driver_alpha2: false,
         }
     }
 }

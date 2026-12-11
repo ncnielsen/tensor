@@ -269,6 +269,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             harmonic,
             evolve_shift,
             harmonic_shift,
+            driver_alpha2: false,
         },
         pre_collapsed_lapse: pre,
     };

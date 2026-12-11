@@ -1127,7 +1127,7 @@ mod tests {
         let h = 1.0 / n as f64;
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
         g.fill_from_adm(gauge_wave(amp, 0.0));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_alpha2: false };
         let dt = 0.25 * h;
         let steps = (t_end / dt).round() as usize;
         for _ in 0..steps {
@@ -1162,7 +1162,7 @@ mod tests {
     #[test]
     fn channel_box_equals_cube_bit_for_bit() {
         let (n, h) = (12, 1.0 / 12.0);
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_alpha2: false };
         let mut cube = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
         let mut chan = Z4cGrid::new_box([n, 3, 3], h);
         cube.fill_from_adm(gauge_wave(0.1, 0.0));
@@ -1260,7 +1260,7 @@ mod tests {
             *v += 1e-10 * r;
         }
         let dev = |g: &Z4cGrid| g.raw().iter().zip(&flat_vals).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
-        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false };
+        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_alpha2: false };
         let dt = 0.25 * h;
         let per = (1.0 / dt).round() as usize;
         let mut d1 = 0.0;
@@ -1295,7 +1295,7 @@ mod tests {
         let h = 1.0 / n as f64;
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
         g.fill_from_adm(linear_wave(amp, 0.0));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_alpha2: false };
         let dt = 0.25 * h;
         let steps = (1.0 / dt).round() as usize;
         for _ in 0..steps {
@@ -1395,7 +1395,7 @@ mod tests {
             let h = 2.0 * half / (n - 1) as f64;
             let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             z.fill_from_adm(data(0.0));
-            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false };
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_alpha2: false };
             let dt = 0.25 * h;
             let steps = (t_end / dt).round() as usize;
             for _ in 0..steps {
@@ -1806,7 +1806,7 @@ mod tests {
             let h = 2.0 * half / (n - 1) as f64;
             let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             z.fill_from_adm(data(0.0));
-            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false };
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_alpha2: false };
             let dt = 0.25 * h;
             let steps = (t_end / dt).round() as usize;
             for _ in 0..steps {
@@ -1842,7 +1842,7 @@ mod tests {
         let mut g = Z4cGrid::new_with_maxwell(9, 0.25, Z4cBoundary::Periodic);
         g.fill_from_adm(flat);
         g.fill_em(|_| (ev, [0.0; 3]));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_alpha2: false };
         let r = g.rhs(&params, 0.0);
         let p = g.base(4, 4, 4);
         let e2: f64 = ev.iter().map(|v| v * v).sum();
@@ -1871,7 +1871,7 @@ mod tests {
                 let c = (2.0 * PI * x[0]).cos();
                 ([0.0, 0.0, amp * c], [0.0, -amp * c, 0.0])
             });
-            let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false };
+            let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_alpha2: false };
             let dt = 0.25 * h;
             let steps = (1.0 / dt).round() as usize;
             for _ in 0..steps {
@@ -1960,7 +1960,7 @@ mod tests {
             *v += 1e-10 * r;
         }
         let groups = [("chi", 0, 1), ("gt", 1, 7), ("khat", 7, 8), ("at", 8, 14), ("theta", 14, 15), ("gam", 15, 18), ("alpha", 18, 19)];
-        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false };
+        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_alpha2: false };
         let dt = 0.25 * h;
         let per = (1.0 / dt).round() as usize;
         for c in 0..=20 {
