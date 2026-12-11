@@ -4,3 +4,4 @@
 /studies/spacetime-pumping/results/phase_d/checkpoints/
 /target*/
 /benchmarks/results/**/checkpoints/
+*.csv.partial
