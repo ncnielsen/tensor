@@ -143,6 +143,16 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       4th order), radius 0.4998 vs 0.5. Θ checked against the exact isotropic profile. Round-off floor
       of the resolved residual ≈ 2e-8 (finite differences of the surface).*
 - [ ] 2e. Head-on Brill–Lindquist collision: merger, common horizon, waveform vs published.
+      *First run 11 Dec (n = 65, 4 levels, h = 0.5 … 0.0625, separation 2, to t = 60; on the GPU machine's CPU under
+      Windows, 3.5 h): stable to the end; individual horizons lost near t = 6; |ψ₄₂₀|·R peaks at t = 20 (retarded
+      t ≈ 10); E_rad = 9.1e-4 M at R = 10 (not extrapolated, one resolution), within the published range for
+      equal-mass head-on collisions from rest (Anninos et al. 1995: typically below 0.002 M, Misner data).
+      Horizon finder: the common horizon is not found. Diagnosis: (1) the example searched only on the finest level
+      (fixed: the finest level holding the surface) and around the initial puncture positions (fixed: tracking
+      along −β); (2) the finder's flow is unstable for l ≳ 3 with its defaults (per-mode factor
+      1 − ε(l(l+1) − 2)/(1 + l(l+1)/L) → 1 − εL; ε = 0.5, L = 6 gives −2): harmless for near-spherical horizons,
+      fatal for the elongated common one; reproduced on static Brill–Lindquist data (separation 1.2). Next: a
+      stable flow (εL < 2), then rerun.*
       *Prepared 11 Dec: `examples/head_on` (BL 0.5 + 0.5 on nested levels, individual and common horizons,
       |ψ₄₂₀| and radiated energy from Psi4Flux on the coarsest level). Review B8 fixed first:
       `spin_weighted_ylm` now the Goldberg sum, all five ₋₂Y₂m checked against closed forms (the old
@@ -268,6 +278,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 20:30: 2e first head-on run (E_rad 9.1e-4 M at R = 10); common-horizon failure diagnosed (unstable flow for l ≳ 3).
 - 11 Dec 2026, 20:16: 1f with σ = 1: no constraint blow-up; uniform lapse collapse remains (slicing effect).
 - 11 Dec 2026, 20:08: nr-farm: priorities, dependencies, cancel, retry.
 - 11 Dec 2026, 19:52: 3y-3 nr-farm first version (push model; local end-to-end test).

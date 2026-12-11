@@ -286,6 +286,24 @@ mod tests {
     /// Schwarzschild in isotropic coordinates (one Brill–Lindquist puncture, m = 1): the
     /// apparent horizon is the sphere r = m/2 and its irreducible mass is m. Found from a
     /// sphere twice as large; converges at 4th order in the grid spacing.
+    /// The common horizon of two Brill–Lindquist holes close enough to have one (equal bare masses
+    /// ½ + ½ at separation 1.2; a common horizon exists below about 1.53): found from outside, its
+    /// irreducible mass between the sum of the bare masses' half and the total mass.
+    #[test]
+    #[ignore = "diagnostic, about a minute"]
+    fn brill_lindquist_common_horizon() {
+        use crate::punctures::{brill_lindquist, InitialLapse, Puncture};
+        let (n, h) = (97, 0.03);
+        let mut g = Z4cGrid::new(n, h, crate::z4c_grid::Z4cBoundary::Sommerfeld);
+        let off = 0.5 * h; // keep the punctures off grid points
+        g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 0.5, position: [off, off, 0.6 + off] }, Puncture { mass: 0.5, position: [off, off, -0.6 + off] }], InitialLapse::PreCollapsed));
+        for (lmax, step, l_damp, r0) in [(6, 0.25, 6.0, 1.2), (8, 0.25, 6.0, 1.2), (8, 0.5, 3.0, 1.2)] {
+            let s = HorizonSettings { l_max: lmax, n_theta: lmax + 6, tol: 1e-7, step, l_damp, max_iter: 20000, ..Default::default() };
+            let hz = find_horizon(&g, [off, off, off], r0, &s);
+            println!("l_max {lmax}, step {step}, l_damp {l_damp}, r0 {r0}: {:?}", hz.as_ref().map(|h| (h.irreducible_mass, h.mean_radius, h.iterations)));
+        }
+    }
+
     #[test]
     fn schwarzschild_horizon_mass() {
         let run = |n: usize| {
