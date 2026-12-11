@@ -16,6 +16,15 @@ use rayon::prelude::*;
 const BAND: usize = 3;
 const F: usize = Z4C_FIELDS;
 
+/// Constraint norms over a whole periodic grid ([`Z4cGrid::periodic_constraints`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct PeriodicConstraints {
+    pub hamiltonian_linf: f64,
+    pub hamiltonian_l2: f64,
+    pub momentum_linf: f64,
+    pub momentum_l2: f64,
+}
+
 /// Constraint violation inside a sphere ([`Z4cGrid::constraints`]).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ConstraintReport {
@@ -46,6 +55,8 @@ pub const Z_B: usize = Z4C_FIELDS + 3;
 #[derive(Clone)]
 pub struct Z4cGrid {
     n: usize,
+    /// Points along x, y, z: (n, n, n) except for periodic boxes made by [`Z4cGrid::new_box`].
+    dims: [usize; 3],
     h: f64,
     boundary: Z4cBoundary,
     /// Fields per point: 22, or 28 with Maxwell.
@@ -60,7 +71,29 @@ pub struct Z4cGrid {
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, matter: None }
+        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, matter: None }
+    }
+
+    /// A periodic box of `dims` = (nx, ny, nz) points with spacing `h`, for problems that vary
+    /// along fewer than three axes, such as the standard "Apples with Apples" tests (a channel
+    /// of 50ρ × 3 × 3 points). Evolution, initial data and [`Self::periodic_constraints`] work
+    /// on such boxes; the measurements on spheres need a cube and refuse them.
+    pub fn new_box(dims: [usize; 3], h: f64) -> Self {
+        assert!(dims.iter().all(|&d| d >= 1));
+        let npts = dims[0] * dims[1] * dims[2];
+        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, matter: None }
+    }
+
+    /// Points along x, y and z.
+    pub fn dims(&self) -> [usize; 3] {
+        self.dims
+    }
+
+    /// The side length of a cubic grid; panics for a non-cubic box, so that code written for
+    /// cubes (spheres, outer boundary, GPU) never silently misreads one.
+    fn cube(&self) -> usize {
+        assert!(self.dims == [self.n; 3], "this operation needs a cubic grid; the grid is {:?}", self.dims);
+        self.n
     }
 
     /// Einstein–Maxwell grid: the Z4c fields plus E^i, B^i at [`Z_E`], [`Z_B`].
@@ -74,7 +107,7 @@ impl Z4cGrid {
         let nm = matter.field_names().len();
         assert!(nm <= crate::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::matter::MAX_MATTER_FIELDS);
         let stride = F + nm;
-        Self { n, h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, matter: Some(matter) }
+        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, matter: Some(matter) }
     }
 
     /// The matter model, if any.
@@ -95,26 +128,67 @@ impl Z4cGrid {
     /// matter, if any). Also (1/8π)∫√γ φ^i M_i d³x, φ = ∂_φ, the residual term of
     /// J_K = L_z + S_V + residual. Points closer than 4 cells to the edge are skipped.
     pub fn constraints(&self, radius: f64) -> ConstraintReport {
-        let (n, h) = (self.n, self.h);
-        let npts = n * n * n;
+        let (n, h) = (self.cube(), self.h);
+        let (mut h2, mut m2, mut phim, mut count) = (0.0, 0.0, 0.0, 0usize);
+        self.constraint_sweep([4..n - 4, 4..n - 4, 4..n - 4], |x| x[0] * x[0] + x[1] * x[1] + x[2] * x[2] <= radius * radius, |x, ham, mom, mm, sqrtg| {
+            h2 += ham * ham;
+            m2 += mm;
+            phim += sqrtg * (-x[1] * mom[0] + x[0] * mom[1]) * h * h * h / (8.0 * std::f64::consts::PI);
+            count += 1;
+        });
+        let c = count.max(1) as f64;
+        ConstraintReport { hamiltonian_rms: (h2 / c).sqrt(), momentum_rms: (m2 / c).sqrt(), phi_momentum: phim, points: count }
+    }
+
+    /// Hamiltonian and momentum constraints at every point of a periodic grid (a cube or a
+    /// box from [`Self::new_box`]), with derivatives wrapping across the identified faces:
+    /// the norms the "Apples with Apples" tests report. L2 is the RMS over the points;
+    /// |M| = (γ^ij M_i M_j)^½.
+    pub fn periodic_constraints(&self) -> PeriodicConstraints {
+        assert_eq!(self.boundary, Z4cBoundary::Periodic, "periodic_constraints needs a periodic grid");
+        let [nx, ny, nz] = self.dims;
+        let (mut hl, mut h2, mut ml, mut m2, mut count) = (0.0f64, 0.0, 0.0f64, 0.0, 0usize);
+        self.constraint_sweep([0..nx, 0..ny, 0..nz], |_| true, |_, ham, _, mm, _| {
+            hl = hl.max(ham.abs());
+            h2 += ham * ham;
+            ml = ml.max(mm.sqrt());
+            m2 += mm;
+            count += 1;
+        });
+        let c = count.max(1) as f64;
+        PeriodicConstraints { hamiltonian_linf: hl, hamiltonian_l2: (h2 / c).sqrt(), momentum_linf: ml, momentum_l2: (m2 / c).sqrt() }
+    }
+
+    /// H and M_i at every point of `ranges` whose coordinates pass `keep`, in index order:
+    /// `visit(x, H, M_i, γ^ij M_i M_j, √γ)`. Neighbours wrap on a periodic grid.
+    fn constraint_sweep(
+        &self,
+        ranges: [std::ops::Range<usize>; 3],
+        keep: impl Fn([f64; 3]) -> bool,
+        mut visit: impl FnMut([f64; 3], f64, [f64; 3], f64, f64),
+    ) {
+        let h = self.h;
+        let [nx, ny, nz] = self.dims;
+        let periodic = self.boundary == Z4cBoundary::Periodic;
         // physical γ_ij and K_ij everywhere (12 per point)
-        let mut gk = vec![0.0; 12 * npts];
-        gk.par_chunks_mut(12 * n * n).enumerate().for_each(|(ix, slab)| {
-            for iy in 0..n {
-                for iz in 0..n {
+        let mut gk = vec![0.0; 12 * nx * ny * nz];
+        gk.par_chunks_mut(12 * ny * nz).enumerate().for_each(|(ix, slab)| {
+            for iy in 0..ny {
+                for iz in 0..nz {
                     let (g, _, k, _, _) = self.adm_point(ix, iy, iz);
-                    let o = 12 * (iy * n + iz);
+                    let o = 12 * (iy * nz + iz);
                     slab[o..o + 6].copy_from_slice(&g);
                     slab[o + 6..o + 12].copy_from_slice(&k);
                 }
             }
         });
-        let at = |ix: usize, iy: usize, iz: usize, c: usize| gk[12 * ((ix * n + iy) * n + iz) + c];
+        let wrap = |i: isize, d: usize| if periodic { i.rem_euclid(d as isize) as usize } else { i as usize };
+        let at_q = |q: [isize; 3], c: usize| gk[12 * ((wrap(q[0], nx) * ny + wrap(q[1], ny)) * nz + wrap(q[2], nz)) + c];
         let d1 = |ix: usize, iy: usize, iz: usize, a: usize, c: usize| {
             let s = |o: isize| {
                 let mut q = [ix as isize, iy as isize, iz as isize];
                 q[a] += o;
-                at(q[0] as usize, q[1] as usize, q[2] as usize, c)
+                at_q(q, c)
             };
             (-s(2) + 8.0 * s(1) - 8.0 * s(-1) + s(-2)) / (12.0 * h)
         };
@@ -123,7 +197,7 @@ impl Z4cGrid {
                 let s = |o: isize| {
                     let mut q = [ix as isize, iy as isize, iz as isize];
                     q[a] += o;
-                    at(q[0] as usize, q[1] as usize, q[2] as usize, c)
+                    at_q(q, c)
                 };
                 (-s(2) + 16.0 * s(1) - 30.0 * s(0) + 16.0 * s(-1) - s(-2)) / (12.0 * h * h)
             } else {
@@ -131,7 +205,7 @@ impl Z4cGrid {
                     let mut q = [ix as isize, iy as isize, iz as isize];
                     q[a] += oa;
                     q[b] += ob;
-                    at(q[0] as usize, q[1] as usize, q[2] as usize, c)
+                    at_q(q, c)
                 };
                 let w = [(-2isize, 1.0), (-1, -8.0), (1, 8.0), (2, -1.0)];
                 let mut v = 0.0;
@@ -144,14 +218,11 @@ impl Z4cGrid {
             }
         };
         let sym = |i: usize, j: usize| [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j];
-        let lo = 4usize;
-        let hi = n - 4;
-        let (mut h2, mut m2, mut phim, mut count) = (0.0, 0.0, 0.0, 0usize);
-        for ix in lo..hi {
-            for iy in lo..hi {
-                for iz in lo..hi {
+        for ix in ranges[0].clone() {
+            for iy in ranges[1].clone() {
+                for iz in ranges[2].clone() {
                     let x = [self.coord(ix), self.coord(iy), self.coord(iz)];
-                    if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] > radius * radius {
+                    if !keep(x) {
                         continue;
                     }
                     let (g, gi, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
@@ -289,15 +360,10 @@ impl Z4cGrid {
                         }
                     }
                     let _ = gl;
-                    h2 += ham * ham;
-                    m2 += mm;
-                    phim += sqrtg * (-x[1] * mom[0] + x[0] * mom[1]) * h * h * h / (8.0 * std::f64::consts::PI);
-                    count += 1;
+                    visit(x, ham, mom, mm, sqrtg);
                 }
             }
         }
-        let c = count.max(1) as f64;
-        ConstraintReport { hamiltonian_rms: (h2 / c).sqrt(), momentum_rms: (m2 / c).sqrt(), phi_momentum: phim, points: count }
     }
 
     /// The NewRad power of the outer boundary (None: plain Sommerfeld).
@@ -312,7 +378,7 @@ impl Z4cGrid {
     /// Set the electromagnetic field everywhere from `em(x) = (E^i, B^i)`.
     pub fn fill_em(&mut self, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync) {
         assert!(self.has_maxwell());
-        let (n, st) = (self.n, self.stride);
+        let (n, st) = (self.cube(), self.stride);
         let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
         self.data.par_chunks_mut(st).enumerate().for_each(|(p, row)| {
             let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
@@ -322,6 +388,7 @@ impl Z4cGrid {
         });
     }
 
+    /// Points per side of a cubic grid (for a box: along x; see [`Self::dims`]).
     pub fn n(&self) -> usize { self.n }
     pub fn h(&self) -> f64 { self.h }
     pub fn raw(&self) -> &[f64] { &self.data }
@@ -341,7 +408,7 @@ impl Z4cGrid {
 
     #[inline]
     fn base(&self, ix: usize, iy: usize, iz: usize) -> usize {
-        ((ix * self.n + iy) * self.n + iz) * self.stride
+        ((ix * self.dims[1] + iy) * self.dims[2] + iz) * self.stride
     }
 
     pub fn get(&self, ix: usize, iy: usize, iz: usize, f: usize) -> f64 {
@@ -352,11 +419,11 @@ impl Z4cGrid {
     /// Γ̃^i = −∂_j γ̃^ij by 4th-order differences (on the outer two layers of
     /// a Sommerfeld grid it is left at 0).
     pub fn fill_from_adm(&mut self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync) {
-        let n = self.n;
-        let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
+        let [nx, ny, nz] = self.dims;
+        let pts: Vec<f64> = (0..nx.max(ny).max(nz)).map(|i| self.coord(i)).collect();
         let st = self.stride;
         self.data.par_chunks_mut(st).enumerate().for_each(|(p, row)| {
-            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+            let (ix, iy, iz) = (p / (ny * nz), (p / nz) % ny, p % nz);
             let (g, k, alpha, beta) = adm([pts[ix], pts[iy], pts[iz]]);
             let z = from_adm(&g, &k);
             row[Z_CHI] = z.chi;
@@ -368,23 +435,22 @@ impl Z4cGrid {
             row[Z_ALPHA] = alpha;
             row[Z_BETA..Z_BETA + 3].copy_from_slice(&beta);
         });
-        let inv: Vec<[f64; 6]> = (0..n * n * n)
+        let inv: Vec<[f64; 6]> = (0..nx * ny * nz)
             .map(|p| {
                 let mut g = [0.0; 6];
                 g.copy_from_slice(&self.data[p * st + Z_GT..p * st + Z_GT + 6]);
                 inverse(&g)
             })
             .collect();
-        let range = self.deriv_range();
-        for ix in range.clone() {
-            for iy in range.clone() {
-                for iz in range.clone() {
+        for ix in self.deriv_range(0) {
+            for iy in self.deriv_range(1) {
+                for iz in self.deriv_range(2) {
                     let mut gam = [0.0; 3];
                     for i in 0..3 {
                         for j in 0..3 {
                             let at = |k: isize| {
                                 let (x, y, z) = self.shifted(ix, iy, iz, j, k);
-                                inv[(x * n + y) * n + z][sym6(i, j)]
+                                inv[(x * ny + y) * nz + z][sym6(i, j)]
                             };
                             gam[i] -= (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * self.h);
                         }
@@ -397,9 +463,9 @@ impl Z4cGrid {
     }
 
     /// Indices where 4th-order central derivatives exist.
-    fn deriv_range(&self) -> std::ops::Range<usize> {
+    fn deriv_range(&self, axis: usize) -> std::ops::Range<usize> {
         match self.boundary {
-            Z4cBoundary::Periodic => 0..self.n,
+            Z4cBoundary::Periodic => 0..self.dims[axis],
             Z4cBoundary::Sommerfeld => 2..self.n - 2,
         }
     }
@@ -407,7 +473,15 @@ impl Z4cGrid {
     /// Evolved (non-boundary) indices.
     fn interior(&self) -> std::ops::Range<usize> {
         match self.boundary {
-            Z4cBoundary::Periodic => 0..self.n,
+            Z4cBoundary::Periodic => 0..self.cube(),
+            Z4cBoundary::Sommerfeld => BAND..self.n - BAND,
+        }
+    }
+
+    /// Evolved indices along one axis (a box is periodic, so all of them).
+    fn interior_axis(&self, axis: usize) -> std::ops::Range<usize> {
+        match self.boundary {
+            Z4cBoundary::Periodic => 0..self.dims[axis],
             Z4cBoundary::Sommerfeld => BAND..self.n - BAND,
         }
     }
@@ -415,7 +489,7 @@ impl Z4cGrid {
     #[inline]
     fn shifted(&self, ix: usize, iy: usize, iz: usize, axis: usize, k: isize) -> (usize, usize, usize) {
         let w = |i: usize| match self.boundary {
-            Z4cBoundary::Periodic => (i as isize + k).rem_euclid(self.n as isize) as usize,
+            Z4cBoundary::Periodic => (i as isize + k).rem_euclid(self.dims[axis] as isize) as usize,
             Z4cBoundary::Sommerfeld => (i as isize + k) as usize,
         };
         match axis {
@@ -429,8 +503,8 @@ impl Z4cGrid {
     #[inline]
     fn axis_stride(&self, axis: usize) -> usize {
         match axis {
-            0 => self.n * self.n * self.stride,
-            1 => self.n * self.stride,
+            0 => self.dims[1] * self.dims[2] * self.stride,
+            1 => self.dims[2] * self.stride,
             _ => self.stride,
         }
     }
@@ -499,15 +573,16 @@ impl Z4cGrid {
     /// public as the reference for the GPU port.
     pub fn rhs(&self, params: &Z4cParams, eps_ko: f64) -> Vec<f64> {
         let n = self.n;
-        let interior = self.interior();
+        let [_, ny, nz] = self.dims;
+        let ranges = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
         let st = self.stride;
         let mut rhs = vec![0.0; self.data.len()];
-        rhs.par_chunks_mut(n * n * st).enumerate().for_each(|(ix, slab)| {
-            if !interior.contains(&ix) {
+        rhs.par_chunks_mut(ny * nz * st).enumerate().for_each(|(ix, slab)| {
+            if !ranges[0].contains(&ix) {
                 return;
             }
-            for iy in interior.clone() {
-                for iz in interior.clone() {
+            for iy in ranges[1].clone() {
+                for iz in ranges[2].clone() {
                     let b = self.base(ix, iy, iz);
                     let mut u = [0.0; F];
                     u.copy_from_slice(&self.data[b..b + F]);
@@ -550,7 +625,7 @@ impl Z4cGrid {
                             *a = (0..3).map(|k| advect_upwind4(|s| self.at(ix, iy, iz, k, s, f), beta[k], self.h)).sum();
                         }
                     }
-                    let row = &mut slab[(iy * n + iz) * st..(iy * n + iz + 1) * st];
+                    let row = &mut slab[(iy * nz + iz) * st..(iy * nz + iz + 1) * st];
                     let mut matter = Z4cMatter::default();
                     if let Some(m) = self.matter.as_deref() {
                         // Physical metric and its derivatives from the conformal variables:
@@ -621,7 +696,7 @@ impl Z4cGrid {
     /// each xx, xy, xz, yy, yz, zz), zero within two cells of the interior's
     /// edge, where ∂K would need points outside it.
     pub fn weyl_fields(&self) -> Vec<f64> {
-        let n = self.n;
+        let n = self.cube();
         let h = self.h;
         // physical K_ij everywhere
         let kphys: Vec<[f64; 6]> = (0..n * n * n)
@@ -701,7 +776,7 @@ impl Z4cGrid {
     /// differences of γ = γ̃/χ, interpolated to `n_theta` Gauss–Legendre rings.
     /// It is exact only as R → ∞; at finite R the error is O(M/R).
     pub fn adm_mass(&self, radius: f64, n_theta: usize) -> f64 {
-        let n = self.n;
+        let n = self.cube();
         let inner = self.interior();
         let (lo, hi) = (inner.start, inner.end);
         let mut v = vec![0.0; n * n * n * 3];
@@ -749,7 +824,7 @@ impl Z4cGrid {
     /// J_z = (1/8π) ∮ (K_ij − K γ_ij) φ^i n^j dS, φ = (−y, x, 0), on a
     /// coordinate sphere of radius `radius` (`n_theta` Gauss–Legendre rings).
     pub fn adm_angular_momentum_z(&self, radius: f64, n_theta: usize) -> f64 {
-        let n = self.n;
+        let n = self.cube();
         let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
         let f: Vec<f64> = (0..n * n * n)
             .into_par_iter()
@@ -805,7 +880,7 @@ impl Z4cGrid {
     /// Differs from [`Self::adm_angular_momentum_z`] (flat measure, flat normal,
     /// trace term) at second order in ε, the order of the storage itself.
     pub fn komar_angular_momentum_z(&self, radius: f64, n_theta: usize) -> f64 {
-        let n = self.n;
+        let n = self.cube();
         let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
         let shell = 4.0 * self.h;
         let f: Vec<f64> = (0..n * n * n)
@@ -846,7 +921,8 @@ impl Z4cGrid {
     /// boundary are skipped (the radii lie well inside the box).
     pub fn killing_defect_storage(&self, radii: &[f64]) -> Vec<f64> {
         let rmax = radii.iter().cloned().fold(0.0, f64::max);
-        let (lo, hi) = (self.deriv_range().start, self.deriv_range().end);
+        self.cube();
+        let (lo, hi) = (self.deriv_range(0).start, self.deriv_range(0).end);
         let idx: Vec<(usize, usize, usize)> = (lo..hi)
             .flat_map(|a| (lo..hi).flat_map(move |b| (lo..hi).map(move |c| (a, b, c))))
             .filter(|&(a, b, c)| {
@@ -921,8 +997,8 @@ impl Z4cGrid {
     /// field stored at `off` (e.g. [`Z_E`] or [`Z_B`]):
     /// D_iV^i = (1/√γ) ∂_i(√γ V^i) with √γ = χ^{−3/2} (det γ̃ = 1).
     pub fn divergence_in_ball(&self, off: usize, radius: f64) -> f64 {
-        let n = self.n;
-        let range = self.deriv_range();
+        let n = self.cube();
+        let range = self.deriv_range(0);
         let (mut sum, mut count) = (0.0, 0usize);
         for ix in range.clone() {
             for iy in range.clone() {
@@ -1035,6 +1111,83 @@ mod tests {
         println!("Z3 gauge wave (A = 0.01, t = 1): error {e1:.2e} → {e2:.2e}, order {order:.2}");
         assert!(order > 3.5, "order {order:.2}");
         assert!(e2 < 5e-5, "error {e2:e} at n = 20 (relative to A = 0.01)");
+    }
+
+    /// A periodic channel (nx × 3 × 3), and a line one point wide (nx × 1 × 1), evolve exactly
+    /// like the matching line of a full cube when the data vary along x only: the y and z
+    /// stencils see identical values in all three.
+    #[test]
+    fn channel_box_equals_cube_bit_for_bit() {
+        let (n, h) = (12, 1.0 / 12.0);
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false };
+        let mut cube = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
+        let mut chan = Z4cGrid::new_box([n, 3, 3], h);
+        cube.fill_from_adm(gauge_wave(0.1, 0.0));
+        chan.fill_from_adm(gauge_wave(0.1, 0.0));
+        for _ in 0..20 {
+            cube.step_rk4(0.25 * h, &params, 0.01);
+            chan.step_rk4(0.25 * h, &params, 0.01);
+        }
+        let mut diff = 0usize;
+        for ix in 0..n {
+            for f in 0..F {
+                if cube.get(ix, 5, 7, f).to_bits() != chan.get(ix, 1, 2, f).to_bits() {
+                    diff += 1;
+                }
+            }
+        }
+        assert_eq!(diff, 0, "{diff} values differ between channel and cube");
+        // a line one point wide (what the benchmark runner uses) is the same again
+        let mut line = Z4cGrid::new_box([n, 1, 1], h);
+        line.fill_from_adm(gauge_wave(0.1, 0.0));
+        for _ in 0..20 {
+            line.step_rk4(0.25 * h, &params, 0.01);
+        }
+        let d1 = (0..n).flat_map(|ix| (0..F).map(move |f| (ix, f))).filter(|&(ix, f)| line.get(ix, 0, 0, f).to_bits() != chan.get(ix, 1, 2, f).to_bits()).count();
+        assert_eq!(d1, 0, "{d1} values differ between the 1-wide line and the 3-wide channel");
+        let (pc, pb) = (cube.periodic_constraints(), chan.periodic_constraints());
+        println!("channel vs cube: H∞ {:e} / {:e}, H2 {:e} / {:e}", pc.hamiltonian_linf, pb.hamiltonian_linf, pc.hamiltonian_l2, pb.hamiltonian_l2);
+        // the maximum is the same set of point values; the RMS sums them in another order
+        assert_eq!(pc.hamiltonian_linf.to_bits(), pb.hamiltonian_linf.to_bits());
+        assert!((pc.hamiltonian_l2 / pb.hamiltonian_l2 - 1.0).abs() < 1e-12);
+    }
+
+    /// The whole-box constraint monitor converges to zero at 4th order on a genuinely 3D
+    /// metric with zero curvature: flat space in warped periodic coordinates,
+    /// γ_ij = Σ_a J^a_i J^a_j with J^a_i = δ^a_i + ∂_i f^a, f = ε (sin 2πy, sin 2πz, sin 2πx).
+    /// (The gauge wave is no test here: its slices are flat in one dimension, H is round-off.)
+    #[test]
+    fn periodic_constraints_converge_on_warped_flat_space() {
+        let eps = 0.03;
+        let warped = move |x: [f64; 3]| {
+            let w = 2.0 * PI * eps;
+            let mut j = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+            j[0][1] += w * (2.0 * PI * x[1]).cos();
+            j[1][2] += w * (2.0 * PI * x[2]).cos();
+            j[2][0] += w * (2.0 * PI * x[0]).cos();
+            let g = |a: usize, b: usize| (0..3).map(|c| j[c][a] * j[c][b]).sum::<f64>();
+            ([g(0, 0), g(0, 1), g(0, 2), g(1, 1), g(1, 2), g(2, 2)], [0.0; 6], 1.0, [0.0; 3])
+        };
+        let h_of = |n: usize| {
+            let mut g = Z4cGrid::new_box([n, n, n], 1.0 / n as f64);
+            g.fill_from_adm(warped);
+            g.periodic_constraints()
+        };
+        let (a, b) = (h_of(16), h_of(32));
+        let order = (a.hamiltonian_linf / b.hamiltonian_linf).log2();
+        let order2 = (a.hamiltonian_l2 / b.hamiltonian_l2).log2();
+        println!("warped flat space: H∞ {:.2e} → {:.2e} (order {order:.2}), H2 order {order2:.2}, M∞ {:.1e}", a.hamiltonian_linf, b.hamiltonian_linf, b.momentum_linf);
+        assert!(order > 3.7 && order2 > 3.7, "orders {order:.2}, {order2:.2}");
+        assert!(b.momentum_linf == 0.0, "K = 0 gives M = 0 exactly");
+    }
+
+    /// Measurements on spheres need a cube and refuse a channel outright.
+    #[test]
+    #[should_panic(expected = "needs a cubic grid")]
+    fn channel_box_refuses_sphere_measurements() {
+        let mut g = Z4cGrid::new_box([20, 3, 3], 0.05);
+        g.fill_from_adm(flat);
+        let _ = g.adm_mass(0.3, 8);
     }
 
     /// Test Z1 (short form): flat space plus random noise of amplitude 1e-10
@@ -1347,7 +1500,7 @@ mod tests {
         g.fill_from_adm(data);
         let radii = [2.0, 3.0];
         let sv = g.killing_defect_storage(&radii);
-        let range = g.deriv_range();
+        let range = g.deriv_range(0);
         for (r, v) in radii.iter().zip(&sv) {
             let mut exact = 0.0;
             for ix in range.clone() {
