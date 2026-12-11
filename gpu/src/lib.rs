@@ -2287,6 +2287,11 @@ mod z4c_tests {
         g.set_radpower(Some(4.0));
         let (d, s) = verify_matter(&numerical_relativity::matter::ScalarField, &g, &p, eps_ko).unwrap();
         println!("GP13a verify_matter (scalar field, user code): max |CPU − GPU| = {d:.2e} (scale {s:.2e})");
+        // the same with CCZ4 (its matter terms on CPU and GPU)
+        let pc = Z4cParams { scheme: numerical_relativity::z4c::Scheme::Ccz4, kappa1: 0.5, ..p };
+        let (dc, sc) = verify_matter(&numerical_relativity::matter::ScalarField, &g, &pc, eps_ko).unwrap();
+        println!("GP13a verify_matter with CCZ4 (scalar field): max |CPU − GPU| = {dc:.2e} (scale {sc:.2e})");
+        assert_eq!(dc, 0.0, "CCZ4 with matter: GPU differs from CPU");
         assert!(d <= 1e-12 * s, "user matter CPU/GPU differ: {d:.2e}");
         let (dt, steps) = (0.25 * h, 4);
         let mut gz = GpuZ4c::with_matter(n, h, g.raw(), Storage::LowStorage, &numerical_relativity::matter::ScalarField).unwrap();

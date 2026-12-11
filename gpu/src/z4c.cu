@@ -156,8 +156,8 @@ struct Derivs {
 struct Matter { double rho, s_i[3], s_ij[6], s; };
 
 // ---- CCZ4 / Z4cc right-hand side (solver::z4c::z4_sc_rhs_with), line by line; Rust `.sum()` starts
-// at -0.0, an explicit `let mut x = 0.0` at +0.0, as in the rest of this file. Vacuum only.
-__device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, double s, double c,
+// at -0.0, an explicit `let mut x = 0.0` at +0.0, as in the rest of this file. With matter.
+__device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m, double s, double c,
                           double k1, double k2, double eta, int evolve_lapse, int harmonic, int evolve_shift, double* r) {
     double chi = fmax(u[CHI], CHI_FLOOR);
     double gt[6], at[6];
@@ -271,7 +271,8 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, d
     for (int i = 0; i < 3; i++) zt_term += zt[i] * (alpha * dchi[i] - chi * dal[i]);
     double dtheta = alpha * (kd * kd / 3.0 - (1.0 - 4.0 / 3.0 * s) * kd * theta - k1 * (2.0 + k2) * theta - 2.0 / 3.0 * s * theta * theta
                              - 0.5 * aa + 0.5 * tr_rhat)
-                  + zt_term;
+                  + zt_term
+                  - 8.0 * PI_D * alpha * m.rho;
     double damp_k = s == 0.0 ? -3.0 * k1 * (1.0 + k2) : k1 * (1.0 - k2);
     double zt_dchi = -0.0;
     for (int i = 0; i < 3; i++) zt_dchi += zt[i] * dchi[i];
@@ -282,7 +283,8 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, d
     }
     double dk = alpha * ((1.0 - 2.0 / 3.0 * s) * kd * kd - 2.0 * (1.0 - 5.0 / 3.0 * s) * kd * theta + damp_k * theta + 4.0 / 3.0 * s * theta * theta
                          + s * aa + 2.0 * (1.0 - s) * c * zt_dchi)
-              + lap;
+              + lap
+              + 4.0 * PI_D * alpha * (m.s + m.rho - 4.0 * (1.0 - s) * m.rho);
     r[THETA] = dtheta;
     r[KHAT] = dk - 2.0 * (1.0 - s) * dtheta;
     double x[3][3];
@@ -292,7 +294,8 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, d
             for (int k = 0; k < 3; k++) zc += zt[k] * (G(k, i) * dchi[j] + G(k, j) * dchi[i]);
             double cda = -0.0;
             for (int k = 0; k < 3; k++) cda += cu[k][i][j] * dal[k];
-            x[i][j] = chi * (-DDAL(i, j) + cda) - 0.5 * (dchi[i] * dal[j] + dchi[j] * dal[i]) + c * alpha * zc + alpha * rhat[i][j];
+            x[i][j] = chi * (-DDAL(i, j) + cda) - 0.5 * (dchi[i] * dal[j] + dchi[j] * dal[i]) + c * alpha * zc + alpha * rhat[i][j]
+                    - 8.0 * PI_D * alpha * chi * m.s_ij[sym6(i, j)];
         }
     double x_tr = -0.0;
     for (int i = 0; i < 3; i++) {
@@ -323,6 +326,11 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, d
             v -= ghat_c[j] * d.dbeta[j][i];
         }
         v -= 2.0 * alpha * c * (2.0 / 3.0 * kd + 4.0 / 3.0 * s * theta + k1) * zt[i];
+        {
+            double t = -0.0;
+            for (int j = 0; j < 3; j++) t += 16.0 * PI_D * alpha * GI(i, j) * m.s_i[j];
+            v -= t;
+        }
         v += 2.0 / 3.0 * ghat_c[i] * div_beta;
         r[GAM + i] = v;
     }
@@ -360,8 +368,8 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
     // the flag word `harmonic` carries the scheme as harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc)
     int scheme = harmonic >> 1;
     harmonic &= 1;
-    if (scheme == 1) { z4_sc_rhs(u, d, adv, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
-    if (scheme == 2) { z4_sc_rhs(u, d, adv, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
+    if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
+    if (scheme == 2) { z4_sc_rhs(u, d, adv, m, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
     double chi = fmax(u[CHI], CHI_FLOOR);  // = numerical_relativity::z4c::CHI_FLOOR
     double gt[6], at[6];
     for (int c = 0; c < 6; c++) { gt[c] = u[GT + c]; at[c] = u[AT + c]; }

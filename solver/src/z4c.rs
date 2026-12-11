@@ -514,7 +514,9 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
 /// K̂ for s = 1 and K = K̂ + 2Θ for s = 0, and for s = 0 this returns ∂_t K̂ = ∂_t K − 2∂_t Θ. Damping as
 /// Alic et al. 2012: −κ₁(2 + κ₂)αΘ in Θ, −3κ₁(1 + κ₂)αΘ in K (s = 0) or +κ₁(1 − κ₂)αΘ in K̂ (s = 1, as
 /// in Z4c), −2ακ₁Z̃^i in Γ̂^i (the paper's single κ is κ₁ with κ₂ = 0, except that its Θ equation
-/// reads −κΘ). Gauge and advection as in [`z4c_rhs`]. Vacuum only (matter: next step).
+/// reads −κΘ). Gauge and advection as in [`z4c_rhs`]. Matter as Alic et al. (equivalently, our Z4c
+/// through K̂ = K − 2Θ): −8παρ in Θ, 4πα(S − 3ρ) in K (s = 0) or 4πα(S + ρ) in K̂ (s = 1),
+/// −8πα χ S_ij (trace-free) in Ã_ij, −16πα γ̃^ij S_j in Γ̂^i.
 ///
 /// With Θ = 0 and Γ̂ = Γ̃ (the Z4 constraints) it equals [`z4c_rhs`] for every scheme; the unit test
 /// `schemes_agree_where_the_z4_constraints_hold` checks that at a generic point.
@@ -529,7 +531,7 @@ pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], 
 
 #[allow(clippy::needless_range_loop)]
 fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, s: f64, c: f64) -> [f64; Z4C_FIELDS] {
-    assert!(m.rho == 0.0 && m.s == 0.0 && m.s_i == [0.0; 3] && m.s_ij == [0.0; 6], "CCZ4/Z4cc: vacuum only so far");
+    use std::f64::consts::PI;
     let chi = u[Z_CHI].max(CHI_FLOOR);
     let mut gt = [0.0; 6];
     let mut at = [0.0; 6];
@@ -627,7 +629,8 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
     let zt_term: f64 = (0..3).map(|i| zt[i] * (alpha * dchi[i] - chi * dal[i])).sum();
     let dtheta = alpha
         * (kd * kd / 3.0 - (1.0 - 4.0 / 3.0 * s) * kd * theta - k1 * (2.0 + k2) * theta - 2.0 / 3.0 * s * theta * theta - 0.5 * aa + 0.5 * tr_rhat)
-        + zt_term;
+        + zt_term
+        - 8.0 * PI * alpha * m.rho;
     // the paper's K
     let damp_k = if s == 0.0 { -3.0 * k1 * (1.0 + k2) } else { k1 * (1.0 - k2) };
     let zt_dchi: f64 = (0..3).map(|i| zt[i] * dchi[i]).sum();
@@ -641,7 +644,8 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
     let dk = alpha
         * ((1.0 - 2.0 / 3.0 * s) * kd * kd - 2.0 * (1.0 - 5.0 / 3.0 * s) * kd * theta + damp_k * theta + 4.0 / 3.0 * s * theta * theta + s * aa
             + 2.0 * (1.0 - s) * c * zt_dchi)
-        + lap;
+        + lap
+        + 4.0 * PI * alpha * (m.s + m.rho - 4.0 * (1.0 - s) * m.rho);
     r[Z_THETA] = dtheta;
     r[Z_KHAT] = dk - 2.0 * (1.0 - s) * dtheta;
     // γ̃ and Ã
@@ -651,7 +655,8 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
             let zc: f64 = (0..3).map(|k| zt[k] * (g(k, i) * dchi[j] + g(k, j) * dchi[i])).sum();
             x[i][j] = chi * (-ddal(i, j) + (0..3).map(|k| cu[k][i][j] * dal[k]).sum::<f64>()) - 0.5 * (dchi[i] * dal[j] + dchi[j] * dal[i])
                 + c * alpha * zc
-                + alpha * rhat[i][j];
+                + alpha * rhat[i][j]
+                - 8.0 * PI * alpha * chi * m.s_ij[sym6(i, j)];
         }
     }
     let x_tr: f64 = (0..3).map(|i| (0..3).map(|j| ginv(i, j) * x[i][j]).sum::<f64>()).sum();
@@ -676,6 +681,7 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
             v -= ghat_c[j] * d.dbeta[j][i];
         }
         v -= 2.0 * alpha * c * (2.0 / 3.0 * kd + 4.0 / 3.0 * s * theta + k1) * zt[i];
+        v -= (0..3).map(|j| 16.0 * PI * alpha * ginv(i, j) * m.s_i[j]).sum::<f64>();
         v += 2.0 / 3.0 * ghat_c[i] * div_beta;
         r[Z_GAM + i] = v;
     }
@@ -808,14 +814,20 @@ mod tests {
             }
         }
         let adv = [0.0; Z4C_FIELDS];
-        let m = Z4cMatter::default();
-        for base in [Z4cParams::default(), Z4cParams { harmonic: true, harmonic_shift: true, kappa1: 0.3, kappa2: 0.1, ..Z4cParams::default() }] {
+        let vacuum = Z4cMatter::default();
+        let fluid = Z4cMatter { rho: 0.03, s_i: [0.004, -0.002, 0.001], s_ij: [0.01, 0.001, -0.002, 0.012, 0.0005, 0.009], s: 0.031 };
+        for (m, base) in [
+            (vacuum, Z4cParams::default()),
+            (vacuum, Z4cParams { harmonic: true, harmonic_shift: true, kappa1: 0.3, kappa2: 0.1, ..Z4cParams::default() }),
+            (fluid, Z4cParams::default()),
+            (fluid, Z4cParams { harmonic: true, kappa1: 0.3, kappa2: 0.1, ..Z4cParams::default() }),
+        ] {
             let reference = z4c_rhs(&u, &d, &adv, &m, &base);
             let scale = reference.iter().fold(0.0f64, |a, v| a.max(v.abs()));
             for (name, scheme) in [("CCZ4", Scheme::Ccz4), ("Z4cc", Scheme::Z4cc)] {
                 let r = z4c_rhs(&u, &d, &adv, &m, &Z4cParams { scheme, ..base });
                 let diff = r.iter().zip(&reference).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
-                println!("{name} vs Z4c where the Z4 constraints hold: max |Δ| = {diff:.2e} (scale {scale:.2e})");
+                println!("{name} vs Z4c where the Z4 constraints hold (ρ = {}): max |Δ| = {diff:.2e} (scale {scale:.2e})", m.rho);
                 assert!(diff < 1e-6 * scale, "{name}: {diff:e} (scale {scale:e}); field-wise {:?}", r.iter().zip(&reference).map(|(a, b)| a - b).collect::<Vec<_>>());
             }
             let r = z4_sc_rhs_with(&u, &d, &adv, &m, &base, 1.0, 0.0);
