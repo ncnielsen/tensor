@@ -82,9 +82,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 ## 5. More matter — later (scalar field built in, fluids, MHD)
 
 ## Log
-- 11 Dec 2026, 07:30: 2d done (apparent-horizon finder).
-- 11 Dec 2026, 06:30: 2a complete (Bowen–York); 2b: χ floor, shell constraint monitor, puncture example.
-- 11 Dec 2026, 05:45: 2a (Brill–Lindquist part) done; step-1 matrix running in the background.
-- 11 Dec 2026, 04:00: 1b done (testbed runner, nr-run testbed, puncture-gauge option).
-- 11 Dec 2026, 03:10: 1a done (rectangular periodic boxes, whole-box constraint monitor).
+- 11 Dec 2026, 05:44: 2d done (apparent-horizon finder).
+- 11 Dec 2026, 05:35: 2a complete (Bowen–York); 2b: χ floor, shell constraint monitor, puncture example.
+- 11 Dec 2026, 05:16: 2a (Brill–Lindquist part) done; step-1 matrix running in the background.
+- 11 Dec 2026, 05:10: 1b done (testbed runner, nr-run testbed, puncture-gauge option).
+- 11 Dec 2026, 04:54: 1a done (rectangular periodic boxes, whole-box constraint monitor).
 - 11 Dec 2026: log started; specification of the AwA tests checked against the 2004 paper.
