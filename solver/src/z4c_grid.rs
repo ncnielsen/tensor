@@ -69,12 +69,16 @@ pub struct Z4cGrid {
     prescribed: bool,
     /// Matter coupled to gravity; its fields follow the Z4c fields at every point.
     matter: Option<std::sync::Arc<dyn crate::matter::Matter>>,
+    /// Stress-energy from outside, one value per point (point index `(ix·ny + iy)·nz + iz`),
+    /// added to that of `matter`: for matter evolved by its own scheme, such as the fluid of
+    /// [`crate::fluid3d`]. None: no extra source (the code path is the one without it).
+    source: Option<std::sync::Arc<Vec<Z4cMatter>>>,
 }
 
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None }
+        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// A periodic box of `dims` = (nx, ny, nz) points with spacing `h`, for problems that vary
@@ -84,7 +88,7 @@ impl Z4cGrid {
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
         assert!(dims.iter().all(|&d| d >= 1));
         let npts = dims[0] * dims[1] * dims[2];
-        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None }
+        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// Points along x, y and z.
@@ -110,7 +114,7 @@ impl Z4cGrid {
         let nm = matter.field_names().len();
         assert!(nm <= crate::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::matter::MAX_MATTER_FIELDS);
         let stride = F + nm;
-        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter) }
+        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
     }
 
     /// The matter model, if any.
@@ -681,6 +685,17 @@ impl Z4cGrid {
                         matter = m.stress_energy(&p);
                         m.rhs(&p, &md, &mut row[F..st]);
                     }
+                    if let Some(src) = self.source.as_deref() {
+                        let e = &src[(ix * ny + iy) * nz + iz];
+                        matter.rho += e.rho;
+                        matter.s += e.s;
+                        for i in 0..3 {
+                            matter.s_i[i] += e.s_i[i];
+                        }
+                        for c in 0..6 {
+                            matter.s_ij[c] += e.s_ij[c];
+                        }
+                    }
                     let r = z4c_rhs(&u, &d, &adv, &matter, params);
                     row[..F].copy_from_slice(&r);
                     if eps_ko != 0.0 {
@@ -894,6 +909,15 @@ impl Z4cGrid {
         let dalpha = std::array::from_fn(|a| self.d1(ix, iy, iz, a, Z_ALPHA));
         let dbeta = std::array::from_fn(|j| std::array::from_fn(|i| self.d1(ix, iy, iz, j, Z_BETA + i)));
         (alpha, dalpha, beta, dbeta)
+    }
+
+    /// Set (or clear) the stress-energy added from outside, one value per point (see the field
+    /// `source`).
+    pub fn set_source(&mut self, source: Option<std::sync::Arc<Vec<Z4cMatter>>>) {
+        if let Some(s) = &source {
+            assert_eq!(s.len(), self.dims.iter().product::<usize>(), "one source value per point");
+        }
+        self.source = source;
     }
 
     /// Physical γ_ij, K_ij and ∂_k γ_ij (4th-order differences of γ = γ̃/χ) at an interior

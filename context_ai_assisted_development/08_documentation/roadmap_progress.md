@@ -178,6 +178,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       mass 1.506 as published). Flat 3D shock tube = 1D to 1.5e-15. TOV in Cowling, h = 0.5, to t = 20: ρ_c
       within 0.22%, rest mass to 3e-5. Next: the stress-energy into Z4c (full coupling), then a longer, finer
       TOV run (oscillation frequencies against the published ones).*
+      *Full coupling done 11 Dec: `Z4cGrid::set_source` (stress-energy from outside, added to built-in matter;
+      None = the old path) and `fluid3d::FluidZ4c` (fluid and Z4c in one TVD RK3 step, metric refreshed every
+      stage). TOV with Z4c (1+log, Gamma driver, κ₁ = 0.02), h = 0.5, to t = 20: ρ_c within 3.2%, α_c within
+      0.7%, rest mass to 2e-5. Next: the same at h = 0.25 (the 3.2% must shrink), then the radial oscillation
+      frequency against the published value.*
       *Design approved 11 Dec (api_design §11): `ConservativeMatter`, PLM+MC and HLLE first, Γ-law/polytrope,
       release 0.3. Tests: shock tubes, TOV in Cowling, TOV with full GR.*
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
@@ -209,6 +214,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 17:03: 5b-2 full coupling (fluid stress-energy into Z4c); coupled TOV star in equilibrium.
 - 11 Dec 2026, 16:44: CUDA on Windows 11 tested on iconia (all GP tests); device layer 3x-a verified; device table updated.
 - 11 Dec 2026, 16:14: 3x-b HIP backend written (compiles, untested on hardware); gpu/test_on_amd.sh; NR_REQUIRE_GPU.
 - 11 Dec 2026, 15:59: AMD GPUs (3x) added to the roadmap; device table `gpu/devices.json` on the Package page.

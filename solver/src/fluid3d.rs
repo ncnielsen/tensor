@@ -55,19 +55,7 @@ impl Fluid3d {
     /// atmosphere), with primitives from `prim(x)`.
     pub fn new(eos: GammaLaw, grid: &Z4cGrid, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
         let (n, h) = (grid.n(), grid.h());
-        let mut metric = Vec::with_capacity(n * n * n);
-        for ix in 0..n {
-            for iy in 0..n {
-                for iz in 0..n {
-                    let inner = |i: usize| i >= 2 && i + 2 < n;
-                    let (g, k, dg) = if inner(ix) && inner(iy) && inner(iz) { grid.adm_with_derivatives(ix, iy, iz) } else { ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], [[0.0; 6]; 3]) };
-                    let (alpha, dalpha, beta, dbeta) = if inner(ix) && inner(iy) && inner(iz) { grid.gauge_with_derivatives(ix, iy, iz) } else { (1.0, [0.0; 3], [0.0; 3], [[0.0; 3]; 3]) };
-                    let gi = crate::z4c::inverse(&g);
-                    let sqrtg = crate::z4c::det(&g).sqrt();
-                    metric.push(Metric { g, gi, sqrtg, k, alpha, beta, dalpha, dbeta, dg });
-                }
-            }
-        }
+        let metric = Self::metric_from(grid);
         let mut f = Self { eos, n, h, rho_atm, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
         for ix in 0..n {
             for iy in 0..n {
@@ -83,6 +71,53 @@ impl Fluid3d {
             }
         }
         f
+    }
+
+    /// The metric quantities the fluid needs at every point of `grid` (flat in the outer two
+    /// layers, where the derivatives are not defined; the fluid there is atmosphere).
+    fn metric_from(grid: &Z4cGrid) -> Vec<Metric> {
+        let n = grid.n();
+        let mut metric = Vec::with_capacity(n * n * n);
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let inner = |i: usize| i >= 2 && i + 2 < n;
+                    let (g, k, dg) = if inner(ix) && inner(iy) && inner(iz) { grid.adm_with_derivatives(ix, iy, iz) } else { ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], [[0.0; 6]; 3]) };
+                    let (alpha, dalpha, beta, dbeta) = if inner(ix) && inner(iy) && inner(iz) { grid.gauge_with_derivatives(ix, iy, iz) } else { (1.0, [0.0; 3], [0.0; 3], [[0.0; 3]; 3]) };
+                    let gi = crate::z4c::inverse(&g);
+                    let sqrtg = crate::z4c::det(&g).sqrt();
+                    metric.push(Metric { g, gi, sqrtg, k, alpha, beta, dalpha, dbeta, dg });
+                }
+            }
+        }
+        metric
+    }
+
+    /// Take the metric from `grid` (its current state): for a spacetime that evolves with the fluid.
+    pub fn refresh_metric(&mut self, grid: &Z4cGrid) {
+        assert_eq!(grid.n(), self.n);
+        self.metric = Self::metric_from(grid);
+    }
+
+    /// The fluid's stress-energy as seen by the Eulerian observer, at every point, from the current
+    /// primitives: ρ = ρ₀hW² − p, S_i = ρ₀hW² v_i, S_ij = ρ₀hW² v_i v_j + p γ_ij, S = γ^ij S_ij.
+    pub fn stress_energy(&self) -> Vec<crate::z4c::Z4cMatter> {
+        self.q
+            .iter()
+            .zip(&self.metric)
+            .map(|(q, m)| {
+                let v = [q[1], q[2], q[3]];
+                let vl = lower(&m.g, v);
+                let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
+                let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
+                let e = q[0] * h / (1.0 - v2);
+                let s_ij: [f64; 6] = std::array::from_fn(|c| {
+                    let (i, j) = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)][c];
+                    e * vl[i] * vl[j] + q[4] * m.g[c]
+                });
+                crate::z4c::Z4cMatter { rho: e - q[4], s_i: [e * vl[0], e * vl[1], e * vl[2]], s_ij, s: e * v2 + 3.0 * q[4] }
+            })
+            .collect()
     }
 
     fn atm_pressure(&self) -> f64 {
@@ -279,6 +314,11 @@ impl Fluid3d {
         let u2 = lin(&u0, 0.75, &u1, 0.25, &k1, 0.25 * dt);
         let k2 = self.rhs(&u2)?;
         self.u = lin(&u0, 1.0 / 3.0, &u2, 2.0 / 3.0, &k2, 2.0 / 3.0 * dt);
+        self.update_primitives()
+    }
+
+    /// Primitives from the conserved variables; atmosphere cells made consistent.
+    fn update_primitives(&mut self) -> Result<(), String> {
         for p in 0..self.u.len() {
             self.q[p] = self.to_prim(&self.metric[p], &self.u[p], &self.q[p])?;
             // keep atmosphere cells consistent
@@ -298,6 +338,53 @@ impl Fluid3d {
     pub fn central_density(&self) -> f64 {
         let c = (self.n - 1) / 2;
         self.q[self.idx(c, c, c)][0]
+    }
+}
+
+/// The fluid and Z4c evolved together (roadmap 5b-2): at every stage the fluid takes the metric
+/// of the current Z4c state and Z4c takes the fluid's stress-energy as its source; both advance
+/// with the same TVD RK3 step.
+pub struct FluidZ4c {
+    pub grid: Z4cGrid,
+    pub fluid: Fluid3d,
+    pub params: crate::z4c::Z4cParams,
+    pub eps_ko: f64,
+}
+
+impl FluidZ4c {
+    fn rates(&mut self) -> Result<(Vec<f64>, Vec<Cons5>), String> {
+        self.fluid.refresh_metric(&self.grid);
+        let u = self.fluid.u.clone();
+        let kf = self.fluid.rhs(&u)?;
+        self.grid.set_source(Some(std::sync::Arc::new(self.fluid.stress_energy())));
+        let kz = self.grid.rhs(&self.params, self.eps_ko);
+        Ok((kz, kf))
+    }
+
+    /// One TVD RK3 step of both.
+    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+        let (z0, u0) = (self.grid.raw().to_vec(), self.fluid.u.clone());
+        let comb = |a: f64, x: &[f64], b: f64, y: &[f64], c: f64, k: &[f64], out: &mut [f64]| {
+            for i in 0..out.len() {
+                out[i] = a * x[i] + b * y[i] + c * k[i];
+            }
+        };
+        let combf = |a: f64, x: &[Cons5], b: f64, y: &[Cons5], c: f64, k: &[Cons5]| -> Vec<Cons5> {
+            x.iter().zip(y).zip(k).map(|((x, y), k)| std::array::from_fn(|v| a * x[v] + b * y[v] + c * k[v])).collect()
+        };
+        let (kz, kf) = self.rates()?;
+        comb(1.0, &z0, 0.0, &z0, dt, &kz, self.grid.raw_mut());
+        self.fluid.u = combf(1.0, &u0, 0.0, &u0, dt, &kf);
+        let (z1, u1) = (self.grid.raw().to_vec(), self.fluid.u.clone());
+        let (kz, kf) = self.rates()?;
+        comb(0.75, &z0, 0.25, &z1, 0.25 * dt, &kz, self.grid.raw_mut());
+        self.fluid.u = combf(0.75, &u0, 0.25, &u1, 0.25 * dt, &kf);
+        let (z2, u2) = (self.grid.raw().to_vec(), self.fluid.u.clone());
+        let (kz, kf) = self.rates()?;
+        comb(1.0 / 3.0, &z0, 2.0 / 3.0, &z2, 2.0 / 3.0 * dt, &kz, self.grid.raw_mut());
+        self.fluid.u = combf(1.0 / 3.0, &u0, 2.0 / 3.0, &u2, 2.0 / 3.0 * dt, &kf);
+        self.fluid.refresh_metric(&self.grid);
+        self.fluid.update_primitives()
     }
 }
 
@@ -436,6 +523,37 @@ mod tests {
         let m1 = f.rest_mass();
         println!("TOV Cowling to t = 20: max |ρ_c/ρ_c(0) − 1| = {maxdev:.3e}, rest mass {m0:.5} → {m1:.5}");
         assert!(maxdev < 0.05, "central density drifts by {maxdev}");
+        assert!((m1 / m0 - 1.0).abs() < 1e-3, "rest mass {m0} → {m1}");
+    }
+
+    /// The star with its spacetime evolving (fluid and Z4c coupled): it stays in equilibrium, the
+    /// lapse at the centre holds its TOV value, and the rest mass is conserved.
+    #[test]
+    #[ignore = "a few minutes; run with --ignored"]
+    fn tov_star_stays_in_equilibrium_with_z4c() {
+        let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+        let (n, h) = (49, 0.5);
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| tov.at(x).0);
+        let eos = GammaLaw { gamma: 2.0 };
+        let fluid = Fluid3d::new(eos, &g, 1e-10, |x| tov.at(x).1);
+        let c = (n - 1) / 2;
+        let alpha0 = g.get(c, c, c, crate::z4c::Z_ALPHA);
+        let mut fz = FluidZ4c { grid: g, fluid, params: crate::z4c::Z4cParams::default(), eps_ko: 0.1 };
+        let (rho0, m0) = (fz.fluid.central_density(), fz.fluid.rest_mass());
+        let dt = 0.25 * h;
+        let (mut maxdev, mut maxda) = (0.0f64, 0.0f64);
+        for s in 1..=(20.0 / dt) as usize {
+            fz.step(dt).unwrap();
+            if s % 8 == 0 {
+                maxdev = maxdev.max((fz.fluid.central_density() / rho0 - 1.0).abs());
+                maxda = maxda.max((fz.grid.get(c, c, c, crate::z4c::Z_ALPHA) / alpha0 - 1.0).abs());
+            }
+        }
+        let m1 = fz.fluid.rest_mass();
+        println!("TOV with Z4c to t = 20: max |ρ_c/ρ_c(0) − 1| = {maxdev:.3e}, max |α_c/α_c(0) − 1| = {maxda:.3e} (α_c(0) = {alpha0:.4}), rest mass {m0:.5} → {m1:.5}");
+        assert!(maxdev < 0.05, "central density drifts by {maxdev}");
+        assert!(maxda < 0.05, "central lapse drifts by {maxda}");
         assert!((m1 / m0 - 1.0).abs() < 1e-3, "rest mass {m0} → {m1}");
     }
 

@@ -11,6 +11,7 @@ All notable changes are recorded here. The format follows
 - `fluid3d`: the Valencia formulation on a fixed curved slice (Cowling), and `Tov`, polytropic
   TOV stars in isotropic coordinates as initial data.
 - `Z4cGrid::gauge_with_derivatives`.
+- `Z4cGrid::set_source` and `fluid3d::FluidZ4c`: the fluid coupled to Z4c (its stress-energy as the source).
 
 Toward 0.2.0 (on `main`, not yet published).
 
