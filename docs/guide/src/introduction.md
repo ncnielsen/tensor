@@ -32,7 +32,7 @@ What it does **not** do yet:
 - several GPUs or clusters.
 
 For those, the established codes (the Einstein Toolkit, SpECTRE, GRChombo) are the tools
-today. The [roadmap](https://numericalsolution.com/#roadmap) shows the planned order.
+today. The [roadmap](https://numericalsolution.com/roadmap.html) shows the planned order.
 
 The code grew out of one research question: can a rotating pattern of light pump rotation
 into spacetime? That study runs on the same public interface, in the crate
