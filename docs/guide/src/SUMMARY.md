@@ -10,5 +10,7 @@
 - [Your own matter](matter.md)
 - [GPU and out-of-core](gpu.md)
 - [Units, conventions and names](conventions.md)
+- [Standard benchmarks](benchmarks.md)
+- [Black holes and mesh refinement](black-holes.md)
 - [What the tests guarantee](validation.md)
 - [Reproducing the study](reproducing.md)
