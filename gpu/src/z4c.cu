@@ -155,9 +155,213 @@ struct Derivs {
 };
 struct Matter { double rho, s_i[3], s_ij[6], s; };
 
+// ---- CCZ4 / Z4cc right-hand side (solver::z4c::z4_sc_rhs_with), line by line; Rust `.sum()` starts
+// at -0.0, an explicit `let mut x = 0.0` at +0.0, as in the rest of this file. Vacuum only.
+__device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, double s, double c,
+                          double k1, double k2, double eta, int evolve_lapse, int harmonic, int evolve_shift, double* r) {
+    double chi = fmax(u[CHI], CHI_FLOOR);
+    double gt[6], at[6];
+    for (int q = 0; q < 6; q++) { gt[q] = u[GT + q]; at[q] = u[AT + q]; }
+    double khat = u[KHAT], theta = u[THETA], alpha = u[ALPHA];
+    double ghat[3] = {u[GAM], u[GAM + 1], u[GAM + 2]};
+    double beta[3] = {u[BETA], u[BETA + 1], u[BETA + 2]};
+    double kd = khat + 2.0 * (1.0 - s) * theta;
+    double dkd[3];
+    for (int j = 0; j < 3; j++) dkd[j] = d.dkhat[j] + 2.0 * (1.0 - s) * d.dtheta[j];
+    double gi[6];
+    inverse6(gt, gi);
+    double gm[9], gim[9], am[9], dgm[3][9];
+    full6(gt, gm);
+    full6(gi, gim);
+    full6(at, am);
+    for (int k = 0; k < 3; k++) full6(d.dgt[k], dgm[k]);
+#define G(i, j) gm[3 * (i) + (j)]
+#define GI(i, j) gim[3 * (i) + (j)]
+#define A(i, j) am[3 * (i) + (j)]
+#define DG(k, i, j) dgm[k][3 * (i) + (j)]
+#define DDG(k, l, i, j) d.ddgt[(k) * 3 + (l)][sym6(i, j)]
+#define DDCHI(i, j) d.ddchi[(i) * 3 + (j)]
+#define DDAL(i, j) d.ddalpha[(i) * 3 + (j)]
+    const double* dchi = d.dchi;
+    const double* dal = d.dalpha;
+    double cl[3][3][3], cu[3][3][3];
+    for (int k = 0; k < 3; k++)
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++) cl[k][i][j] = 0.5 * (DG(i, j, k) + DG(j, i, k) - DG(k, i, j));
+    for (int k = 0; k < 3; k++)
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++) {
+                double t = -0.0;
+                for (int l = 0; l < 3; l++) t += GI(k, l) * cl[l][i][j];
+                cu[k][i][j] = t;
+            }
+    double gtd[3], zt[3], ghat_c[3], ghat_sc[3];
+    for (int i = 0; i < 3; i++) {
+        double o = -0.0;
+        for (int j = 0; j < 3; j++) {
+            double t = -0.0;
+            for (int k = 0; k < 3; k++) t += GI(j, k) * cu[i][j][k];
+            o += t;
+        }
+        gtd[i] = o;
+    }
+    for (int i = 0; i < 3; i++) zt[i] = 0.5 * (ghat[i] - gtd[i]);
+    for (int i = 0; i < 3; i++) ghat_c[i] = c * ghat[i] + (1.0 - c) * gtd[i];
+    double sc = s * c;
+    for (int i = 0; i < 3; i++) ghat_sc[i] = sc * ghat[i] + (1.0 - sc) * gtd[i];
+    double lap_chi_part = -0.0;
+    for (int k = 0; k < 3; k++) {
+        double t = -0.0;
+        for (int l = 0; l < 3; l++) t += GI(k, l) * (DDCHI(k, l) - 1.5 * dchi[k] * dchi[l] / chi);
+        lap_chi_part += t;
+    }
+    double gc_dchi = -0.0;
+    for (int k = 0; k < 3; k++) gc_dchi += ghat_c[k] * dchi[k];
+    double rhat[3][3];
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            double conf = 0.0;
+            for (int k = 0; k < 3; k++) {
+                for (int l = 0; l < 3; l++) conf -= 0.5 * GI(k, l) * DDG(k, l, i, j);
+                conf += 0.5 * (G(k, i) * d.dgam[j][k] + G(k, j) * d.dgam[i][k]);
+                conf += 0.5 * (cl[i][j][k] + cl[j][i][k]) * ghat_c[k];
+            }
+            for (int k = 0; k < 3; k++)
+                for (int l = 0; l < 3; l++) {
+                    double t = 0.0;
+                    for (int mm = 0; mm < 3; mm++)
+                        t += cu[mm][k][i] * cl[mm][l][j] + cu[mm][k][i] * cl[j][mm][l] + cu[mm][k][j] * cl[i][mm][l];
+                    conf += GI(k, l) * t;
+                }
+            double cd = -0.0;
+            for (int k = 0; k < 3; k++) cd += cu[k][i][j] * dchi[k];
+            double chi_part = 0.5 * (DDCHI(i, j) - 0.5 * dchi[i] * dchi[j] / chi + G(i, j) * lap_chi_part - cd - G(i, j) * gc_dchi);
+            rhat[i][j] = chi * conf + chi_part;
+        }
+    double tr_rhat = -0.0;
+    for (int i = 0; i < 3; i++) {
+        double t = -0.0;
+        for (int j = 0; j < 3; j++) t += GI(i, j) * rhat[i][j];
+        tr_rhat += t;
+    }
+    double a_mix[3][3], a_up[3][3];
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            double t = -0.0;
+            for (int k = 0; k < 3; k++) t += GI(i, k) * A(k, j);
+            a_mix[i][j] = t;
+        }
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            double t = -0.0;
+            for (int k = 0; k < 3; k++) t += a_mix[i][k] * GI(k, j);
+            a_up[i][j] = t;
+        }
+    double aa = -0.0;
+    for (int i = 0; i < 3; i++) {
+        double t = -0.0;
+        for (int j = 0; j < 3; j++) t += A(i, j) * a_up[i][j];
+        aa += t;
+    }
+    double div_beta = d.dbeta[0][0] + d.dbeta[1][1] + d.dbeta[2][2];
+
+    for (int f = 0; f < NZ4C; f++) r[f] = 0.0;
+    r[CHI] = 2.0 / 3.0 * chi * (alpha * (kd + 2.0 * s * theta) - div_beta);
+    double zt_term = -0.0;
+    for (int i = 0; i < 3; i++) zt_term += zt[i] * (alpha * dchi[i] - chi * dal[i]);
+    double dtheta = alpha * (kd * kd / 3.0 - (1.0 - 4.0 / 3.0 * s) * kd * theta - k1 * (2.0 + k2) * theta - 2.0 / 3.0 * s * theta * theta
+                             - 0.5 * aa + 0.5 * tr_rhat)
+                  + zt_term;
+    double damp_k = s == 0.0 ? -3.0 * k1 * (1.0 + k2) : k1 * (1.0 - k2);
+    double zt_dchi = -0.0;
+    for (int i = 0; i < 3; i++) zt_dchi += zt[i] * dchi[i];
+    double lap = 0.0;
+    for (int i = 0; i < 3; i++) {
+        lap += chi * ghat_sc[i] * dal[i];
+        for (int j = 0; j < 3; j++) lap += GI(i, j) * (-chi * DDAL(i, j) + 0.5 * dchi[i] * dal[j] + alpha * (1.0 - s) * rhat[i][j]);
+    }
+    double dk = alpha * ((1.0 - 2.0 / 3.0 * s) * kd * kd - 2.0 * (1.0 - 5.0 / 3.0 * s) * kd * theta + damp_k * theta + 4.0 / 3.0 * s * theta * theta
+                         + s * aa + 2.0 * (1.0 - s) * c * zt_dchi)
+              + lap;
+    r[THETA] = dtheta;
+    r[KHAT] = dk - 2.0 * (1.0 - s) * dtheta;
+    double x[3][3];
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            double zc = -0.0;
+            for (int k = 0; k < 3; k++) zc += zt[k] * (G(k, i) * dchi[j] + G(k, j) * dchi[i]);
+            double cda = -0.0;
+            for (int k = 0; k < 3; k++) cda += cu[k][i][j] * dal[k];
+            x[i][j] = chi * (-DDAL(i, j) + cda) - 0.5 * (dchi[i] * dal[j] + dchi[j] * dal[i]) + c * alpha * zc + alpha * rhat[i][j];
+        }
+    double x_tr = -0.0;
+    for (int i = 0; i < 3; i++) {
+        double t = -0.0;
+        for (int j = 0; j < 3; j++) t += GI(i, j) * x[i][j];
+        x_tr += t;
+    }
+    const int I[6] = {0, 0, 0, 1, 1, 2}, J[6] = {0, 1, 2, 1, 2, 2};
+    for (int q = 0; q < 6; q++) {
+        int i = I[q], j = J[q];
+        double lie_g = -0.0, aak = -0.0, lie_a = -0.0;
+        for (int k = 0; k < 3; k++) lie_g += G(i, k) * d.dbeta[j][k] + G(j, k) * d.dbeta[i][k];
+        r[GT + q] = -2.0 * alpha * A(i, j) + lie_g - 2.0 / 3.0 * G(i, j) * div_beta;
+        for (int k = 0; k < 3; k++) aak += A(i, k) * a_mix[k][j];
+        for (int k = 0; k < 3; k++) lie_a += A(i, k) * d.dbeta[j][k] + A(j, k) * d.dbeta[i][k];
+        r[AT + q] = alpha * (-2.0 * aak + (kd - 2.0 * (1.0 - s) * theta) * A(i, j)) + lie_a - 2.0 / 3.0 * A(i, j) * div_beta
+                  + (x[i][j] - G(i, j) * x_tr / 3.0);
+    }
+    for (int i = 0; i < 3; i++) {
+        double v = 0.0;
+        for (int j = 0; j < 3; j++) {
+            for (int k = 0; k < 3; k++) {
+                v += 2.0 * alpha * cu[i][j][k] * a_up[j][k];
+                v += GI(j, k) * d.ddbeta[j * 3 + k][i] + GI(i, j) * d.ddbeta[j * 3 + k][k] / 3.0;
+            }
+            v += 2.0 * alpha * (-1.5 * a_up[i][j] * dchi[j] / chi + GI(i, j) * ((1.0 - 4.0 / 3.0 * s) * d.dtheta[j] - 2.0 / 3.0 * dkd[j]));
+            v -= 2.0 * c * theta * GI(i, j) * dal[j] + 2.0 * a_up[i][j] * dal[j];
+            v -= ghat_c[j] * d.dbeta[j][i];
+        }
+        v -= 2.0 * alpha * c * (2.0 / 3.0 * kd + 4.0 / 3.0 * s * theta + k1) * zt[i];
+        v += 2.0 / 3.0 * ghat_c[i] * div_beta;
+        r[GAM + i] = v;
+    }
+    if (evolve_lapse) r[ALPHA] = harmonic ? -alpha * alpha * khat : -2.0 * alpha * khat;
+    if (evolve_shift == 2) {
+        for (int i = 0; i < 3; i++) {
+            double ga = 0.0, gc = 0.0;
+            for (int j = 0; j < 3; j++) {
+                ga += GI(i, j) * dal[j];
+                gc += GI(i, j) * dchi[j];
+            }
+            r[BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * ghat[i] + 0.5 * gc);
+        }
+    } else if (evolve_shift == 3) {
+        for (int i = 0; i < 3; i++) r[BETA + i] = ghat[i] - eta * beta[i];
+    } else if (evolve_shift) {
+        for (int i = 0; i < 3; i++) r[BETA + i] = 0.75 * ghat[i] - eta * beta[i];
+    }
+    for (int f = 0; f < NZ4C; f++) {
+        bool frozen = (f == ALPHA && !evolve_lapse) || (f >= BETA && !evolve_shift);
+        if (!frozen) r[f] += adv[f];
+    }
+#undef G
+#undef GI
+#undef A
+#undef DG
+#undef DDG
+#undef DDCHI
+#undef DDAL
+}
+
 __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m,
                         double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic,
                         int evolve_shift, double* r) {
+    // the flag word `harmonic` carries the scheme as harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc)
+    int scheme = harmonic >> 1;
+    harmonic &= 1;
+    if (scheme == 1) { z4_sc_rhs(u, d, adv, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
+    if (scheme == 2) { z4_sc_rhs(u, d, adv, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
     double chi = fmax(u[CHI], CHI_FLOOR);  // = numerical_relativity::z4c::CHI_FLOOR
     double gt[6], at[6];
     for (int c = 0; c < 6; c++) { gt[c] = u[GT + c]; at[c] = u[AT + c]; }
