@@ -45,8 +45,14 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       K derived (−∂_tγ/2α; time reversal for the collapsing run), prescribed exact lapse via a runner RK4 hook
       (expanding), harmonic slicing from lapse 1 (collapsing). c = 0.0021195119214608 vs the paper's
       0.0021195119214617 (checks λ). Short runs 4th order (3.95, 3.99). All tests of the 2004 spec now run.
-- [ ] 1c. Run all at ρ = 1, 2, 4 to T = 1000 (CPU; 1D channels are cheap); convergence factors.
-- [ ] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
+- [x] 1c. Run all at ρ = 1, 2, 4 to T = 1000 (CPU; 1D channels are cheap); convergence factors.
+      *Matrix of 36 done 11 Dec (summary: benchmarks/results/testbeds/summary.md). Robust stability and linear wave
+      pass everywhere; gauge waves converge at 4th order (16.0) until they fail; specified-gauge crash times do not
+      depend on ρ (A = 0.01: 450/400/500; A = 0.1: 20/30/20); puncture gauge A = 0.01 passes; puncture gauge
+      A = 0.1 diverges, worse at higher ρ (H∞ 0.007/0.11/0.73): numerical, open. Shifted gauge wave and Gowdy
+      runs follow.*
+- [x] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
+      *Done on the Verification page: agreement except the puncture-gauge A = 0.1 gauge wave (open problem).*
       References gathered (11 Dec):
       * Cao & Hilditch, PRD 85, 124032 (2012), arXiv:1111.2177. Z4c vs BSSNOK, 2nd-order FD, σ = 0.02,
         κ1 = 0.02, λ = 0.5 (unshifted). Robust stability and linear wave with the puncture gauge:
@@ -154,6 +160,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 12:47: 1c/1d done (matrix complete; Verification updated; one open problem).
 - 11 Dec 2026, 12:34: 6x-c (format-2 runner, nr-run dispatch).
 - 11 Dec 2026, 12:20: 6x-a/b (HDF5 output, format-2 parser).
 - 11 Dec 2026, 12:08: 5a done (built-in scalar field).
