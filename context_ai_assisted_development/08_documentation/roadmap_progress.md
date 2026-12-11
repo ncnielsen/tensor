@@ -306,10 +306,13 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       hardware); fluids in 0.3. Their code already in the crates goes behind non-default features for 0.2 and is
       listed in the changelog as not part of the release. Estimate given 11 Dec: about 14–15 Dec, then the user's
       go-ahead to publish.
+      **User approved publishing 0.2 (11 Dec, 22:47)** once the ρ = 4 benchmark runs (paper settings) and the head-on
+      rerun (common horizon) are done and recorded: publish then without asking again.
       0.2.0 when items 1, 2a–2e and run-file format 2 (centred boxes; one HDF5 file per run via `hdf5-pure`) are done (ask the user before publishing): CHANGELOG, guide,
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 22:47: user approved publishing 0.2 once the ρ = 4 runs and the head-on rerun are done.
 - 11 Dec 2026, 22:44: 3z planned: data-centre GPUs tested by renting cloud instances.
 - 11 Dec 2026, 22:37: 0.2 scope decided: CCZ4 in, HIP out, fluids 0.3; estimate 14–15 Dec.
 - 11 Dec 2026, 21:45: horizon finder: common horizon validated against an independent solver (sep 0.5); threshold is 0.766 in our units; Newton fallback.
