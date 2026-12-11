@@ -103,7 +103,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       0.02), damped CCZ4 (κ₁ = 1) runs the A = 0.1 gauge wave to t = 1000 at ρ = 1 and 2 (error 1.9 → 0.17,
       α within [0.96, 1.06]), as in the paper. Damped Z4c with σ = 1 also reaches t = 1000 at ρ = 1 but its lapse
       drifts to [1.29, 1.41]. A test now pins the damping terms to the exact damped-Z4 rates (Gundlach et al.).
-      Not done: the paper also imposes tr Ã = 0 after every sub-step. Queued: 1f (puncture gauge) with σ = 1.*
+      Not done: the paper also imposes tr Ã = 0 after every sub-step. Queued: 1f (puncture gauge) with σ = 1.
+      GPU done 11 Dec: line-by-line CUDA port, scheme carried in the flag word; GP3 on the RTX 4090 (Windows 11):
+      CCZ4 (damped) and Z4cc (harmonic lapse and shift) 0 values differ from the CPU. Remaining: matter terms
+      (CCZ4 is vacuum-only on CPU and GPU).*
 
 ## 2. Black holes — planned
 - [x] 2a. Puncture initial data. *Done 11 Dec (while the step-1 matrix ran), `numerical_relativity::punctures`:
@@ -252,6 +255,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 19:33: 1g CCZ4/Z4cc on the GPU, bit for bit with the CPU (GP3, RTX 4090 under Windows).
 - 11 Dec 2026, 19:19: 1g decisive: damped CCZ4 with the paper's dissipation (σ = 1) passes the A = 0.1 gauge wave to t = 1000.
 - 11 Dec 2026, 18:53: 3y-1 Headscale server up on the laptop (own relay, certificate, DNS updater); laptop joined.
 - 11 Dec 2026, 18:53: CCZ4 gauge wave lasts 5–10× longer than Z4c, not yet 1000; gauge-wave growth analysed (continuum mode + numerical part without dissipation).
