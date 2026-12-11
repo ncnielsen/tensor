@@ -1,5 +1,5 @@
 [package]
-name = "simulation"
+name = "numerical-relativity-pump"
 description = "Light-pump experiments in numerical relativity: pump protocols, run files, nonlinear and linear runners with checkpoints"
 version.workspace = true
 edition.workspace = true
@@ -15,6 +15,7 @@ categories.workspace = true
 exclude = ["results/", "runs/phase_b/", "runs/phase_c/", "*.log", "*.sh"]
 
 [dependencies]
-solver = { path = "../solver", version = "0.1.0" }
-gpu = { path = "../gpu", version = "0.1.0" }
+numerical-relativity = { path = "../solver", version = "0.1.0" }
+numerical-relativity-gpu = { path = "../gpu", version = "0.1.0" }
 rayon = "1"
+toml = "0.8"

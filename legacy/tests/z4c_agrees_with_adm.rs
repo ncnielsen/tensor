@@ -1,7 +1,7 @@
-//! Moved from solver::z4c_grid (test Z5) when the ADM code became the `legacy` crate.
-use solver::z4c::{Z4cParams, Z_ALPHA, Z_CHI, Z_GT};
-use solver::boundary::coord;
-use solver::z4c_grid::*;
+//! Moved from numerical_relativity::z4c_grid (test Z5) when the ADM code became the `legacy` crate.
+use numerical_relativity::z4c::{Z4cParams, Z_ALPHA, Z_CHI, Z_GT};
+use numerical_relativity::boundary::coord;
+use numerical_relativity::z4c_grid::*;
 
 /// Test Z5: Z4c and the verified ADM code evolve the same smooth,
 /// constraint-satisfying data (flat γ, K = 0, a Gaussian bump in α,

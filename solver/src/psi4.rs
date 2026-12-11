@@ -542,3 +542,16 @@ mod tests {
         assert!((j_td1 / j_td0 - 1.0).abs() > 10.0 * (f1.angular_momentum / f0.angular_momentum - 1.0).abs().max(1e-4), "time-domain J should suffer from the bump");
     }
 }
+
+/// Ψ₄ at the nodes of `sphere` from Weyl fields `w` (point-major, 12 per point, as
+/// [`crate::z4c_grid::Z4cGrid::weyl_fields`]) by 4×4×4 Lagrange interpolation.
+pub fn sample_psi4(w: &[f64], n: usize, h: f64, sphere: &crate::sphere::SphereQuadrature) -> Vec<[f64; 2]> {
+    sphere
+        .nodes
+        .iter()
+        .map(|q| {
+            let v: Vec<f64> = (0..12).map(|c| crate::sphere::interpolate(w, n, h, 12, c, q.x).expect("sphere outside the grid")).collect();
+            psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), q.x)
+        })
+        .collect()
+}

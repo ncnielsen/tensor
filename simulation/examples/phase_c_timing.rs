@@ -1,5 +1,5 @@
 //! Timing of the parts of one Phase C step (development aid).
-use simulation::phase_c::{initial_grid, PhaseCConfig};
+use numerical_relativity_pump::phase_c::{initial_grid, PhaseCConfig};
 use std::time::Instant;
 
 fn main() {
@@ -18,7 +18,7 @@ fn main() {
     println!("rk4 step {:.2} s (second, shift now nonzero)", t.elapsed().as_secs_f64());
     // the pointwise Z4c algebra alone, once per point
     {
-        use solver::z4c::{z4c_rhs, Z4cDerivs, Z4cMatter, Z4C_FIELDS};
+        use numerical_relativity::z4c::{z4c_rhs, Z4cDerivs, Z4cMatter, Z4C_FIELDS};
         let npts = g.n().pow(3);
         let mut u = [0.0; Z4C_FIELDS];
         u[0] = 1.0;

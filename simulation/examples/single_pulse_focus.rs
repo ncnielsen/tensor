@@ -12,8 +12,8 @@
 //! Gaussian-beam prediction σ√(1 + (z/z_R)²)/√2 with z_R = kσ²/2.
 //!
 //! Run: cargo run --release -p simulation --example single_pulse_focus
-use simulation::pump::{Polarisation, WavePacket};
-use simulation::spectral::{dft3, C};
+use numerical_relativity_pump::pump::{Polarisation, WavePacket};
+use numerical_relativity_pump::spectral::{dft3, C};
 use std::f64::consts::PI;
 
 fn wavenumber(m: usize, n: usize, h: f64) -> f64 {

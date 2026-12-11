@@ -3,7 +3,7 @@
 //!
 //! * Every packet is present at t = 0, set back along its path by its firing
 //!   time ([`PumpProtocol::shots`]); one CTT solve
-//!   ([`solver::initial_data::solve_with_momentum`]) gives constraint-
+//!   ([`numerical_relativity::initial_data::solve_with_momentum`]) gives constraint-
 //!   satisfying data for the whole train.
 //! * Z4c + Maxwell evolution (1+log, Gamma-driver, κ₁ = 0.02, Sommerfeld).
 //! * Observables: Ψ₄ on spheres (full sphere and polar caps) with radiated
@@ -12,11 +12,11 @@
 //!   the Z4 constraint variable Θ as a constraint monitor.
 
 use crate::pump::PumpProtocol;
-use solver::initial_data::solve_with_momentum;
-use solver::psi4::{ffi_flux, psi4_from_eb, Psi4Flux};
-use solver::sphere::{interpolate, SphereQuadrature};
-use solver::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
-use solver::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
+use numerical_relativity::initial_data::solve_with_momentum;
+use numerical_relativity::psi4::{ffi_flux, Psi4Flux};
+use numerical_relativity::sphere::SphereQuadrature;
+use numerical_relativity::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
+use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// Settings of one Phase C run.
 #[derive(Debug, Clone)]
@@ -60,7 +60,7 @@ pub struct PhaseCConfig {
     /// the checkpoint format is unchanged.
     pub komar: bool,
     /// GPU, nonlinear code: keep the state in host RAM and stream it through the
-    /// GPU in slabs of x-planes (`gpu::OutOfCoreZ4c`; needs `lsrk`). `Some(0)`
+    /// GPU in slabs of x-planes (`numerical_relativity_gpu::OutOfCoreZ4c`; needs `lsrk`). `Some(0)`
     /// chooses the slab from an 18 GB budget, `Some(k)` uses k planes.
     /// Bitwise the same as the in-core GPU run (test GP10).
     pub out_of_core: Option<usize>,
@@ -181,16 +181,6 @@ pub fn initial_grid(cfg: &PhaseCConfig) -> (Z4cGrid, f64, usize) {
     (g, d.adm_mass, d.iterations)
 }
 
-fn sample_psi4(w: &[f64], n: usize, h: f64, sphere: &SphereQuadrature) -> Vec<[f64; 2]> {
-    sphere
-        .nodes
-        .iter()
-        .map(|q| {
-            let v: Vec<f64> = (0..12).map(|c| interpolate(w, n, h, 12, c, q.x).expect("sphere outside the grid")).collect();
-            psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), q.x)
-        })
-        .collect()
-}
 
 /// Cut-offs ω₀ for the fixed-frequency integration of Ψ₄. The packets'
 /// light has ω = 2π/λ ≈ 4.2 and the train's gravitational radiation sits at
@@ -283,12 +273,12 @@ impl Recorder {
                         let (e, b) = em(ix, iy, iz);
                         u += (e.iter().map(|v| v * v).sum::<f64>() + b.iter().map(|v| v * v).sum::<f64>()) * h * h * h / (8.0 * std::f64::consts::PI);
                         // φ^i S_i √γ d³x, φ = (−y, x, 0), with the momentum density
-                        // S_i = √γ ε_ijk E^j B^k / 4π (solver::maxwell::em_matter) and
+                        // S_i = √γ ε_ijk E^j B^k / 4π (numerical_relativity::maxwell::em_matter) and
                         // √γ = χ^(−3/2) in the nonlinear run; flat (E × B / 4π) in the linear run
                         let dl = if self.curved_em {
-                            let chi = g.get(ix, iy, iz, solver::z4c::Z_CHI);
-                            let gamma: [f64; 6] = std::array::from_fn(|c| g.get(ix, iy, iz, solver::z4c::Z_GT + c) / chi);
-                            let (_, s_i, _, _) = solver::maxwell::em_matter(&e, &b, &gamma);
+                            let chi = g.get(ix, iy, iz, numerical_relativity::z4c::Z_CHI);
+                            let gamma: [f64; 6] = std::array::from_fn(|c| g.get(ix, iy, iz, numerical_relativity::z4c::Z_GT + c) / chi);
+                            let (_, s_i, _, _) = numerical_relativity::maxwell::em_matter(&e, &b, &gamma);
                             (x[0] * s_i[1] - x[1] * s_i[0]) * chi.powf(-1.5) * h * h * h
                         } else {
                             let (sx, sy) = (e[1] * b[2] - e[2] * b[1], e[2] * b[0] - e[0] * b[2]);
@@ -444,116 +434,7 @@ impl Recorder {
     }
 }
 
-/// A run's state on disk: the grid after `next_step − 1` steps and the
-/// recorder. Little-endian f64 throughout; written to `<path>.tmp` and renamed,
-/// so a run killed while writing keeps the previous checkpoint. [`Checkpoint::save`]
-/// also keeps the one before as `<path>.prev` and refuses a non-finite state;
-/// [`Checkpoint::load`] falls back to `.prev` if the latest is damaged.
-struct Checkpoint {
-    steps: usize,
-    next_step: usize,
-    initial_mass: f64,
-    ctt_iterations: usize,
-    recorder: Vec<f64>,
-    data: Vec<f64>,
-}
-
-/// Version 2 (8 Dec 2026): samples carry `em_jz`. Version-1 files are refused.
-const CHECKPOINT_MAGIC: f64 = 7.0723e7 + 2.0;
-
-impl Checkpoint {
-    fn write(&self, path: &std::path::Path) -> std::io::Result<()> {
-        use std::io::Write;
-        let tmp = path.with_extension("tmp");
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let mut f = std::io::BufWriter::with_capacity(1 << 24, std::fs::File::create(&tmp)?);
-        let head = [
-            CHECKPOINT_MAGIC,
-            self.steps as f64,
-            self.next_step as f64,
-            self.initial_mass,
-            self.ctt_iterations as f64,
-            self.recorder.len() as f64,
-            self.data.len() as f64,
-        ];
-        for x in head.iter().chain(&self.recorder).chain(&self.data) {
-            f.write_all(&x.to_le_bytes())?;
-        }
-        f.into_inner().map_err(|e| e.into_error())?.sync_all()?;
-        std::fs::rename(&tmp, path)
-    }
-
-    fn prev_path(path: &std::path::Path) -> std::path::PathBuf {
-        let mut p = path.as_os_str().to_owned();
-        p.push(".prev");
-        p.into()
-    }
-
-    /// Write a new checkpoint, keeping the previous one as `<path>.prev`.
-    /// A state with NaN or Inf is refused (the existing checkpoints stay):
-    /// a blown-up run must never overwrite its last good state.
-    fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
-        if !self.data.iter().chain(&self.recorder).all(|x| x.is_finite()) {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!("state not finite before step {}: checkpoint refused, {} and its .prev kept", self.next_step, path.display()),
-            ));
-        }
-        if path.exists() {
-            std::fs::rename(path, Self::prev_path(path))?;
-        }
-        self.write(path)
-    }
-
-    /// The latest readable checkpoint: `<path>`, else `<path>.prev`; None if neither exists.
-    fn load(path: &std::path::Path, log: &mut impl FnMut(&str)) -> Option<Self> {
-        let prev = Self::prev_path(path);
-        if path.exists() {
-            match Self::read(path) {
-                Ok(ck) => return Some(ck),
-                Err(e) if prev.exists() => log(&format!("checkpoint unreadable ({e}); falling back to {}", prev.display())),
-                Err(e) => panic!("read checkpoint: {e}"),
-            }
-        }
-        if prev.exists() {
-            let ck = Self::read(&prev).expect("read previous checkpoint");
-            log(&format!("resuming from the previous checkpoint (step {})", ck.next_step));
-            return Some(ck);
-        }
-        None
-    }
-
-    /// Remove `<path>` and `<path>.prev` (the run is complete).
-    fn remove(path: &std::path::Path) {
-        let _ = std::fs::remove_file(path);
-        let _ = std::fs::remove_file(Self::prev_path(path));
-    }
-
-    fn read(path: &std::path::Path) -> std::io::Result<Self> {
-        let bytes = std::fs::read(path)?;
-        let v: Vec<f64> = bytes.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
-        let bad = |m: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{}: {m}", path.display()));
-        if v.len() < 7 || v[0] != CHECKPOINT_MAGIC {
-            return Err(bad("not a Phase C checkpoint"));
-        }
-        let (nr, nd) = (v[5] as usize, v[6] as usize);
-        if v.len() != 7 + nr + nd {
-            return Err(bad("truncated"));
-        }
-        Ok(Self {
-            steps: v[1] as usize,
-            next_step: v[2] as usize,
-            initial_mass: v[3],
-            ctt_iterations: v[4] as usize,
-            recorder: v[7..7 + nr].to_vec(),
-            data: v[7 + nr..].to_vec(),
-        })
-    }
-}
-
-/// Execute a run. `log` receives progress lines.
+/// Execute a run (checkpoints: `numerical_relativity::simulation::Simulation::checkpoint`). `log` receives progress lines.
 pub fn run(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
     run_until(cfg, log, None).expect("run halted")
 }
@@ -562,377 +443,145 @@ pub fn run(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
 /// `halt_at = Some(k)` the run writes a checkpoint after step k and returns
 /// None (for tests of the resume path).
 pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Option<PhaseCResult> {
-    let resume = cfg.checkpoint.as_ref().and_then(|p| Checkpoint::load(p, &mut log));
-    let (mut g, initial_mass, ctt_iterations) = match &resume {
-        Some(ck) => {
-            let mut g = Z4cGrid::new_with_maxwell(cfg.n(), cfg.spacing(), Z4cBoundary::Sommerfeld);
-            g.set_radpower(cfg.radpower);
-            assert_eq!(g.raw().len(), ck.data.len(), "checkpoint grid size");
-            g.raw_mut().copy_from_slice(&ck.data);
-            (g, ck.initial_mass, ck.ctt_iterations)
-        }
-        None => initial_grid(cfg),
+    use numerical_relativity::simulation::{CheckpointConfig, CpuZ4c, Integrator, Simulation};
+    use numerical_relativity_gpu::evolvers::{GpuZ4cEvolver, OutOfCoreZ4cEvolver};
+    // On a resume the initial data come from the checkpoint: skip the CTT solve.
+    let resuming = cfg.checkpoint.as_ref().is_some_and(|p| p.exists() || checkpoint_prev(p).exists());
+    let (g, mut initial_mass, mut ctt_iterations) = if resuming {
+        let mut g = Z4cGrid::new_with_maxwell(cfg.n(), cfg.spacing(), Z4cBoundary::Sommerfeld);
+        g.set_radpower(cfg.radpower);
+        (g, 0.0, 0)
+    } else {
+        initial_grid(cfg)
     };
-    let n = g.n();
-    let h = g.h();
-    log(&format!("n = {n}, h = {h:.4}, CTT iterations {ctt_iterations}, M_ADM(data) = {initial_mass:.6e}"));
-    let dt = 0.25 * h;
-    let steps = (cfg.t_end / dt).round() as usize;
-    let mut rec = Recorder::new(cfg, true);
-    let mut first = 0;
-    if let Some(ck) = &resume {
-        assert_eq!(ck.steps, steps, "checkpoint from a different run");
-        rec.restore(&ck.recorder);
-        first = ck.next_step;
-        log(&format!("resumed from checkpoint at step {first}/{steps}"));
-    }
-    let mut last_save = std::time::Instant::now();
-    // GPU: the evolution, the Weyl fields and their sphere samples run on the
-    // GPU; the state is copied back only on sample steps, for the slow
-    // observables. Spheres are registered in the Recorder's order and found
-    // again by address.
-    let nf_all = g.raw().len() / (n * n * n);
-    let mut oc = match (cfg.gpu, cfg.out_of_core) {
+    let (n, h) = (g.n(), g.h());
+    let evolver: Box<dyn numerical_relativity::simulation::Evolver> = match (cfg.gpu, cfg.out_of_core) {
         (true, Some(planes)) => {
             assert!(cfg.lsrk, "out-of-core needs the low-storage RK");
-            let slab = if planes > 0 {
-                planes
-            } else {
-                (4..=n).take_while(|&s| gpu::OutOfCoreZ4c::gpu_bytes(n, nf_all, s) <= 18_000_000_000).last().unwrap_or(4)
-            };
-            let mut z = gpu::OutOfCoreZ4c::new(n, h, nf_all, g.raw(), slab).expect("GPU out-of-core evolution");
-            z.set_radpower(cfg.radpower).expect("GPU NewRad weights");
-            log(&format!("evolving out-of-core on the GPU: slabs of {slab} x-planes (low-storage RK)"));
-            Some(z)
+            let e = OutOfCoreZ4cEvolver::new(g, cfg.params, cfg.eps_ko, planes, None).expect("GPU out-of-core evolution");
+            log("evolving out-of-core on the GPU (low-storage RK)");
+            Box::new(e)
         }
-        _ => None,
+        (true, None) => {
+            let integ = if cfg.lsrk { Integrator::LowStorageRk4 } else { Integrator::Rk4 };
+            log(if cfg.lsrk { "evolving on the GPU (low-storage RK)" } else { "evolving on the GPU" });
+            Box::new(GpuZ4cEvolver::new(g, cfg.params, integ, cfg.eps_ko, None).expect("GPU evolution"))
+        }
+        _ => Box::new(CpuZ4c::from_params(g, cfg.params, Integrator::Rk4, cfg.eps_ko)),
     };
-    let mut gz = (cfg.gpu && oc.is_none()).then(|| {
-        let nf = nf_all;
-        let storage = if cfg.lsrk { gpu::Storage::LowStorage } else { gpu::Storage::Rk4 };
-        let mut z = gpu::GpuZ4c::with_storage(n, h, nf, g.raw(), storage).expect("GPU evolution");
-        z.set_radpower(cfg.radpower).expect("GPU NewRad weights");
-        log(if cfg.lsrk { "evolving on the GPU (low-storage RK)" } else { "evolving on the GPU" });
-        z
-    });
-    let mut sphere_ids: Vec<(*const SphereQuadrature, usize)> = Vec::new();
-    if let Some(z) = gz.as_mut() {
-        for sph in rec.full.iter().chain(rec.caps.iter()).map(|f| &f.sphere) {
-            let nodes: Vec<[f64; 3]> = sph.nodes.iter().map(|q| q.x).collect();
-            sphere_ids.push((sph as *const _, z.register_sphere(&nodes).expect("GPU sphere")));
-        }
-    }
-    for step in first..=steps {
-        let t = step as f64 * dt;
-        let sample_step = step % cfg.sample_every == 0 || step == steps;
-        let w = match (gz.as_mut(), oc.as_mut()) {
-            (Some(z), _) => {
-                if sample_step && step > 0 {
-                    z.download_state(g.raw_mut()).expect("GPU download");
-                }
-                z.weyl().expect("GPU Weyl");
-                Vec::new()
-            }
-            (None, Some(z)) => {
-                if sample_step && step > 0 {
-                    z.download_state(g.raw_mut()).expect("GPU download");
-                }
-                z.weyl().expect("GPU Weyl");
-                Vec::new()
-            }
-            (None, None) => g.weyl_fields(),
-        };
-        let w: &[f64] = match oc.as_ref() {
-            Some(z) => z.weyl_fields(),
-            None => &w,
-        };
-        let mut psi4 = |sph: &SphereQuadrature| -> Vec<[f64; 2]> {
-            match gz.as_mut() {
-                Some(z) => {
-                    let id = sphere_ids.iter().find(|(p, _)| std::ptr::eq(*p, sph)).expect("unregistered sphere").1;
-                    let v = z.sample_sphere(id).expect("GPU sphere sample");
-                    sph.nodes.iter().zip(&v).map(|(q, c)| psi4_from_eb(&c[0..6].try_into().unwrap(), &c[6..12].try_into().unwrap(), q.x)).collect()
-                }
-                None => sample_psi4(w, n, h, sph),
-            }
-        };
-        let em = |ix, iy, iz| {
-            let e = [0, 1, 2].map(|c| g.get(ix, iy, iz, Z_E + c));
-            let b = [0, 1, 2].map(|c| g.get(ix, iy, iz, Z_B + c));
-            (e, b)
-        };
-        rec.record(cfg, &g, em, &mut psi4, step, steps, t, dt);
-        if step < steps {
-            match (gz.as_mut(), oc.as_mut()) {
-                (Some(z), _) if cfg.lsrk => z.step_lsrk(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
-                (Some(z), _) => z.step_rk4(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
-                (None, Some(z)) => z.step_lsrk(dt, &cfg.params, cfg.eps_ko).expect("GPU step"),
-                (None, None) => g.step_rk4(dt, &cfg.params, cfg.eps_ko),
-            }
-            let halt = halt_at == Some(step + 1);
-            if let Some(path) = &cfg.checkpoint
-                && (halt || last_save.elapsed().as_secs_f64() > 60.0 * cfg.checkpoint_minutes)
-            {
-                if let Some(z) = gz.as_ref() {
-                    z.download_state(g.raw_mut()).expect("GPU download");
-                }
-                if let Some(z) = oc.as_ref() {
-                    z.download_state(g.raw_mut()).expect("GPU download");
-                }
-                let ck = Checkpoint { steps, next_step: step + 1, initial_mass, ctt_iterations, recorder: rec.state(), data: g.raw().to_vec() };
-                ck.save(path).expect("write checkpoint");
-                log(&format!("checkpoint at step {}", step + 1));
-                last_save = std::time::Instant::now();
-            }
-            if halt {
-                return None;
-            }
-        }
-        if step % 50 == 0 {
-            log(&rec.log_line(step, steps, t));
-        }
-    }
+    let mut sim = Simulation::new(evolver, cfg.t_end, 0.25);
+    sim.sample_every(cfg.sample_every);
+    let steps = sim.steps();
+    let rec = std::rc::Rc::new(std::cell::RefCell::new(Recorder::new(cfg, true)));
+    sim.observe(Box::new(RecorderObserver { cfg: cfg.clone(), rec: rec.clone() }));
     if let Some(path) = &cfg.checkpoint {
-        Checkpoint::remove(path);
+        let ck = CheckpointConfig { path: path.clone(), minutes: cfg.checkpoint_minutes, config: checkpoint_identity(cfg, "nonlinear"), meta: vec![initial_mass, ctt_iterations as f64] };
+        sim.checkpoint(ck, &mut log).expect("checkpoint");
+        if let Some(m) = sim.resumed_meta() {
+            initial_mass = m[0];
+            ctt_iterations = m[1] as usize;
+        }
     }
+    log(&format!("n = {n}, h = {h:.4}, CTT iterations {ctt_iterations}, M_ADM(data) = {initial_mass:.6e}"));
+    let done = sim.run_until(&mut log, halt_at).expect("run");
+    drop(sim);
+    if !done {
+        return None;
+    }
+    let rec = std::rc::Rc::try_unwrap(rec).ok().expect("recorder still shared").into_inner();
     Some(rec.finish(initial_mass, ctt_iterations, n, steps))
+}
+
+/// The run's identity for checkpoints: everything that shapes the result, not where or how
+/// often it is saved.
+fn checkpoint_identity(cfg: &PhaseCConfig, code: &str) -> String {
+    let mut c = cfg.clone();
+    c.checkpoint = None;
+    c.checkpoint_minutes = 0.0;
+    format!("{code}: {c:?}")
+}
+
+fn checkpoint_prev(path: &std::path::Path) -> std::path::PathBuf {
+    let mut p = path.as_os_str().to_owned();
+    p.push(".prev");
+    p.into()
+}
+
+/// The [`Recorder`] as an observer of a [`numerical_relativity::simulation::Simulation`].
+struct RecorderObserver {
+    cfg: PhaseCConfig,
+    rec: std::rc::Rc<std::cell::RefCell<Recorder>>,
+}
+
+impl numerical_relativity::simulation::Observer for RecorderObserver {
+    fn spheres(&self) -> Vec<SphereQuadrature> {
+        let r = self.rec.borrow();
+        r.full.iter().chain(r.caps.iter()).map(|f| f.sphere.clone()).collect()
+    }
+    fn observe(&mut self, v: &numerical_relativity::simulation::View, psi4: &mut dyn FnMut(&SphereQuadrature) -> Vec<[f64; 2]>) {
+        self.rec.borrow_mut().record(&self.cfg, v.grid, v.em, psi4, v.step, v.steps, v.t, v.dt);
+    }
+    fn log_line(&self, v: &numerical_relativity::simulation::View) -> Option<String> {
+        Some(self.rec.borrow().log_line(v.step, v.steps, v.t))
+    }
+    fn checkpoint_state(&self) -> Vec<f64> {
+        self.rec.borrow().state()
+    }
+    fn restore(&mut self, st: &[f64]) {
+        self.rec.borrow_mut().restore(st);
+    }
 }
 
 /// The same train in the linear code (Gate C comparison): Maxwell plus
 /// linearized gravity in Lorenz gauge with the total-field source and
-/// consistent gravity data. At every step the metric perturbation is turned
-/// into 3+1 data, γ_ij = δ_ij + h_ij and K_ij = −½(ḣ_ij − ∂_ih_0j − ∂_jh_0i)
-/// with h_μν = h̄_μν − ½η_μν h̄, so that Ψ₄ (gauge invariant at first order) and
-/// the ADM integrals are measured exactly as in the nonlinear run. Θ is
-/// reported as 0; α_min is 1 − ½ max h_00.
+/// consistent gravity data, observed through its Z4c image
+/// ([`numerical_relativity::linear::z4c_image`]), so that Ψ₄ and the ADM integrals are
+/// measured exactly as in the nonlinear run. Θ is reported as 0.
 pub fn run_linear(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
     run_linear_until(cfg, log, None).expect("run halted")
 }
 
 /// [`run_linear`] with checkpoints, as [`run_until`].
 pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Option<PhaseCResult> {
-    use solver::linear::{
-        linear_step_rk4, set_consistent_gravity_data, sym_index, GravitySource, LinearBoundary, LinearConfig, LinearGrid,
-        LIN_FIELDS, OFF_B, OFF_E, OFF_H, OFF_P,
-    };
-    let n = cfg.n();
-    let h = cfg.spacing();
+    use numerical_relativity::linear::{set_consistent_gravity_data, GravitySource, LinearBoundary, LinearGrid};
+    use numerical_relativity::simulation::{CheckpointConfig, CpuLinear, Simulation};
+    use numerical_relativity_gpu::evolvers::{GpuLinearEvolver, OutOfCoreLinearEvolver};
+    let (n, h) = (cfg.n(), cfg.spacing());
     let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
     lin.set_radpower(cfg.radpower);
-    let resume = cfg.checkpoint.as_ref().and_then(|p| Checkpoint::load(p, &mut log));
-    match &resume {
-        Some(ck) => {
-            assert_eq!(lin.raw().len(), ck.data.len(), "checkpoint grid size");
-            lin.raw_mut().copy_from_slice(&ck.data);
-        }
-        None => {
-            cfg.protocol.fill_linear_grid(&mut lin);
-            let residual = set_consistent_gravity_data(&mut lin, 0.0, GravitySource::Electromagnetic);
-            log(&format!("linear: n = {n}, h = {h:.4}, consistent data (Poisson residual {residual:.1e})"));
-        }
+    let resuming = cfg.checkpoint.as_ref().is_some_and(|p| p.exists() || checkpoint_prev(p).exists());
+    if !resuming {
+        cfg.protocol.fill_linear_grid(&mut lin);
+        let residual = set_consistent_gravity_data(&mut lin, 0.0, GravitySource::Electromagnetic);
+        log(&format!("linear: n = {n}, h = {h:.4}, consistent data (Poisson residual {residual:.1e})"));
     }
-    let lcfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko: cfg.eps_ko };
-    let dt = 0.25 * h;
-    let steps = (cfg.t_end / dt).round() as usize;
-    let mut rec = Recorder::new(cfg, false);
-    let mut first = 0;
-    if let Some(ck) = &resume {
-        assert_eq!(ck.steps, steps, "checkpoint from a different run");
-        rec.restore(&ck.recorder);
-        first = ck.next_step;
-        log(&format!("resumed from checkpoint at step {first}/{steps}"));
-    }
-    let mut last_save = std::time::Instant::now();
-    let to_adm = |lin: &LinearGrid| -> Z4cGrid {
-        let raw = lin.raw();
-        let npts = n * n * n;
-        // h_μν and ∂_t h_μν from the trace-reversed fields
-        let lower = |p: usize, off: usize| -> [f64; 10] {
-            let hb = &raw[p * LIN_FIELDS + off..p * LIN_FIELDS + off + 10];
-            let tr = -hb[sym_index(0, 0)] + hb[sym_index(1, 1)] + hb[sym_index(2, 2)] + hb[sym_index(3, 3)];
-            let mut out = [0.0; 10];
-            for mu in 0..4 {
-                for nu in mu..4 {
-                    let eta = if mu != nu { 0.0 } else if mu == 0 { -1.0 } else { 1.0 };
-                    out[sym_index(mu, nu)] = hb[sym_index(mu, nu)] - 0.5 * eta * tr;
-                }
-            }
-            out
-        };
-        let hh: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_H)).collect();
-        let hd: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_P)).collect();
-        let idx = |x: [f64; 3]| {
-            let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
-            (i(x[0]) * n + i(x[1])) * n + i(x[2])
-        };
-        // ∂_i h_0j, 4th order (2nd order one cell from the edge, 0 on the edge)
-        let d_h0 = |p: usize, i: usize, j: usize| -> f64 {
-            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
-            let c = [ix, iy, iz][i];
-            let at = |s: isize| {
-                let mut q = [ix as isize, iy as isize, iz as isize];
-                q[i] += s;
-                hh[((q[0] as usize) * n + q[1] as usize) * n + q[2] as usize][sym_index(0, j + 1)]
-            };
-            if c >= 2 && c + 2 < n {
-                (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * h)
-            } else if c >= 1 && c + 1 < n {
-                (at(1) - at(-1)) / (2.0 * h)
-            } else {
-                0.0
-            }
-        };
-        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
-        g.fill_from_adm(|x| {
-            let p = idx(x);
-            let mut gam = [0.0; 6];
-            let mut k = [0.0; 6];
-            for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
-                let delta = if i == j { 1.0 } else { 0.0 };
-                gam[c] = delta + hh[p][sym_index(i + 1, j + 1)];
-                k[c] = -0.5 * (hd[p][sym_index(i + 1, j + 1)] - d_h0(p, i, j) - d_h0(p, j, i));
-            }
-            let alpha = 1.0 - 0.5 * hh[p][sym_index(0, 0)];
-            (gam, k, alpha, [0.0; 3])
-        });
-        g
-    };
-    // GPU: the linear evolution, its Z4c image, the Weyl fields and the
-    // sphere samples run on the GPU; the linear state and the image come back
-    // only on sample steps (for L_z, the EM energy and the ADM integrals) and
-    // for checkpoints.
-    let mut ol = match (cfg.gpu, cfg.out_of_core) {
+    let evolver: Box<dyn numerical_relativity::simulation::Evolver> = match (cfg.gpu, cfg.out_of_core) {
         (true, Some(planes)) => {
             assert!(cfg.lsrk, "out-of-core needs the low-storage RK");
-            let slab = if planes > 0 {
-                planes
-            } else {
-                (4..=n).take_while(|&s| gpu::OutOfCoreLinear::gpu_bytes(n, s) <= 18_000_000_000).last().unwrap_or(4)
-            };
-            let mut o = gpu::OutOfCoreLinear::new(n, h, lin.raw(), slab).expect("GPU out-of-core linear evolution");
-            o.set_radpower(cfg.radpower).expect("GPU NewRad weights");
-            log(&format!("linear code out-of-core on the GPU: slabs of {slab} x-planes (low-storage RK)"));
-            Some(o)
+            log("linear code out-of-core on the GPU (low-storage RK)");
+            Box::new(OutOfCoreLinearEvolver::new(lin, cfg.eps_ko, cfg.radpower, planes).expect("GPU out-of-core linear evolution"))
         }
-        _ => None,
+        (true, None) => {
+            log(if cfg.lsrk { "linear code on the GPU (low-storage RK)" } else { "linear code on the GPU" });
+            Box::new(GpuLinearEvolver::new(lin, cfg.lsrk, cfg.eps_ko, cfg.radpower).expect("GPU linear evolution"))
+        }
+        _ => Box::new(CpuLinear::new(lin, cfg.eps_ko)),
     };
-    let mut gl = (cfg.gpu && ol.is_none()).then(|| {
-        let mut gl = gpu::GpuLinear::with_storage(n, h, lin.raw(), cfg.lsrk).expect("GPU linear evolution");
-        gl.set_radpower(cfg.radpower).expect("GPU NewRad weights");
-        log(if cfg.lsrk { "linear code on the GPU (low-storage RK)" } else { "linear code on the GPU" });
-        gl
-    });
-    let mut sphere_ids: Vec<(*const SphereQuadrature, usize)> = Vec::new();
-    if let Some(gl) = gl.as_mut() {
-        for sph in rec.full.iter().chain(rec.caps.iter()).map(|f| &f.sphere) {
-            let nodes: Vec<[f64; 3]> = sph.nodes.iter().map(|q| q.x).collect();
-            sphere_ids.push((sph as *const _, gl.z.register_sphere(&nodes).expect("GPU sphere")));
-        }
-    }
-    let mut g_gpu = (gl.is_some() || ol.is_some()).then(|| Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld));
-    // wall time per part of the step (logged with the progress line)
-    let mut prof = [0.0f64; 4];
-    let mut prof_steps = 0usize;
-    for step in first..=steps {
-        let t = step as f64 * dt;
-        let sample_step = step % cfg.sample_every == 0 || step == steps;
-        let clock = std::time::Instant::now();
-        let g_cpu;
-        let g: &Z4cGrid = match (gl.as_mut(), g_gpu.as_mut()) {
-            (None, Some(gg)) => {
-                // out-of-core: image and Weyl in one pass; the image comes back on sample steps
-                let o = ol.as_mut().unwrap();
-                o.image_and_weyl(sample_step).expect("GPU Z4c image and Weyl");
-                if sample_step {
-                    o.download_state(lin.raw_mut()).expect("GPU download");
-                    o.download_image(gg.raw_mut()).expect("GPU download");
-                }
-                gg
-            }
-            (Some(gl), Some(gg)) => {
-                gl.to_z4c().expect("GPU Z4c image");
-                if sample_step {
-                    gl.download_state(lin.raw_mut()).expect("GPU download");
-                    gl.z.download_state(gg.raw_mut()).expect("GPU download");
-                }
-                gg
-            }
-            _ => {
-                g_cpu = to_adm(&lin);
-                &g_cpu
-            }
-        };
-        prof[0] += clock.elapsed().as_secs_f64();
-        let em = |ix, iy, iz| {
-            let e = [0, 1, 2].map(|c| lin.get(ix, iy, iz, OFF_E + c));
-            let b = [0, 1, 2].map(|c| lin.get(ix, iy, iz, OFF_B + c));
-            (e, b)
-        };
-        let clock = std::time::Instant::now();
-        let w = match (gl.as_mut(), ol.is_some()) {
-            (Some(gl), _) => {
-                gl.weyl().expect("GPU Weyl");
-                Vec::new()
-            }
-            (None, true) => Vec::new(),
-            (None, false) => g.weyl_fields(),
-        };
-        let w: &[f64] = match ol.as_ref() {
-            Some(o) => o.weyl_fields(),
-            None => &w,
-        };
-        prof[1] += clock.elapsed().as_secs_f64();
-        let clock = std::time::Instant::now();
-        let mut psi4 = |sph: &SphereQuadrature| -> Vec<[f64; 2]> {
-            match gl.as_mut() {
-                Some(gl) => {
-                    let id = sphere_ids.iter().find(|(p, _)| std::ptr::eq(*p, sph)).expect("unregistered sphere").1;
-                    let v = gl.sample_sphere(id).expect("GPU sphere sample");
-                    sph.nodes.iter().zip(&v).map(|(q, c)| psi4_from_eb(&c[0..6].try_into().unwrap(), &c[6..12].try_into().unwrap(), q.x)).collect()
-                }
-                None => sample_psi4(w, n, h, sph),
-            }
-        };
-        rec.record(cfg, g, em, &mut psi4, step, steps, t, dt);
-        prof[2] += clock.elapsed().as_secs_f64();
-        prof_steps += 1;
-        if step < steps {
-            let clock = std::time::Instant::now();
-            match (gl.as_mut(), ol.as_mut()) {
-                (Some(gl), _) if cfg.lsrk => gl.step_lsrk(dt, cfg.eps_ko).expect("GPU linear step"),
-                (Some(gl), _) => gl.step_rk4(dt, cfg.eps_ko).expect("GPU linear step"),
-                (None, Some(o)) => o.step_lsrk(dt, cfg.eps_ko).expect("GPU linear step"),
-                (None, None) => linear_step_rk4(&mut lin, t, dt, &lcfg),
-            }
-            prof[3] += clock.elapsed().as_secs_f64();
-            let halt = halt_at == Some(step + 1);
-            if let Some(path) = &cfg.checkpoint
-                && (halt || last_save.elapsed().as_secs_f64() > 60.0 * cfg.checkpoint_minutes)
-            {
-                if let Some(gl) = gl.as_ref() {
-                    gl.download_state(lin.raw_mut()).expect("GPU download");
-                }
-                if let Some(o) = ol.as_ref() {
-                    o.download_state(lin.raw_mut()).expect("GPU download");
-                }
-                let ck = Checkpoint { steps, next_step: step + 1, initial_mass: 0.0, ctt_iterations: 0, recorder: rec.state(), data: lin.raw().to_vec() };
-                ck.save(path).expect("write checkpoint");
-                log(&format!("checkpoint at step {}", step + 1));
-                last_save = std::time::Instant::now();
-            }
-            if halt {
-                return None;
-            }
-        }
-        if step % 50 == 0 {
-            log(&rec.log_line(step, steps, t));
-            let per = |x: f64| x / prof_steps.max(1) as f64;
-            log(&format!("time per step: metric {:.2} s, Weyl {:.2} s, diagnostics {:.2} s, RK4 {:.2} s", per(prof[0]), per(prof[1]), per(prof[2]), per(prof[3])));
-        }
-    }
+    let mut sim = Simulation::new(evolver, cfg.t_end, 0.25);
+    sim.sample_every(cfg.sample_every);
+    let steps = sim.steps();
+    let rec = std::rc::Rc::new(std::cell::RefCell::new(Recorder::new(cfg, false)));
+    sim.observe(Box::new(RecorderObserver { cfg: cfg.clone(), rec: rec.clone() }));
     if let Some(path) = &cfg.checkpoint {
-        Checkpoint::remove(path);
+        let ck = CheckpointConfig { path: path.clone(), minutes: cfg.checkpoint_minutes, config: checkpoint_identity(cfg, "linear"), meta: Vec::new() };
+        sim.checkpoint(ck, &mut log).expect("checkpoint");
     }
+    let done = sim.run_until(&mut log, halt_at).expect("run");
+    drop(sim);
+    if !done {
+        return None;
+    }
+    let rec = std::rc::Rc::try_unwrap(rec).ok().expect("recorder still shared").into_inner();
     let initial_mass = rec.samples[0].adm_mass;
     Some(rec.finish(initial_mass, 0, n, steps))
 }
@@ -943,33 +592,6 @@ mod tests {
 
     /// Rotation and guards: save keeps the previous checkpoint, refuses NaN,
     /// and load falls back to `.prev` when the latest file is damaged.
-    #[test]
-    fn checkpoint_rotation_and_guards() {
-        let dir = std::env::temp_dir().join(format!("ckpt_rot_{}", std::process::id()));
-        let path = dir.join("run.ckpt");
-        let ck = |k: usize, x: f64| Checkpoint { steps: 10, next_step: k, initial_mass: 1.0, ctt_iterations: 0, recorder: vec![0.5], data: vec![x; 4] };
-        let mut log = |l: &str| println!("{l}");
-        assert!(Checkpoint::load(&path, &mut log).is_none());
-        ck(3, 1.0).save(&path).unwrap();
-        ck(6, 2.0).save(&path).unwrap();
-        assert_eq!(Checkpoint::read(&path).unwrap().next_step, 6);
-        assert_eq!(Checkpoint::read(&Checkpoint::prev_path(&path)).unwrap().next_step, 3);
-        // a blown-up state is refused and both good files stay
-        let err = ck(9, f64::NAN).save(&path).unwrap_err();
-        assert!(err.to_string().contains("not finite"));
-        assert_eq!(Checkpoint::load(&path, &mut log).unwrap().next_step, 6);
-        assert_eq!(Checkpoint::read(&Checkpoint::prev_path(&path)).unwrap().next_step, 3);
-        // a damaged latest file: resume from .prev
-        std::fs::write(&path, [0u8; 20]).unwrap();
-        let back = Checkpoint::load(&path, &mut log).unwrap();
-        assert_eq!((back.next_step, back.data[0]), (3, 1.0));
-        // killed between the two renames: only .prev exists
-        std::fs::remove_file(&path).unwrap();
-        assert_eq!(Checkpoint::load(&path, &mut log).unwrap().next_step, 3);
-        Checkpoint::remove(&path);
-        assert!(!path.exists() && !Checkpoint::prev_path(&path).exists());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
 
     /// Smoke test on a coarse, small grid: the CTT data for the baseline train
     /// at weak amplitude evolve without NaNs, the ADM mass matches the CTT
@@ -1030,7 +652,10 @@ mod tests {
             assert!(go(&c2, Some(4)).is_none());
             assert!(c2.checkpoint.as_ref().unwrap().exists());
             let resumed = go(&c2, None).unwrap();
-            assert!(!c2.checkpoint.as_ref().unwrap().exists(), "checkpoint not removed");
+            // the runner keeps the checkpoint until the caller has written the results (review C2)
+            assert!(c2.checkpoint.as_ref().unwrap().exists(), "checkpoint removed before the results were written");
+            numerical_relativity::simulation::remove_checkpoint(c2.checkpoint.as_ref().unwrap());
+            assert!(!c2.checkpoint.as_ref().unwrap().exists());
             assert_eq!(straight.samples.len(), resumed.samples.len());
             for (a, b) in straight.samples.iter().zip(&resumed.samples) {
                 assert_eq!(a.t, b.t);
@@ -1054,7 +679,7 @@ mod tests {
     /// at a checkpoint and resumed equals the straight run bit for bit.
     #[test]
     fn out_of_core_matches_in_core_and_resumes() {
-        if !gpu::gpu_available() {
+        if !numerical_relativity_gpu::gpu_available() {
             println!("out-of-core runner test skipped: no CUDA device");
             return;
         }

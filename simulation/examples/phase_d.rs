@@ -10,9 +10,9 @@
 //! blown-up strong-field run) is reported and the queue goes on.
 //! `--check` only parses the files and prints the grid and the packets'
 //! largest distance from the centre at t = 0.
-//! See `simulation::phase_d` for the run-file format.
+//! See `numerical_relativity_pump::phase_d` for the run-file format.
 
-use simulation::phase_d::{run_spec, RunSpec};
+use numerical_relativity_pump::phase_d::{run_spec, RunSpec};
 use std::path::Path;
 
 fn main() {
@@ -33,7 +33,7 @@ fn main() {
                 c.n(), c.spacing(), c.half, c.t_end, p.cycles, p.amplitude, p.polarisation, p.focus, c.adm_radius,
                 if spec.nonlinear { "nonlinear " } else { "" }, if spec.linear { "linear" } else { "" }
             );
-            if p.focus == simulation::pump::Focus::Emitter && ext > c.half {
+            if p.focus == numerical_relativity_pump::pump::Focus::Emitter && ext > c.half {
                 failed.push(format!("{name}: the train (extent {ext:.2}) does not fit the box (half {})", c.half));
             }
             continue;

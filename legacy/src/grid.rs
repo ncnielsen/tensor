@@ -1,9 +1,9 @@
 use crate::adm::{
     hamiltonian_constraint, AdmMatter, AdmState, ExtrinsicCurvature, Gauge, GaugeDeriv,
 };
-use solver::boundary::{sommerfeld_rhs, RadiativeField};
+use numerical_relativity::boundary::{sommerfeld_rhs, RadiativeField};
 use rayon::prelude::*;
-use tensor_core::{
+use numerical_relativity_tensor::{
     christoffel::Christoffel,
     curvature::ChristoffelDerivative,
     metric::{invert_metric, invert_metric_into_scratch},
@@ -51,7 +51,7 @@ pub enum OuterBoundary {
     /// reflected, so the box acts as a cavity. Only for unit tests and short
     /// runs that end before anything reaches the boundary.
     Frozen,
-    /// Sommerfeld radiative condition (see [`solver::boundary`]): every
+    /// Sommerfeld radiative condition (see [`numerical_relativity::boundary`]): every
     /// evolved field is driven toward its flat-space value as an outgoing
     /// spherical wave. γ_{ij} → δ_{ij} and K_{ij} → 0 at speed 1; α → 1 at
     /// the 1+log gauge speed √2 when α is evolved. β^i is not touched (it has
@@ -70,7 +70,7 @@ pub enum OuterBoundary {
 ///
 /// **Boundary band:** `BAND` = 3-cell ghost zone on every face. Interior
 /// cells: `3 ≤ ix,iy,iz ≤ n-4`. Minimum `n = 7` (one interior point).
-/// Coordinates have the origin at the grid centre (see [`solver::boundary::coord`]).
+/// Coordinates have the origin at the grid centre (see [`numerical_relativity::boundary::coord`]).
 ///
 /// Boundary cells are frozen unless the stepper is given
 /// [`OuterBoundary::Sommerfeld`].
@@ -1495,7 +1495,7 @@ mod tests {
     #[test]
     fn rk4_convergence_order() {
         use crate::adm::adm_rhs_geodesic;
-        use tensor_core::{christoffel::Christoffel, curvature::ChristoffelDerivative};
+        use numerical_relativity_tensor::{christoffel::Christoffel, curvature::ChristoffelDerivative};
 
         let eps = 0.05f64;
         let gamma_exact = |t: f64| (1.0 - 3.0 * eps * t).powf(2.0 / 3.0);
@@ -2057,7 +2057,7 @@ mod tests {
     /// Flat data plus a small Gaussian bump in the lapse: α = 1 + A e^{−r²/σ²}.
     /// Under 1+log slicing this is a pure gauge pulse travelling at √2.
     fn gauge_pulse_grid(n: usize, h: f64, amp: f64, sigma: f64) -> AdmGrid {
-        use solver::boundary::coord;
+        use numerical_relativity::boundary::coord;
         let mut grid = AdmGrid::new(n, h);
         grid.init_flat_all();
         for ix in 0..n {
@@ -2075,7 +2075,7 @@ mod tests {
     /// Evolve the gauge pulse to t_end in a box of half-width `half` at
     /// spacing h = 8/(n_inner − 1); return α − 1 on the ball r ≤ 4.
     fn gauge_pulse_alpha_inner(n_inner: usize, half: f64, boundary: OuterBoundary) -> Vec<f64> {
-        use solver::boundary::coord;
+        use numerical_relativity::boundary::coord;
         const AMP: f64 = 1e-3;
         const SIGMA: f64 = 1.2;
         const T_END: f64 = 5.5;

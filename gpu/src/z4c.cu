@@ -390,7 +390,20 @@ __device__ void maxwell_rhs(const double* e, const double* b, const double* gamm
 // nf = fields per point (22: vacuum). Writes r at interior points only.
 // the right-hand side of all nf fields at one interior point (ix, iy, iz),
 // including KO dissipation, written to rv[0..nf)
-#define NF_MAX 28
+// ---- matter interface (the Rust trait numerical_relativity::matter::Matter) ----
+// The host prepends `#define MATTER_NF k` and appends the matter model's device
+// functions (Maxwell's by default; see gpu::GpuMatter).
+#ifndef MATTER_NF
+#define MATTER_NF 6
+#endif
+#define MATTER_NF_ARR (MATTER_NF > 0 ? MATTER_NF : 1)
+struct MatterPoint { const double* f; double gamma[6]; double alpha; double beta[3]; double ktr; double x[3]; };
+struct MatterDerivs { double dgamma[3][6]; double dalpha[3]; double dbeta[3][3]; const double (*df)[3]; };
+__device__ void matter_stress_energy(const MatterPoint* p, Matter* out);
+__device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* out);
+__device__ void matter_radiative(int f, double* asym, double* speed);
+
+#define NF_MAX (NZ4C + MATTER_NF_ARR)
 // u holds the x-planes [x0, x0 + nxl) of every field (field stride nxl·n²); (ix, iy, iz)
 // are global indices. The whole grid is x0 = 0, nxl = n.
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
@@ -442,33 +455,39 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
     mt.rho = 0.0; mt.s = 0.0;
     for (int i = 0; i < 3; i++) mt.s_i[i] = 0.0;
     for (int c = 0; c < 6; c++) mt.s_ij[c] = 0.0;
-    double em_out[6];
+    double m_out[MATTER_NF_ARR];
     if (nf > NZ4C) {
         // physical metric and its derivatives from the conformal variables
         double chi = uu[CHI];
-        double gamma[6];
-        for (int c = 0; c < 6; c++) gamma[c] = uu[GT + c] / chi;
-        double e[3], bf[3];
-        for (int i = 0; i < 3; i++) { e[i] = u[Q(ZE + i)]; bf[i] = u[Q(ZB + i)]; }
-        em_matter(e, bf, gamma, mt);
-        MaxwellDerivs md;
+        MatterPoint mp;
+        for (int c = 0; c < 6; c++) mp.gamma[c] = uu[GT + c] / chi;
+        double mf[MATTER_NF_ARR];
+        for (int f = 0; f < nf - NZ4C; f++) mf[f] = u[Q(NZ4C + f)];
+        mp.f = mf;
+        mp.alpha = uu[ALPHA];
+        for (int i = 0; i < 3; i++) mp.beta[i] = beta[i];
+        mp.ktr = uu[KHAT] + 2.0 * uu[THETA];
+        mp.x[0] = ((double)ix - 0.5 * ((double)n - 1.0)) * h;
+        mp.x[1] = ((double)iy - 0.5 * ((double)n - 1.0)) * h;
+        mp.x[2] = ((double)iz - 0.5 * ((double)n - 1.0)) * h;
+        matter_stress_energy(&mp, &mt);
+        double df[MATTER_NF_ARR][3];
+        for (int f = 0; f < nf - NZ4C; f++)
+            for (int k = 0; k < 3; k++) df[f][k] = d1(u, Q(NZ4C + f), S[k], h);
+        MatterDerivs md;
         for (int k = 0; k < 3; k++) {
             for (int c = 0; c < 6; c++) md.dgamma[k][c] = d.dgt[k][c] / chi - uu[GT + c] * d.dchi[k] / (chi * chi);
             md.dalpha[k] = d.dalpha[k];
-            for (int i = 0; i < 3; i++) {
-                md.dbeta[k][i] = d.dbeta[k][i];
-                md.de[k][i] = d1(u, Q(ZE + i), S[k], h);
-                md.db[k][i] = d1(u, Q(ZB + i), S[k], h);
-            }
+            for (int i = 0; i < 3; i++) md.dbeta[k][i] = d.dbeta[k][i];
         }
-        double ktr = uu[KHAT] + 2.0 * uu[THETA];
-        maxwell_rhs(e, bf, gamma, ktr, uu[ALPHA], beta, md, em_out, em_out + 3);
+        md.df = df;
+        matter_rhs(&mp, &md, m_out);
     }
     double out[NZ4C];
     z4c_rhs(uu, d, adv, mt, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, out);
     double scale = eps_ko / (64.0 * h);
     for (int f = 0; f < nf; f++) {
-        double rv = f < NZ4C ? out[f] : (f < NZ4C + 6 ? em_out[f - NZ4C] : 0.0);
+        double rv = f < NZ4C ? out[f] : m_out[f - NZ4C];
         if (eps_ko != 0.0) {
             double s = 0.0;
             long q = Q(f);
@@ -518,6 +537,7 @@ __device__ double d1_axis(const double* u, long q0, long s, int i, int n, double
 
 // the radiative data of field f in Z4cGrid::rhs
 __device__ __forceinline__ void radiative(int f, double* asym, double* speed) {
+    if (f >= NZ4C) { matter_radiative(f - NZ4C, asym, speed); return; }
     bool flat = f == CHI || f == ALPHA || f == GT + 0 || f == GT + 3 || f == GT + 5;
     *asym = flat ? 1.0 : 0.0;
     *speed = f == ALPHA ? 1.41421356237309504880 : 1.0;

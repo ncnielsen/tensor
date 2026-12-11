@@ -8,8 +8,8 @@
 //! Each run writes `simulation/results/phase_b/<name>.csv` (time series) and
 //! appends one line to `simulation/results/phase_b/summary.csv`.
 
-use simulation::phase_b::{run, PhaseBConfig, PhaseBResult};
-use simulation::pump::{Polarisation, PumpProtocol};
+use numerical_relativity_pump::phase_b::{run, PhaseBConfig, PhaseBResult};
+use numerical_relativity_pump::pump::{Polarisation, PumpProtocol};
 use std::fs;
 use std::io::Write;
 use std::time::Instant;

@@ -1,6 +1,6 @@
 use crate::tensor::Tensor;
 
-/// Build the full Jacobian J[i][j] = dF_i/dx_j using reverse-mode autodiff.
+/// Build the full Jacobian `J[i][j]` = dF_i/dx_j using reverse-mode autodiff.
 ///
 /// Calls `reverse_pass(i)` for each output index `i`. The closure should:
 /// 1. Zero the input shadow buffer
@@ -73,6 +73,28 @@ pub fn metric_partials_from_jacobian(jacobian: &[f64], dim: usize) -> Vec<Tensor
         .collect()
 }
 
+/// Jacobian via 4th-order central finite differences:
+/// f'(x) ≈ [−f(x+2h) + 8f(x+h) − 8f(x−h) + f(x−2h)]/(12h), error O(h⁴).
+/// The default derivative on stable Rust; with h ≈ 10⁻³ it is accurate to about 10⁻¹² for
+/// smooth metrics. Returns flat row-major `J[i * n_inputs + j]`.
+pub fn jacobian_fd4(f: impl Fn(&[f64], &mut [f64]), x: &[f64], n_outputs: usize, h: f64) -> Vec<f64> {
+    let n = x.len();
+    let mut jac = vec![0.0; n_outputs * n];
+    let mut xs = x.to_vec();
+    let mut v = [vec![0.0; n_outputs], vec![0.0; n_outputs], vec![0.0; n_outputs], vec![0.0; n_outputs]];
+    for j in 0..n {
+        for (s, off) in [2.0, 1.0, -1.0, -2.0].iter().enumerate() {
+            xs[j] = x[j] + off * h;
+            f(&xs, &mut v[s]);
+        }
+        xs[j] = x[j];
+        for i in 0..n_outputs {
+            jac[i * n + j] = (-v[0][i] + 8.0 * v[1][i] - 8.0 * v[2][i] + v[3][i]) / (12.0 * h);
+        }
+    }
+    jac
+}
+
 /// Jacobian via central finite differences (for validation).
 ///
 /// `f` maps a coordinate slice (length `n_inputs`) into an output buffer
@@ -107,7 +129,10 @@ pub fn jacobian_fd(
 
 #[cfg(test)]
 mod tests {
+    // helpers used only by the Enzyme tests (feature `autodiff`)
+    #![cfg_attr(not(feature = "autodiff"), allow(unused_imports, dead_code))]
     use super::*;
+    #[cfg(feature = "autodiff")]
     use core::autodiff::autodiff_reverse;
 
     const TOL: f64 = 1e-10;
@@ -115,11 +140,12 @@ mod tests {
 
     // -- Enzyme: scalar gradient ---------------------------------------------
 
-    #[autodiff_reverse(d_quadratic, Duplicated, Active)]
+    #[cfg_attr(feature = "autodiff", autodiff_reverse(d_quadratic, Duplicated, Active))]
     fn quadratic(x: &[f64; 3]) -> f64 {
         x[0] * x[0] + 2.0 * x[1] * x[1] + 3.0 * x[2] * x[2]
     }
 
+    #[cfg(feature = "autodiff")]
     #[test]
     fn enzyme_scalar_gradient() {
         let x = [1.0f64, 2.0, 3.0];
@@ -133,7 +159,7 @@ mod tests {
 
     // -- Enzyme: Schwarzschild metric ----------------------------------------
 
-    #[autodiff_reverse(d_schwarzschild, Duplicated, Duplicated)]
+    #[cfg_attr(feature = "autodiff", autodiff_reverse(d_schwarzschild, Duplicated, Duplicated))]
     fn schwarzschild_metric(coords: &[f64; 4], out: &mut [f64; 16]) {
         let r = coords[1];
         let theta = coords[2];
@@ -147,6 +173,7 @@ mod tests {
         out[15] = r * r * theta.sin() * theta.sin();     // g_φφ
     }
 
+    #[cfg(feature = "autodiff")]
     #[test]
     fn enzyme_schwarzschild_partials() {
         let r = 10.0_f64;
@@ -207,6 +234,7 @@ mod tests {
 
     // -- Enzyme vs FD --------------------------------------------------------
 
+    #[cfg(feature = "autodiff")]
     #[test]
     fn enzyme_vs_fd_schwarzschild() {
         let r = 10.0_f64;
@@ -254,13 +282,14 @@ mod tests {
         [y[0] * y[0] + y[1], y[0] - y[1] * y[1]]
     }
 
-    #[autodiff_reverse(d_deep_chain, Duplicated, Duplicated)]
+    #[cfg_attr(feature = "autodiff", autodiff_reverse(d_deep_chain, Duplicated, Duplicated))]
     fn deep_chain(x: &[f64; 2], out: &mut [f64; 2]) {
         let z = middle(x);
         out[0] = z[0].sin() + z[1];
         out[1] = z[0] * z[1];
     }
 
+    #[cfg(feature = "autodiff")]
     #[test]
     fn enzyme_deep_chain_vs_fd() {
         let x = [1.5, 2.0];
@@ -297,13 +326,14 @@ mod tests {
 
     // -- Jacobian of vector function -----------------------------------------
 
-    #[autodiff_reverse(d_vec_fn, Duplicated, Duplicated)]
+    #[cfg_attr(feature = "autodiff", autodiff_reverse(d_vec_fn, Duplicated, Duplicated))]
     fn vec_fn(x: &[f64; 3], out: &mut [f64; 3]) {
         out[0] = x[0] * x[1] + x[2];
         out[1] = x[0] * x[0] + x[1] * x[2];
         out[2] = x[0] * x[1] * x[2];
     }
 
+    #[cfg(feature = "autodiff")]
     #[test]
     fn enzyme_jacobian_analytic() {
         let x = [2.0, 3.0, 5.0];
@@ -332,6 +362,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "autodiff")]
     #[test]
     fn enzyme_jacobian_vs_fd() {
         let x = [2.0, 3.0, 5.0];

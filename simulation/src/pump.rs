@@ -38,7 +38,7 @@
 
 use crate::spectral::{dft3, wavenumber, C};
 use rayon::prelude::*;
-use solver::linear::{LinearBoundary, LinearGrid, OFF_B, OFF_E};
+use numerical_relativity::linear::{LinearBoundary, LinearGrid, OFF_B, OFF_E};
 use std::f64::consts::PI;
 
 fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -374,7 +374,7 @@ impl PumpProtocol {
 /// inside the box ([`PumpProtocol::extent`]).
 pub fn train_fields(shots: &[Shot], n: usize, h: f64) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
     let npts = n * n * n;
-    let x0 = solver::boundary::coord(0, n, h);
+    let x0 = numerical_relativity::boundary::coord(0, n, h);
     let qs: Vec<f64> = (0..n).map(|m| wavenumber(m, n, h)).collect();
     struct P {
         c: [f64; 3],
@@ -457,7 +457,7 @@ pub fn train_fields(shots: &[Shot], n: usize, h: f64) -> (Vec<[f64; 3]>, Vec<[f6
 mod tests {
     use super::*;
     use crate::spectral::one_way_magnetic_field;
-    use solver::linear::{linear_step_rk4, GravitySource, LinearConfig};
+    use numerical_relativity::linear::{linear_step_rk4, GravitySource, LinearConfig};
 
     /// The original construction: sum of complex_e on the grid, one-way B by DFT.
     fn fields_direct(shots: &[Shot], n: usize, h: f64) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
@@ -465,7 +465,7 @@ mod tests {
         let mut e_c = [vec![C::default(); npts], vec![C::default(); npts], vec![C::default(); npts]];
         for p in 0..npts {
             let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
-            let x = [solver::boundary::coord(ix, n, h), solver::boundary::coord(iy, n, h), solver::boundary::coord(iz, n, h)];
+            let x = [numerical_relativity::boundary::coord(ix, n, h), numerical_relativity::boundary::coord(iy, n, h), numerical_relativity::boundary::coord(iz, n, h)];
             for s in shots {
                 let e = s.packet.complex_e(x);
                 for c in 0..3 {
@@ -609,7 +609,7 @@ mod tests {
     /// its energy matches the closed-form U.
     #[test]
     fn packet_energy_and_divergence() {
-        use solver::linear::divergence_l2;
+        use numerical_relativity::linear::divergence_l2;
         for (lambda, pol) in [(1.0, Polarisation::Linear), (0.8, Polarisation::CircularPlus)] {
             let p = single(lambda, 0.5, pol);
             let g = grid_with(&p, 81, 0.1);

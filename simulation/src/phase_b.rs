@@ -33,10 +33,10 @@
 use crate::pump::{PumpProtocol, WavePacket};
 use crate::spectral::{one_way_magnetic_field, C};
 use rayon::prelude::*;
-use solver::boundary::{coord, sommerfeld_rhs, RadiativeField};
-use solver::flux::{sphere_fluxes_raw, FieldLayout, Fluxes};
-use solver::linear::{em_stress_energy, sym_index};
-use solver::sphere::SphereQuadrature;
+use numerical_relativity::boundary::{coord, sommerfeld_rhs, RadiativeField};
+use numerical_relativity::flux::{sphere_fluxes_raw, FieldLayout, Fluxes};
+use numerical_relativity::linear::{em_stress_energy, sym_index};
+use numerical_relativity::sphere::SphereQuadrature;
 use std::f64::consts::PI;
 
 const BAND: usize = 3;
@@ -499,8 +499,8 @@ pub fn run(cfg: &PhaseBConfig, mut log: impl FnMut(&str)) -> PhaseBResult {
     let r_box = cfg.half * 3f64.sqrt();
     let u0 = t0 - r_box - 2.0 * dt;
     let nbins = ((t_end - u0 + r_box) / dt).ceil() as usize + 4;
-    let mut rad = solver::radiation::RadiationIntegral::new(8, u0, dt, nbins);
-    let mut rad_inner = solver::radiation::RadiationIntegral::new(8, u0, dt, nbins);
+    let mut rad = numerical_relativity::radiation::RadiationIntegral::new(8, u0, dt, nbins);
+    let mut rad_inner = numerical_relativity::radiation::RadiationIntegral::new(8, u0, dt, nbins);
     let r_inner = p.ring_radius + 3.0;
     let mut next_shot = 0;
     let mut injected_energy = 0.0;

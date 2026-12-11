@@ -993,3 +993,62 @@ mod tests {
         assert!(seen.iter().all(|&s| s));
     }
 }
+
+/// The Z4c image of the linear metric (for Ψ₄ and the ADM integrals, measured exactly as
+/// in a nonlinear run): γ_ij = δ_ij + h_ij, K_ij = −½(ḣ_ij − ∂_ih_0j − ∂_jh_0i) with
+/// h_μν = h̄_μν − ½η_μν h̄, α = 1 − ½h_00, zero shift; ∂_ih_0j at 4th order (2nd order
+/// one cell from the edge, 0 on the edge).
+pub fn z4c_image(lin: &LinearGrid) -> crate::z4c_grid::Z4cGrid {
+    use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+    let (n, h) = (lin.n(), lin.h());
+    let raw = lin.raw();
+    let npts = n * n * n;
+    let lower = |p: usize, off: usize| -> [f64; 10] {
+        let hb = &raw[p * LIN_FIELDS + off..p * LIN_FIELDS + off + 10];
+        let tr = -hb[sym_index(0, 0)] + hb[sym_index(1, 1)] + hb[sym_index(2, 2)] + hb[sym_index(3, 3)];
+        let mut out = [0.0; 10];
+        for mu in 0..4 {
+            for nu in mu..4 {
+                let eta = if mu != nu { 0.0 } else if mu == 0 { -1.0 } else { 1.0 };
+                out[sym_index(mu, nu)] = hb[sym_index(mu, nu)] - 0.5 * eta * tr;
+            }
+        }
+        out
+    };
+    let hh: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_H)).collect();
+    let hd: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_P)).collect();
+    let idx = |x: [f64; 3]| {
+        let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
+        (i(x[0]) * n + i(x[1])) * n + i(x[2])
+    };
+    let d_h0 = |p: usize, i: usize, j: usize| -> f64 {
+        let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+        let c = [ix, iy, iz][i];
+        let at = |s: isize| {
+            let mut q = [ix as isize, iy as isize, iz as isize];
+            q[i] += s;
+            hh[((q[0] as usize) * n + q[1] as usize) * n + q[2] as usize][sym_index(0, j + 1)]
+        };
+        if c >= 2 && c + 2 < n {
+            (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * h)
+        } else if c >= 1 && c + 1 < n {
+            (at(1) - at(-1)) / (2.0 * h)
+        } else {
+            0.0
+        }
+    };
+    let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+    g.fill_from_adm(|x| {
+        let p = idx(x);
+        let mut gam = [0.0; 6];
+        let mut k = [0.0; 6];
+        for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
+            let delta = if i == j { 1.0 } else { 0.0 };
+            gam[c] = delta + hh[p][sym_index(i + 1, j + 1)];
+            k[c] = -0.5 * (hd[p][sym_index(i + 1, j + 1)] - d_h0(p, i, j) - d_h0(p, j, i));
+        }
+        let alpha = 1.0 - 0.5 * hh[p][sym_index(0, 0)];
+        (gam, k, alpha, [0.0; 3])
+    });
+    g
+}

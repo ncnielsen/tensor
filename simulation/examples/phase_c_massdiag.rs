@@ -2,8 +2,8 @@
 //! artefact? Evolves a cheap nonlinear Phase C grid and prints the ADM mass and
 //! J_z on several spheres with several angular resolutions.
 //! Usage: phase_c_massdiag [h] [half] [t_end] [amplitude] [frozen shift 0/1] [radpower]
-use simulation::phase_c::{initial_grid, PhaseCConfig};
-use solver::z4c_grid::{Z_B, Z_E};
+use numerical_relativity_pump::phase_c::{initial_grid, PhaseCConfig};
+use numerical_relativity::z4c_grid::{Z_B, Z_E};
 
 fn main() {
     let a: Vec<f64> = std::env::args().skip(1).map(|s| s.parse().unwrap()).collect();

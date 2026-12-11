@@ -9,16 +9,26 @@ All notable changes are recorded here. The format follows
 Preparation for the first release (0.1.0).
 
 ### Added
+- **Crates renamed** for publication: `numerical-relativity` (core), `numerical-relativity-gpu`,
+  `numerical-relativity-pump`, `numerical-relativity-tensor`; new `nr-run` (the program).
+- **`Matter` trait** (stress-energy and evolution on the curved slice); Maxwell built in.
+  User matter runs on the CPU and, with `GpuMatter` (CUDA device functions), on the GPU,
+  in-core and out-of-core; `verify_matter` checks CUDA against Rust.
+- **`Simulation`** with `Evolver` (CPU and GPU, in-core and out-of-core, Z4c and linear)
+  and `Observer` traits; checkpoints store the configuration and refuse a mismatch.
+- **Constraint monitor**: Hamiltonian and momentum constraints and the Komar-identity
+  residual (`Z4cGrid::constraints`, `ConstraintNorms`).
+- **TOML run files** (format 1) and `nr-run run | check | convert`; older `key = value`
+  files are read and converted losslessly. `harmonic` slicing selectable.
+- **Provenance** file per result (version, git commit, run file); atomic writes.
+- `jacobian_fd4` (4th-order finite-difference Jacobian) in the tensor crate.
 - `LICENSE`, `LICENSE-MIT` and `LICENSE-APACHE`: dual licence MIT OR Apache-2.0.
 - `README.md`, `CITATION.cff`, this changelog.
-- Out-of-core GPU evolution (`out_of_core = auto | <planes>`), for the nonlinear and the
-  linear code: bit for bit equal to in-core, pipelined over three CUDA streams.
-- Emitter-focused pump trains (`focus = emitter`), built in Fourier space with exact
-  back-propagation.
-- Komar angular momentum and Killing-defect storage on the inner spheres (`komar = true`).
+- Out-of-core GPU evolution, emitter-focused pump trains, Komar and Killing-defect storage.
 
 ### Changed
-- The default build uses **stable** Rust. The earlier ADM evolution, Newton solver and
+- Checkpoints (version 3) are removed only after the results are written.
+- The default build uses **stable** Rust, the tensor crate included. The earlier ADM evolution, Newton solver and
   Enzyme residuals moved from `solver` into a separate, unpublished `legacy` crate, so
   `solver` no longer depends on `tensor-core`. `tensor-core` and `legacy` need nightly
   with Enzyme; production uses neither.

@@ -1,4 +1,4 @@
-use tensor_core::{
+use numerical_relativity_tensor::{
     christoffel::Christoffel,
     curvature::{riemann, ricci_scalar, ricci_tensor, ChristoffelDerivative},
     metric::invert_metric,
@@ -564,7 +564,7 @@ pub fn momentum_constraint(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tensor_core::{
+    use numerical_relativity_tensor::{
         christoffel::Christoffel, curvature::ChristoffelDerivative, tensor::Tensor,
     };
 

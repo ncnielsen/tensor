@@ -19,7 +19,7 @@
 //! Each run writes `simulation/results/phase_c/<name>.csv` (time series) and
 //! appends one line to `simulation/results/phase_c/summary.csv`.
 
-use simulation::phase_c::{run, run_linear, PhaseCConfig};
+use numerical_relativity_pump::phase_c::{run, run_linear, PhaseCConfig};
 use std::fs;
 use std::time::Instant;
 
@@ -76,7 +76,7 @@ fn main() -> std::io::Result<()> {
         } else {
             run(&cfg, |l| println!("   [{name}] {l}"))
         };
-        simulation::phase_d::write_outputs(std::path::Path::new(dir), &name, &cfg, &r, start.elapsed().as_secs_f64(), |l| println!("   [{name}] {l}"))?;
+        numerical_relativity_pump::phase_d::write_outputs(std::path::Path::new(dir), &name, &cfg, &r, start.elapsed().as_secs_f64(), |l| println!("   [{name}] {l}"))?;
         println!("== {name} done in {:.0} s", start.elapsed().as_secs_f64());
     }
     Ok(())

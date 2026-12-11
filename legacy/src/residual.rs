@@ -1,6 +1,6 @@
 use core::autodiff::autodiff_reverse;
 
-use tensor_core::{
+use numerical_relativity_tensor::{
     christoffel::Christoffel,
     curvature::{einstein_tensor, ricci_scalar, ricci_tensor, riemann, ChristoffelDerivative},
     deriv::jacobian_from_reverse,
@@ -153,7 +153,7 @@ pub fn einstein_residual(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tensor_core::metric::invert_metric;
+    use numerical_relativity_tensor::metric::invert_metric;
 
     const TOL: f64 = 1e-10;
     const RESIDUAL_TOL: f64 = 1e-6;
@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn enzyme_christoffel_deriv_vs_fd() {
-        use tensor_core::curvature::ChristoffelDerivative as CD;
+        use numerical_relativity_tensor::curvature::ChristoffelDerivative as CD;
 
         let r = 10.0_f64;
         let theta = std::f64::consts::FRAC_PI_4;

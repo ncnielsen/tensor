@@ -76,9 +76,12 @@ pub fn covariant_derivative<
 
 #[cfg(test)]
 mod tests {
+    // helpers used only by the Enzyme tests (feature `autodiff`)
+    #![cfg_attr(not(feature = "autodiff"), allow(unused_imports, dead_code))]
     use super::*;
     use crate::deriv::{jacobian_from_reverse, metric_partials_from_jacobian};
     use crate::metric::invert_metric;
+    #[cfg(feature = "autodiff")]
     use core::autodiff::autodiff_reverse;
 
     const TOL: f64 = 1e-10;
@@ -194,7 +197,7 @@ mod tests {
 
     // -- Enzyme integration: full pipeline → ∇g = 0 -----------------------------
 
-    #[autodiff_reverse(d_schwarzschild, Duplicated, Duplicated)]
+    #[cfg_attr(feature = "autodiff", autodiff_reverse(d_schwarzschild, Duplicated, Duplicated))]
     fn schwarzschild_metric(coords: &[f64; 4], out: &mut [f64; 16]) {
         let r = coords[1];
         let theta = coords[2];
@@ -208,6 +211,7 @@ mod tests {
         out[15] = r * r * theta.sin() * theta.sin();
     }
 
+    #[cfg(feature = "autodiff")]
     #[test]
     fn metric_compatibility_via_enzyme() {
         let r = 10.0_f64;
