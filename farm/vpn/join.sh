@@ -2,7 +2,11 @@
 # Join this machine (Ubuntu or Debian) to the distributed-computing network (roadmap 3y): the WireGuard
 # client pointed at our Headscale server, and SSH with keys only.
 #
-#   sudo bash join.sh JOIN_KEY [SSH_PUBLIC_KEY_FILE]
+#   sudo bash join.sh JOIN_KEY [SSH_PUBLIC_KEY_FILE] [SERVER_LAN_ADDRESS]
+#
+# SERVER_LAN_ADDRESS: only for a machine in the same home as the server. Home routers often do not
+# loop the public address back inside ("hairpin NAT"), so such a machine reaches the server by its home
+# address; the script writes it into /etc/hosts for the server's name (the certificate stays valid).
 #
 # JOIN_KEY: a one-time key from the server (sudo headscale preauthkeys create --user ID --expiration 24h).
 # SSH_PUBLIC_KEY_FILE (optional): a public key to allow for the invoking user (the coordinator's key).
@@ -11,8 +15,15 @@ set -euo pipefail
 SERVER=https://vpn.numericalsolution.com:3478
 KEY=${1:?join key}
 PUB=${2:-}
+LAN=${3:-}
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 step() { echo; echo "== $*"; }
+
+if [ -n "$LAN" ]; then
+    name=${SERVER#https://}; name=${name%%:*}
+    grep -q " $name\$" /etc/hosts || echo "$LAN $name" >> /etc/hosts
+    echo "server reached at $LAN inside this home"
+fi
 
 step "WireGuard client"
 if ! command -v tailscale >/dev/null; then
