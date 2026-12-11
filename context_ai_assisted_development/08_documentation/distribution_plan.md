@@ -20,8 +20,8 @@ Fill these in as the user decides; each one unblocks the steps that name it.
 | D2 | Make the code repo public again (needed for crates.io and docs.rs) | **decided** (user, 10 Dec): make the code and website repos public. Before that, private details (a third person's name and schedule, home Wi-Fi name, LAN addresses, sudo rule) were removed from current files; their removal from git history awaits the user's choice | | 10 Dec 2026 |
 | D3 | Crate name family | **decided** | `numerical-relativity` (core, was `solver`), `numerical-relativity-gpu` (was `gpu`), `numerical-relativity-pump` (was `simulation`), `numerical-relativity-tensor` (was `tensor-core`); `legacy` stays unpublished | 10 Dec 2026 |
 | D4 | Name of the installable program | **decided** | `nr-run`, in its own crate `nr-run` (free on crates.io) | 10 Dec 2026 |
-| D5 | Publish on crates.io, or GitHub releases only | open | | |
-| D6 | API docs on docs.rs, or self-hosted under `/docs/api/` | open | depends on D5 | |
+| D5 | Publish on crates.io, or GitHub releases only | **done** | Published 11 Dec 2026, 00:34 UTC: `numerical-relativity`, `numerical-relativity-gpu`, `numerical-relativity-pump`, `numerical-relativity-tensor`, `nr-run`, all 0.1.0, from commit eaa690b (tag v0.1.0, branch api-0.1) | 11 Dec 2026 |
+| D6 | API docs on docs.rs, or self-hosted under `/docs/api/` | **docs.rs** (built automatically on publication) | | 11 Dec 2026 |
 | D7 | Citation: Zenodo DOI per release | open | | |
 | D8 | Keep the autodiff (Enzyme) path, isolate it, or drop it | **decided** | Publish `numerical-relativity-tensor` in the first release: finite-difference or analytic derivatives by default (stable), Enzyme as an optional `autodiff` feature (nightly) | 10 Dec 2026 |
 | D9 | Retire the legacy ADM evolution and Newton code, or keep them behind a feature | done (isolated) | Moved to an unpublished workspace crate `legacy` (publish = false), with the Z4c-vs-ADM cross-check and the benchmark. `solver` no longer depends on `tensor-core` | 10 Dec 2026 |
@@ -173,6 +173,7 @@ Example run files ship in the repo, including the exact files behind every publi
 
 - 10 Dec 2026: created from the outline agreed in conversation. No decisions taken yet.
 - 10 Dec 2026: D3: the user leans towards a `numerical-relativity` name family; names checked free on crates.io. Added section 9 (related crates: autograv, waveformrs).
+- 11 Dec 2026: **0.1.0 published on crates.io** (five crates, tag v0.1.0). The branch is not yet merged into main (production on iconia still runs the old code).
 - 10 Dec 2026: API review answered: TOML, HDF5 in 0.2, user physics on the GPU in 0.1, Rust names with an Einstein Toolkit table, `nr-run` crate.
 - 10 Dec 2026: D3, D4, D8 decided. **An API design pass comes before 0.1** (user decision): see `api_design.md`.
 - 10 Dec 2026: publishing prep, step 2 done. Stable default build (94 tests on stable 1.92). `legacy` crate split off (nightly: tensor-core + legacy, 102 tests). Workspace metadata and path-dependency versions added; results excluded from the simulation package. `cargo publish --dry-run`: solver and gpu package and verify; simulation fails because `gpu` is an existing, unrelated crate on crates.io. **Blocked on D3 (names).**
