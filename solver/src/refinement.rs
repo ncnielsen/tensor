@@ -60,6 +60,22 @@ impl Refined {
         r
     }
 
+    /// Everything besides the grids' fields that a checkpoint must keep: the time, the levels'
+    /// origins and each level's parent history (for time interpolation).
+    pub fn checkpoint_state(&self) -> (f64, Vec<[f64; 3]>, Vec<Option<Vec<f64>>>) {
+        (self.t, self.origins.clone(), self.older.clone())
+    }
+
+    /// Restore what [`Refined::checkpoint_state`] returned (the grids' fields are restored
+    /// separately through `levels[l].raw_mut()`).
+    pub fn restore_state(&mut self, t: f64, origins: Vec<[f64; 3]>, older: Vec<Option<Vec<f64>>>) {
+        assert_eq!(origins.len(), self.levels.len());
+        assert_eq!(older.len(), self.levels.len());
+        self.t = t;
+        self.origins = origins;
+        self.older = older;
+    }
+
     /// Global position of level `l`'s centre.
     pub fn origin(&self, l: usize) -> [f64; 3] {
         self.origins[l]

@@ -91,8 +91,13 @@ impl RunOutput {
 
     /// Read a file written by [`RunOutput::write`] (attributes and series).
     pub fn read(path: &Path) -> Result<Self, String> {
-        use hdf5_pure::{AttrValue, File};
         let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Self::from_bytes(bytes)
+    }
+
+    /// Parse an HDF5 file image written by [`RunOutput::to_bytes`].
+    pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, String> {
+        use hdf5_pure::{AttrValue, File};
         let f = File::from_bytes(bytes).map_err(|e| format!("HDF5: {e}"))?;
         let mut out = RunOutput::new();
         let root = f.root();

@@ -11,8 +11,8 @@
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //!
-//! Every column of every observer is a dataset in the output file. Not yet: GPU (refined levels
-//! on the GPU are roadmap 3b), checkpoints (a stopped run starts again).
+//! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
+//! ([`RunOptions`]). Not yet: GPU (refined levels on the GPU are roadmap 3b).
 
 use crate::horizon::{find_horizon, HorizonSettings};
 use crate::output::RunOutput;
@@ -143,10 +143,163 @@ pub fn describe(rf: &RunFile) -> String {
 }
 
 /// Run `rf`, writing `out_dir/<name>.h5`. `attrs` go into the file (version, git commit, run file).
-pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], mut log: impl FnMut(&str)) -> Result<(), String> {
+/// Checkpointing of a run.
+#[derive(Clone, Debug)]
+pub struct RunOptions {
+    /// Minutes between checkpoints (written atomically to `<out>/checkpoints/<name>.ckpt`, the
+    /// previous one kept as `.prev`); a run started again resumes from it.
+    pub checkpoint_minutes: f64,
+    /// Stop (with a checkpoint) after this many coarse steps: for tests of stop and resume.
+    pub stop_after_steps: Option<usize>,
+}
+
+impl Default for RunOptions {
+    fn default() -> Self {
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None }
+    }
+}
+
+/// A little-endian byte stream for checkpoints.
+struct Ck(Vec<u8>);
+impl Ck {
+    fn u64(&mut self, v: u64) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    fn f64s(&mut self, v: &[f64]) {
+        self.u64(v.len() as u64);
+        for x in v {
+            self.0.extend_from_slice(&x.to_le_bytes());
+        }
+    }
+    fn bytes(&mut self, v: &[u8]) {
+        self.u64(v.len() as u64);
+        self.0.extend_from_slice(v);
+    }
+}
+struct CkRead<'a>(&'a [u8], usize);
+impl CkRead<'_> {
+    fn take(&mut self, n: usize) -> Result<&[u8], String> {
+        let s = self.0.get(self.1..self.1 + n).ok_or("checkpoint is truncated")?;
+        self.1 += n;
+        Ok(s)
+    }
+    fn u64(&mut self) -> Result<u64, String> {
+        Ok(u64::from_le_bytes(self.take(8)?.try_into().unwrap()))
+    }
+    fn f64s(&mut self) -> Result<Vec<f64>, String> {
+        let n = self.u64()? as usize;
+        let b = self.take(8 * n)?;
+        Ok(b.chunks(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect())
+    }
+    fn bytes(&mut self) -> Result<Vec<u8>, String> {
+        let n = self.u64()? as usize;
+        Ok(self.take(n)?.to_vec())
+    }
+}
+const CK_MAGIC: &[u8; 8] = b"NRCKPT02";
+
+/// The mutable state of a run between steps.
+struct RunState {
+    step: usize,
+    tracked: Vec<[f64; 3]>,
+    guesses: Vec<f64>,
+    next: Vec<f64>,
+    flux_states: Vec<Option<(Vec<f64>, f64)>>,
+}
+
+fn save_checkpoint(path: &Path, identity: &str, r: &Refined, st: &RunState, out: &RunOutput) -> Result<(), String> {
+    let mut c = Ck(CK_MAGIC.to_vec());
+    c.bytes(identity.as_bytes());
+    c.u64(st.step as u64);
+    let (t, origins, older) = r.checkpoint_state();
+    c.f64s(&[t]);
+    c.f64s(&origins.iter().flatten().copied().collect::<Vec<_>>());
+    for o in &older {
+        match o {
+            Some(v) => {
+                c.u64(1);
+                c.f64s(v);
+            }
+            None => c.u64(0),
+        }
+    }
+    for g in &r.levels {
+        c.f64s(g.raw());
+    }
+    c.f64s(&st.tracked.iter().flatten().copied().collect::<Vec<_>>());
+    c.f64s(&st.guesses);
+    c.f64s(&st.next);
+    for f in &st.flux_states {
+        match f {
+            Some((v, e)) => {
+                c.u64(1);
+                c.f64s(v);
+                c.f64s(&[*e]);
+            }
+            None => c.u64(0),
+        }
+    }
+    c.bytes(&out.to_bytes()?);
+    let tmp = path.with_extension("ckpt.tmp");
+    std::fs::write(&tmp, &c.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    if path.exists() {
+        std::fs::rename(path, path.with_extension("ckpt.prev")).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn load_checkpoint(path: &Path, identity: &str, r: &mut Refined, n_obs: usize) -> Result<Option<(RunState, RunOutput)>, String> {
+    let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
+    let mut c = CkRead(&bytes, 0);
+    if c.take(8)? != CK_MAGIC {
+        return Err(format!("{}: not a format-2 checkpoint", path.display()));
+    }
+    if c.bytes()? != identity.as_bytes() {
+        return Err(format!("{}: written by a different run file; remove it to start again", path.display()));
+    }
+    let step = c.u64()? as usize;
+    let t = c.f64s()?[0];
+    let o = c.f64s()?;
+    let origins: Vec<[f64; 3]> = o.chunks(3).map(|v| [v[0], v[1], v[2]]).collect();
+    let mut older = Vec::new();
+    for _ in 0..r.levels.len() {
+        older.push(if c.u64()? == 1 { Some(c.f64s()?) } else { None });
+    }
+    for g in r.levels.iter_mut() {
+        let v = c.f64s()?;
+        if v.len() != g.raw().len() {
+            return Err("checkpoint: grid sizes differ".into());
+        }
+        g.raw_mut().copy_from_slice(&v);
+    }
+    r.restore_state(t, origins, older);
+    let tr = c.f64s()?;
+    let tracked = tr.chunks(3).map(|v| [v[0], v[1], v[2]]).collect();
+    let guesses = c.f64s()?;
+    let next = c.f64s()?;
+    let mut flux_states = Vec::new();
+    for _ in 0..n_obs {
+        flux_states.push(if c.u64()? == 1 { Some((c.f64s()?, c.f64s()?[0])) } else { None });
+    }
+    let out = RunOutput::from_bytes(c.bytes()?)?;
+    Ok(Some((RunState { step, tracked, guesses, next, flux_states }, out)))
+}
+
+/// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
+pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> Result<(), String> {
+    run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)
+}
+
+/// Run `rf`, writing `out_dir/<name>.h5`; resumes from `out_dir/checkpoints/<name>.ckpt` if a
+/// checkpoint of the same run file exists, and removes it when the run is complete.
+pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     validate(rf)?;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
     let path = out_dir.join(format!("{name}.h5"));
+    let ck_dir = out_dir.join("checkpoints");
+    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
+    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let identity = format!("{rf:?}");
     let mut r = build(rf)?;
     let punctures: Vec<[f64; 3]> = match &rf.initial_data {
         InitialDataSpec::Punctures(ps) => ps.iter().map(|p| p.position).collect(),
@@ -192,10 +345,44 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], mut
     let dt = rf.evolution.courant * rf.grid.spacing;
     let steps = (rf.evolution.t_end / dt).round() as usize;
     let mut next: Vec<f64> = vec![0.0; rf.observe.len()];
+    let mut first = 0usize;
+    if let Some((st, saved)) = load_checkpoint(&ck_path, &identity, &mut r, rf.observe.len())? {
+        log(&format!("{name}: resuming at step {} (t = {})", st.step, st.step as f64 * dt));
+        first = st.step;
+        tracked = st.tracked;
+        guesses = st.guesses;
+        next = st.next;
+        for (f, saved_f) in fluxes.iter_mut().zip(st.flux_states) {
+            if let (Some(f), Some((v, e))) = (f.as_mut(), saved_f) {
+                f.1.restore_state(&v);
+                f.2 = e;
+            }
+        }
+        out = saved;
+    }
     let start = std::time::Instant::now();
     let mut last_write = std::time::Instant::now();
-    for s in 0..=steps {
+    let mut last_ck = std::time::Instant::now();
+    for s in first..=steps {
         let t = s as f64 * dt;
+        // checkpoint at the start of a step (before its observations), so a resume repeats nothing
+        let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
+        if s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes) {
+            let st = RunState {
+                step: s,
+                tracked: tracked.clone(),
+                guesses: guesses.clone(),
+                next: next.clone(),
+                flux_states: fluxes.iter().map(|f| f.as_ref().map(|f| (f.1.checkpoint_state(), f.2))).collect(),
+            };
+            save_checkpoint(&ck_path, &identity, &r, &st, &out)?;
+            out.write(&path)?;
+            last_ck = std::time::Instant::now();
+            if stop_now {
+                log(&format!("== {name}: stopped at step {s} with a checkpoint"));
+                return Ok(());
+            }
+        }
         // Ψ₄ is accumulated every step for the energy integral
         for f in fluxes.iter_mut().flatten() {
             let c = &r.levels[0];
@@ -273,6 +460,10 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], mut
     }
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
     out.write(&path)?;
+    // the results are on disk: the checkpoint is no longer needed
+    for p in [ck_path.clone(), ck_path.with_extension("ckpt.prev")] {
+        let _ = std::fs::remove_file(p);
+    }
     log(&format!("== {name}: completed in {:.0} s, {}", start.elapsed().as_secs_f64(), path.display()));
     Ok(())
 }
@@ -328,6 +519,60 @@ radius = 3.5
         assert!(o.attr("result").unwrap().starts_with("completed"));
         assert_eq!(o.attr("run_file"), Some(text));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Stop halfway with a checkpoint, resume: the output equals the straight run's bit for bit,
+    /// and the checkpoint is removed at the end. A checkpoint of another run file is refused.
+    #[test]
+    fn stop_and_resume_equals_a_straight_run() {
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.4
+points = 25
+levels = 2
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.05, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 0.8
+[[observe]]
+kind = "constraints"
+every = 0.2
+r_in = 1.5
+r_out = 2.2
+[[observe]]
+kind = "track"
+every = 0.1
+[[observe]]
+kind = "psi4"
+every = 0.2
+radius = 3.5
+"#;
+        let rf = crate::runfile::parse(text).unwrap();
+        let base = std::env::temp_dir().join(format!("nr_resume_{}", std::process::id()));
+        let (a, b) = (base.join("straight"), base.join("resumed"));
+        run(&rf, "bh", &a, &[], |_| {}).unwrap();
+        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(4) }, |_| {}).unwrap();
+        assert!(b.join("checkpoints/bh.ckpt").exists());
+        // another run file must not resume from it
+        let other = crate::runfile::parse(&text.replace("t_end = 0.8", "t_end = 1.2")).unwrap();
+        assert!(run(&other, "bh", &b, &[], |_| {}).unwrap_err().contains("different run file"));
+        run(&rf, "bh", &b, &[], |_| {}).unwrap();
+        let (oa, ob) = (RunOutput::read(&a.join("bh.h5")).unwrap(), RunOutput::read(&b.join("bh.h5")).unwrap());
+        for name in ["constraints", "track", "psi4"] {
+            let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
+            assert_eq!(sa.rows.len(), sb.rows.len(), "{name}");
+            for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+                assert!(ra.iter().zip(rb).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: {ra:?} vs {rb:?}");
+            }
+        }
+        assert!(!b.join("checkpoints/bh.ckpt").exists());
+        std::fs::remove_dir_all(&base).ok();
     }
 
     #[test]

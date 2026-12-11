@@ -139,5 +139,10 @@ horizon search cannot fit its level, or a puncture on a grid point.
 - root attributes: format, version, git commit, the run file, the result;
 - one group per observer, with one dataset per column.
 
-It is rewritten every five minutes and at the end. For now format 2 runs on the CPU, and a
-stopped run starts again (no checkpoints yet).
+It is rewritten every five minutes and at the end.
+
+**Checkpoints:** a checkpoint is written every 15 minutes to `checkpoints/<name>.ckpt` in the output
+folder, with the previous one kept. Running the same command again resumes from it, and the result
+equals an uninterrupted run bit for bit. A checkpoint written by a different run file is refused.
+
+For now format 2 runs on the CPU.

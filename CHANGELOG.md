@@ -28,6 +28,7 @@ Toward 0.2.0 (on `main`, not yet published).
 - **Run-file format 2** (`runfile`, `runner`): grids and centred refinement levels, flat and puncture
   initial data, gauge, evolution and observers (constraints, ADM, horizon, track, Ψ₄), with output to one
   HDF5 file (`output::RunOutput`, pure-Rust `hdf5-pure`). `nr-run check|run` read both formats.
+  Checkpoints every 15 minutes; a resumed run equals an uninterrupted one bit for bit.
 
 ### Fixed
 - `spin_weighted_ylm` had the wrong sign for odd m (review B8); now the Goldberg sum, tested

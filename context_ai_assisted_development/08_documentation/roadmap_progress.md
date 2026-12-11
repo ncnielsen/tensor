@@ -157,7 +157,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       levels centred on `centre` (`Refined::new_centred`), flat / Brill–Lindquist / Bowen–York (solved per level)
       data, punctures refused on grid points, observers constraints/adm/horizon/track/psi4, one HDF5 file
       (rewritten every 5 min and at the end). Horizon searches that cannot fit are refused by `check`.
-      Format-1 output byte-identical. Not yet: GPU, checkpoints, the pumping study as a format-2 kind (6x-d).
+      Format-1 output byte-identical. Not yet: GPU, the pumping study as a format-2 kind (6x-d).
+      *Checkpoints added 11 Dec (6x-e): whole state incl. observers and output; stop+resume equals a straight run
+      bit for bit; other run files refused; removed after completion.*
 - [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
@@ -171,6 +173,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 13:20: 6x-e (format-2 checkpoints).
 - 11 Dec 2026, 13:01: expanding Gowdy fails early and worse at higher ρ; joined to 1f.
 - 11 Dec 2026, 12:49: 2c interim (convergent mass until t ≈ 16, then a boundary effect); 1f opened.
 - 11 Dec 2026, 12:47: 1c/1d done (matrix complete; Verification updated; one open problem).
