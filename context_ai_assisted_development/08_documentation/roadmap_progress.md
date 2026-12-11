@@ -204,6 +204,16 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 3x-d. Device table (`gpu/devices.json`, rendered on the Package page) updated from the run: done for the
       table itself 11 Dec; rows move to "tested" only from an actual run.
 
+## 3z. Data-centre GPUs, rented (user request 11 Dec 2026)
+Test the GPU backends on data-centre cards by renting cloud instances by the hour, instead of owning them.
+- [ ] 3z-a. NVIDIA (A100 or H100): the GP tests (bit for bit against the CPU) and a speed measurement (GP2/GP4 style:
+      ns per point per right-hand side; f64 is about 30× faster than on the RTX 4090). Moves rows of `gpu/devices.json`
+      from "expected" to "tested".
+- [ ] 3z-b. AMD Instinct (MI250/MI300) with the HIP backend, after the RX 9070 XT test (3x-c): GP tests and speed.
+- Practicalities: Linux images with the driver (CUDA / ROCm); the repository's test scripts (`gpu/test_on_amd.sh`, a CUDA
+  counterpart), strict mode NR_REQUIRE_GPU=1; an hour or two per card; results and costs recorded here. Ask the user
+  before renting (it costs money); no account details in the repository.
+
 ## 3y. Distributed computing on commodity hardware — planned (user decision 11 Dec: Headscale, SSH keys only)
 Design: `02_design/distributed_compute.md`. Tier 1 (internet): a run farm of independent runs on heterogeneous
 machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Never one run across the internet.
@@ -297,6 +307,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 22:44: 3z planned: data-centre GPUs tested by renting cloud instances.
 - 11 Dec 2026, 22:37: 0.2 scope decided: CCZ4 in, HIP out, fluids 0.3; estimate 14–15 Dec.
 - 11 Dec 2026, 21:45: horizon finder: common horizon validated against an independent solver (sep 0.5); threshold is 0.766 in our units; Newton fallback.
 - 11 Dec 2026, 21:01: nr-farm Windows workers, tested on the GPU machine's Windows side.
