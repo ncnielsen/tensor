@@ -40,7 +40,8 @@
 //!
 //! Commands: `add JOB.toml`, `status`, `dispatch`, `collect`, `run [SECONDS]` (dispatch + collect
 //! in a loop until no job is queued or running), `cancel NAME` (a queued job; a running one is
-//! stopped on its worker), `retry NAME` (a failed or cancelled job back into the queue).
+//! stopped on its worker), `retry NAME` (a failed or cancelled job back into the queue), `migrate NAME`
+//! (a running job to another worker, resuming from its checkpoints).
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -106,6 +107,12 @@ struct State {
     #[serde(default)]
     seq: u64,
     worker: Option<String>,
+    /// after a migration: the worker the job left (not chosen again)
+    #[serde(default)]
+    avoid: Option<String>,
+    /// how often the job has been moved
+    #[serde(default)]
+    moves: u32,
     started: Option<String>,
     finished: Option<String>,
     exit: Option<String>,
@@ -319,6 +326,12 @@ fn start(w: &Worker, jd: &Path, job: &Job) -> Result<(), String> {
     // inputs into the job folder
     let tar = Command::new("tar").args(["-c", "-C"]).arg(jd.join("inputs")).arg(".").output().map_err(|e| e.to_string())?;
     send_tar(w, &tar.stdout, &jdir)?;
+    // a migrated job: its previous job folder (checkpoints included) goes back in place
+    let moved = jd.join("moved");
+    if moved.is_dir() {
+        let tar = Command::new("tar").args(["-c", "-C"]).arg(&moved).arg(".").output().map_err(|e| e.to_string())?;
+        send_tar(w, &tar.stdout, &jdir)?;
+    }
     if w.windows {
         return start_windows(w, job, &jdir);
     }
@@ -416,7 +429,7 @@ fn dispatch(dir: &Path, workers: &[Worker]) -> Result<usize, String> {
         if !job.after.iter().all(|a| done.contains(a)) {
             continue;
         }
-        let Some(w) = workers.iter().find(|w| w.kinds.contains(&job.requires) && busy.get(&w.name).copied().unwrap_or(0) < w.slots) else {
+        let Some(w) = workers.iter().find(|w| w.kinds.contains(&job.requires) && busy.get(&w.name).copied().unwrap_or(0) < w.slots && Some(&w.name) != st.avoid.as_ref()) else {
             continue;
         };
         match start(w, &jd, &job) {
@@ -425,6 +438,7 @@ fn dispatch(dir: &Path, workers: &[Worker]) -> Result<usize, String> {
                 st.worker = Some(w.name.clone());
                 st.started = Some(now());
                 write_toml(&jd.join("state.toml"), &st)?;
+                let _ = std::fs::remove_dir_all(jd.join("moved"));
                 *busy.entry(w.name.clone()).or_default() += 1;
                 started += 1;
                 println!("{} → {}", job.name, w.name);
@@ -470,20 +484,26 @@ fn find_job(dir: &Path, name: &str) -> Result<(PathBuf, Job, State), String> {
     jobs(dir).into_iter().find(|(_, j, _)| j.name == name).ok_or_else(|| format!("no job {name}"))
 }
 
-/// Cancel a queued job, or stop a running one on its worker (the process group started by run.sh).
+/// Stop a running job on its worker: the whole process group of run.sh (started with setsid), so the
+/// program itself stops too, not only the scripts around it; on Windows the process tree.
+fn stop_on_worker(w: &Worker, jdir: &str) -> Result<(), String> {
+    if w.windows {
+        let pat = win_path(jdir);
+        on(w, &format!("Get-CimInstance Win32_Process | Where-Object {{ $_.CommandLine -like '*{pat}*run.ps1*' }} | ForEach-Object {{ taskkill /F /T /PID $_.ProcessId | Out-Null }}"), None)?;
+    } else {
+        on(w, &format!("for p in $(pgrep -f \"bash {jdir}/run.sh\"); do g=$(ps -o pgid= -p $p | tr -d ' '); [ -n \"$g\" ] && kill -TERM -- -$g; done; sleep 1; true\n"), None)?;
+    }
+    Ok(())
+}
+
+/// Cancel a queued job, or stop a running one on its worker.
 fn cancel(dir: &Path, workers: &[Worker], name: &str) -> Result<(), String> {
     let (jd, job, mut st) = find_job(dir, name)?;
     match st.status.as_str() {
         "queued" => {}
         "running" => {
             let w = workers.iter().find(|w| Some(&w.name) == st.worker.as_ref()).ok_or("unknown worker")?;
-            let jdir = format!("{}/jobs/{}", w.dir, job.name);
-            if w.windows {
-                let pat = win_path(&jdir);
-                on(w, &format!("Get-CimInstance Win32_Process | Where-Object {{ $_.CommandLine -like '*{pat}*run.ps1*' }} | ForEach-Object {{ taskkill /F /T /PID $_.ProcessId | Out-Null }}"), None)?;
-            } else {
-                on(w, &format!("pkill -f \"bash {jdir}/run.sh\" || true; pkill -f \"bash $HOME/{jdir}/cmd.sh\" || true\n"), None)?;
-            }
+            stop_on_worker(w, &format!("{}/jobs/{}", w.dir, job.name))?;
         }
         other => return Err(format!("{name} is {other}")),
     }
@@ -491,6 +511,27 @@ fn cancel(dir: &Path, workers: &[Worker], name: &str) -> Result<(), String> {
     st.finished = Some(now());
     write_toml(&jd.join("state.toml"), &st)?;
     println!("{name} cancelled");
+    Ok(())
+}
+
+/// Move a running job to another worker (roadmap 3y-4): stop it, fetch its job folder (checkpoints
+/// included) and queue it again; the next start, on a different worker, puts the folder back before the
+/// command runs, so a resumable program continues from its last checkpoint.
+fn migrate(dir: &Path, workers: &[Worker], name: &str) -> Result<(), String> {
+    let (jd, job, mut st) = find_job(dir, name)?;
+    if st.status != "running" {
+        return Err(format!("{name} is {}, not running", st.status));
+    }
+    let w = workers.iter().find(|w| Some(&w.name) == st.worker.as_ref()).ok_or("unknown worker")?;
+    let jdir = format!("{}/jobs/{}", w.dir, job.name);
+    stop_on_worker(w, &jdir)?;
+    let moved = jd.join("moved");
+    let _ = std::fs::remove_dir_all(&moved);
+    fetch_dir(w, &jdir, &moved)?;
+    let _ = std::fs::remove_file(moved.join("exit"));
+    st = State { status: "queued".into(), seq: st.seq, avoid: Some(w.name.clone()), moves: st.moves + 1, ..Default::default() };
+    write_toml(&jd.join("state.toml"), &st)?;
+    println!("{name}: stopped on {}, folder fetched, queued again (not on {})", w.name, w.name);
     Ok(())
 }
 
@@ -531,6 +572,7 @@ fn main() -> ExitCode {
         Some("collect") => workers().and_then(|w| collect(&dir, &w).map(|_| ())),
         Some("cancel") if args.len() == 2 => workers().and_then(|w| cancel(&dir, &w, &args[1])),
         Some("retry") if args.len() == 2 => retry(&dir, &args[1]),
+        Some("migrate") if args.len() == 2 => workers().and_then(|w| migrate(&dir, &w, &args[1])),
         Some("run") => workers().and_then(|w| {
             let every = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(60u64);
             loop {
@@ -553,7 +595,7 @@ fn main() -> ExitCode {
                 std::thread::sleep(std::time::Duration::from_secs(every));
             }
         }),
-        _ => Err("usage: nr-farm add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME  (state in $NR_FARM_DIR, default ~/.nr-farm)".into()),
+        _ => Err("usage: nr-farm add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME | migrate NAME  (state in $NR_FARM_DIR, default ~/.nr-farm)".into()),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,

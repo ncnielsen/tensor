@@ -243,10 +243,13 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       they start). Tested on the GPU machine's Windows side: input, environment, Idle + mask 0x000F0000, a failing
       job (exit 3), shipped code. Two fixes on the way: PowerShell loses Start-Process exit codes unless the handle
       is read; progress messages on stderr.*
-- [ ] 3y-4. Checkpoint migration, capability matching, per-machine etiquette.
+- [x] 3y-4. Checkpoint migration, capability matching, per-machine etiquette.
       *Part done 11 Dec: priorities, dependencies (`after`), cancel and retry in nr-farm; tested end to end. Capability
-      matching by kind and per-machine etiquette (nice, CPU list, environment) are in the first version. Open:
-      checkpoint migration.*
+      matching by kind and per-machine etiquette (nice, CPU list, environment) are in the first version.
+      Checkpoint migration done 11 Dec: `nr-farm migrate NAME` stops a running job (the whole process group; cancel
+      now does the same, before it could leave the program running), fetches its folder with the checkpoints, and
+      queues it to start on a different worker, where the folder goes back before the command runs. Tested: a
+      resumable counting job moved after 15 of 40 steps resumed at 15 on the other worker and finished.*
 - [ ] 3y-5. Verification by duplicate segments on different machines.
 - [ ] 3y-6. Tier 2: one run across devices in one machine / LAN (with 4a).
 
@@ -316,6 +319,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 23:15: 3y-4 done: nr-farm migrate (checkpoint migration, tested); cancel stops the whole process group. Publication dry run of all release crates passes.
 - 11 Dec 2026, 23:11: the GPU machine joined the network; GPU production restarted from the frozen tag (the two Windows points skipped); CPU production queue held for the farm jobs.
 - 11 Dec 2026, 22:47: user approved publishing 0.2 once the ρ = 4 runs and the head-on rerun are done.
 - 11 Dec 2026, 22:44: 3z planned: data-centre GPUs tested by renting cloud instances.
