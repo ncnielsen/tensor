@@ -262,11 +262,12 @@ Nothing else is pending except the iconia schedule and the analyses above.
 
 ## User guide (since 11 Dec 2026)
 
-Source: `docs/guide/` (mdBook; `cargo install mdbook`). After editing:
+Source: `docs/guide/src/*.md` (chapter order in `SUMMARY.md`). mdBook (`cargo install mdbook`)
+only renders the Markdown; `site_build.py` wraps each chapter in the website's own template
+(taken from the site's `software.html` at build time), so the guide looks like the rest of the site:
 
 ```sh
-cd docs/guide && mdbook build
-rm -rf ~/git/NumericalSolutionWWW/docs && cp -r book ~/git/NumericalSolutionWWW/docs
+cd docs/guide && mdbook build && python3 -I site_build.py book ~/git/NumericalSolutionWWW
 cd ~/git/NumericalSolutionWWW && git add -A docs && git commit && git push
 aws s3 sync --region eu-north-1 --only-show-errors --delete docs s3://numericalsolution.com/docs
 aws cloudfront create-invalidation --distribution-id E25TF7XESKX9OZ --paths "/*"

@@ -5,7 +5,6 @@ language = "en"
 src = "src"
 
 [output.html]
-additional-css = ["theme/site-header.css"]
 site-url = "/docs/"
 git-repository-url = "https://github.com/ncnielsen/tensor"
 edit-url-template = "https://github.com/ncnielsen/tensor/edit/main/docs/guide/{path}"
