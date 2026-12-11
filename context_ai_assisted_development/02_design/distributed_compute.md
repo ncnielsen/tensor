@@ -61,8 +61,10 @@ justify it.
 ## Hosting (user decision 11 Dec 2026)
 
 - **Headscale runs at home on the development laptop** (Linux only, always on, and the natural place for
-  the `nr-farm` coordinator too), reached through router port forwards: TCP 443 (Headscale and its
-  relay over HTTPS), UDP 3478 (relay address discovery), UDP 41641 (direct WireGuard). The laptop gets
+  the `nr-farm` coordinator too), reached through ONE router port-forward range (the home router
+  accepts only one entry per internal address, as a range): ports 3478–3479, TCP and UDP. TCP 3478:
+  Headscale and its relay over HTTPS (server URL with port 3478); UDP 3478: the relay's address
+  discovery (STUN); UDP 3479: the laptop's own WireGuard port (client option `--port 3479`). The laptop gets
   a fixed address on the home network. No SSH port is opened to the internet; SSH runs inside the
   tunnels, keys only.
 - The name under the project's domain follows the home address by a dynamic-DNS updater (the domain's
