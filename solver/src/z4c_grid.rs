@@ -64,6 +64,9 @@ pub struct Z4cGrid {
     data: Vec<f64>,
     /// NewRad correction power for the Sommerfeld band (None: plain condition).
     radpower: Option<f64>,
+    /// The boundary band is set from outside (a refined level filled from its parent):
+    /// its right-hand side is zero instead of the Sommerfeld condition.
+    prescribed: bool,
     /// Matter coupled to gravity; its fields follow the Z4c fields at every point.
     matter: Option<std::sync::Arc<dyn crate::matter::Matter>>,
 }
@@ -71,7 +74,7 @@ pub struct Z4cGrid {
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, matter: None }
+        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None }
     }
 
     /// A periodic box of `dims` = (nx, ny, nz) points with spacing `h`, for problems that vary
@@ -81,7 +84,7 @@ impl Z4cGrid {
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
         assert!(dims.iter().all(|&d| d >= 1));
         let npts = dims[0] * dims[1] * dims[2];
-        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, matter: None }
+        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None }
     }
 
     /// Points along x, y and z.
@@ -107,7 +110,7 @@ impl Z4cGrid {
         let nm = matter.field_names().len();
         assert!(nm <= crate::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::matter::MAX_MATTER_FIELDS);
         let stride = F + nm;
-        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, matter: Some(matter) }
+        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter) }
     }
 
     /// The matter model, if any.
@@ -381,6 +384,14 @@ impl Z4cGrid {
                 }
             }
         }
+    }
+
+    /// Leave the boundary band of a Sommerfeld grid to be set from outside (its right-hand
+    /// side becomes zero), as for a refined level whose band is filled from its parent
+    /// ([`crate::refinement`]).
+    pub fn set_prescribed_boundary(&mut self, on: bool) {
+        assert_eq!(self.boundary, Z4cBoundary::Sommerfeld, "only a Sommerfeld grid has a band to prescribe");
+        self.prescribed = on;
     }
 
     /// The NewRad power of the outer boundary (None: plain Sommerfeld).
@@ -687,7 +698,7 @@ impl Z4cGrid {
                 }
             }
         });
-        if self.boundary == Z4cBoundary::Sommerfeld {
+        if self.boundary == Z4cBoundary::Sommerfeld && !self.prescribed {
             let fields: Vec<RadiativeField> = (0..st)
                 .map(|f| {
                     let (flat, speed) = if f >= F {

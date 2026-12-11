@@ -74,7 +74,13 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 2e. Head-on Brill–Lindquist collision: merger, common horizon, waveform vs published.
 
 ## 3. Mesh refinement — planned
-- [ ] 3a. Fixed box-in-box refinement (Berger–Oliger, time interpolation for RK sub-steps, 5th-order prolongation).
+- [x] 3a. Fixed box-in-box refinement (Berger–Oliger, time interpolation for RK sub-steps, 5th-order prolongation).
+      *Done 11 Dec (CPU): `numerical_relativity::refinement` (`Refined`, `nested_cubes`): concentric levels,
+      spacing halved per level, n ≡ 1 (mod 4); Berger–Oliger RK4, child band refilled at every stage from
+      the parent (4th-order Lagrange in space, quadratic in time); restriction by injection away from the
+      interface. `Z4cGrid::set_prescribed_boundary`. Tests: prolongation exact for cubics; a lapse pulse
+      crossing the interface agrees with a uniform fine grid, difference 1.6e-4 → 6.5e-6 (order 4.6).
+      Prolongation is 4th-order Lagrange, not the planned 5th; fine so far.*
 - [ ] 3b. GPU and out-of-core for refined grids.
 - [ ] 3c. Adaptive refinement.
 
@@ -82,6 +88,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 ## 5. More matter — later (scalar field built in, fluids, MHD)
 
 ## Log
+- 11 Dec 2026, 07:25: 3a done (fixed mesh refinement on the CPU).
 - 11 Dec 2026, 05:44: 2d done (apparent-horizon finder).
 - 11 Dec 2026, 05:35: 2a complete (Bowen–York); 2b: χ floor, shell constraint monitor, puncture example.
 - 11 Dec 2026, 05:16: 2a (Brill–Lindquist part) done; step-1 matrix running in the background.
