@@ -39,6 +39,17 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       harmonic lapse; A = 0.01 runs cleanly to t = 200.*
 - [ ] 1c. Run all at ρ = 1, 2, 4 to T = 1000 (CPU; 1D channels are cheap); convergence factors.
 - [ ] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
+      References gathered (11 Dec):
+      * Cao & Hilditch, PRD 85, 124032 (2012), arXiv:1111.2177. Z4c vs BSSNOK, 2nd-order FD, σ = 0.02,
+        κ1 = 0.02, λ = 0.5 (unshifted). Robust stability and linear wave with the puncture gauge:
+        no rapid growth; Z4c constraints fall (Fig. 2). Linear wave error ≈ 2e-9 at t = 1000, ρ = 4
+        (Fig. 4). Gauge wave A = 0.01 and 0.1: with a harmonic lapse it blows up (Z4c later than BSSNOK;
+        no crash time given); with the puncture gauge Z4c runs 1000 crossing times (Figs. 7–8).
+      * Daverio, Dirian & Mitsou, arXiv:1810.12346 (2018). BSSN, CCZ4, Z4c (damped κ = 1 and undamped),
+        5-point FD, RK4 (like ours). Gauge wave A = 0.1, harmonic slicing, zero shift, C = 0.25,
+        σ = 1: only damped CCZ4 reaches T = 1000; Z4c (damped and undamped) crashes earlier, later than
+        BSSN; no crash times given (Figs. 14–17). Robust stability only to T = 10. Gowdy expanding
+        crashes at T ≈ 30 for every scheme; contracting reaches T = 1000.
 - [ ] 1e. Guide chapter "Standard benchmarks", website roadmap pill, plan PDF, release notes.
 
 ## 2. Black holes — planned
