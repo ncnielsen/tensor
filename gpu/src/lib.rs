@@ -29,13 +29,14 @@
 //! (u₊₃ − 6u₊₂ + 15u₊₁ − 20u + 15u₋₁ − 6u₋₂ + u₋₃) — the stencils of the Z4c
 //! grid — and classical RK4. [`cpu_wave_rk4`] is the CPU reference.
 
-use cudarc::driver::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
-use cudarc::nvrtc::{compile_ptx_with_opts, CompileOptions};
+pub mod device;
+
+use device::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
 use std::sync::Arc;
 
 /// True if a CUDA device can be opened (false without driver or device).
 pub fn gpu_available() -> bool {
-    std::panic::catch_unwind(|| CudaContext::new(0).is_ok()).unwrap_or(false)
+    device::available()
 }
 
 const WAVE_SRC: &str = r#"
@@ -112,15 +113,7 @@ impl Gpu {
     /// Compile CUDA C source for this device and load the named functions.
     /// `fmad = false` keeps a·b + c as two roundings, as on the CPU.
     pub fn load(&self, src: &str, names: &[&str]) -> Result<Vec<CudaFunction>, String> {
-        let (major, minor) = (
-            self.ctx.attribute(cudarc::driver::sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR).map_err(|e| format!("{e:?}"))?,
-            self.ctx.attribute(cudarc::driver::sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR).map_err(|e| format!("{e:?}"))?,
-        );
-        let arch: &'static str = Box::leak(format!("sm_{major}{minor}").into_boxed_str());
-        let opts = CompileOptions { arch: Some(arch), fmad: Some(false), ..Default::default() };
-        let ptx = compile_ptx_with_opts(src, opts).map_err(|e| format!("NVRTC: {e:?}"))?;
-        let module = self.ctx.load_module(ptx).map_err(|e| format!("load: {e:?}"))?;
-        names.iter().map(|n| module.load_function(n).map_err(|e| format!("{n}: {e:?}"))).collect()
+        device::compile(&self.ctx, src, names)
     }
 }
 
@@ -148,7 +141,7 @@ impl GpuWave {
         let gpu = Gpu::new()?;
         let f = gpu.load(WAVE_SRC, &["wave_rhs", "rk_stage"])?;
         let host: Vec<f64> = phi.iter().chain(pi.iter()).copied().collect();
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let y = gpu.stream.clone_htod(&host).map_err(e)?;
         let len = host.len();
         let tmp = gpu.stream.alloc_zeros::<f64>(len).map_err(e)?;
@@ -185,7 +178,7 @@ impl GpuWave {
 
     /// One classical RK4 step.
     pub fn step_rk4(&mut self, dt: f64, eps_ko: f64) -> Result<(), String> {
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         self.gpu.stream.memcpy_dtod(&self.y, &mut self.acc).map_err(e)?;
         // k1 = f(y); tmp = y + dt/2 k1; acc += dt/6 k1
         self.launch_rhs(false, eps_ko)?;
@@ -586,7 +579,7 @@ pub const LSRK_B: [f64; 5] = [
 #[allow(clippy::too_many_arguments)]
 fn weyl_into(gpu: &Gpu, kphys_fn: &CudaFunction, weyl_fn: &CudaFunction, u: &CudaSlice<f64>, n: usize, h: f64, buf: &mut CudaSlice<f64>) -> Result<(), String> {
     let npts = n * n * n;
-    let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+    let e = |e: device::DriverError| format!("{e:?}");
     assert!(buf.len() >= 18 * npts, "Weyl scratch needs 18 fields");
     let ni = n as i32;
     let (mut kp, mut rest) = buf.split_at_mut(6 * npts);
@@ -610,10 +603,10 @@ fn sample_into(
     gpu: &Gpu,
     sample_fn: &CudaFunction,
     n: usize,
-    weyl: &cudarc::driver::CudaView<f64>,
+    weyl: &device::CudaView<f64>,
     sphere: &mut (CudaSlice<i32>, CudaSlice<f64>, CudaSlice<f64>, usize),
 ) -> Result<Vec<[f64; 12]>, String> {
-    let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+    let e = |e: device::DriverError| format!("{e:?}");
     let ni = n as i32;
     let (b, w, out, nodes) = sphere;
     let nodes_i = *nodes as i32;
@@ -649,7 +642,7 @@ impl GpuZ4c {
         let npts = n * n * n;
         let gpu = Gpu::new()?;
         let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage"])?;
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let u = gpu.stream.clone_htod(&to_field_major(point_major, nf)).map_err(e)?;
         let r = gpu.stream.alloc_zeros::<f64>(if storage == Storage::Rk4 { point_major.len() } else { 1 }).map_err(e)?;
         let du = match storage {
@@ -756,7 +749,7 @@ impl GpuZ4c {
     /// y += (dt/6)·acc.
     pub fn step_rk4(&mut self, dt: f64, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let len = self.n * self.n * self.n * self.nf;
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         if self.stage.is_none() {
             self.stage = Some(self.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
             self.acc = Some(self.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
@@ -858,7 +851,7 @@ impl GpuZ4c {
                 wts.extend_from_slice(&w);
             }
         }
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let b = self.gpu.stream.clone_htod(&base).map_err(e)?;
         let w = self.gpu.stream.clone_htod(&wts).map_err(e)?;
         let out = self.gpu.stream.alloc_zeros::<f64>(12 * nodes.len().max(1)).map_err(e)?;
@@ -891,7 +884,7 @@ impl GpuZ4c {
         if self.storage != Storage::LowStorage {
             return Err("step_lsrk needs Storage::LowStorage".into());
         }
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let npts = self.n * self.n * self.n;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
@@ -942,7 +935,7 @@ pub const SLAB_HALO: usize = 3;
 /// the in-core ones with an x-offset, so a step equals [`GpuZ4c::step_lsrk`] bit for bit.
 /// Page-locked host memory (plain, not write-combined: the host also reads it),
 /// for fast and asynchronous copies to and from the GPU.
-struct Pinned(Option<cudarc::driver::PinnedHostSlice<f64>>);
+struct Pinned(Option<device::PinnedHostSlice<f64>>);
 
 impl Pinned {
     fn new(gpu: &Gpu, len: usize) -> Result<Self, String> {
@@ -1059,7 +1052,7 @@ impl OutOfCoreZ4c {
             None => default_z4c_source(),
         };
         let f = gpu.load(&src, &["z4c_lsrk_stage_slab", "lsrk_update_slab", "kphys_slab", "weyl_slab"])?;
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let planes = smax + 2 * SLAB_HALO;
         let ubuf = [gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?];
         let dubuf = [gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * smax * nn).map_err(e)?];
@@ -1168,12 +1161,12 @@ impl OutOfCoreZ4c {
     /// One step of the low-storage RK ([`LSRK_A`], [`LSRK_B`]), as [`GpuZ4c::step_lsrk`].
     ///
     /// Pipelined on three streams: slab s+1 uploads while slab s computes and
-    /// slab s−1 downloads (inputs double-buffered; cudarc orders the GPU buffers
+    /// slab s−1 downloads (inputs double-buffered; the backend orders the GPU buffers
     /// between streams). One ordering is on the host: the new u of slab s goes
     /// back only after slab s+1 has uploaded its halo (an event). Each stage ends
     /// with all streams synchronised, so the next stage reads the finished u, du.
     pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, self.nf, self.n * self.n);
         let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
         let flags = [p.evolve_lapse as i32, p.harmonic as i32, p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
@@ -1222,7 +1215,7 @@ impl OutOfCoreZ4c {
     /// The Weyl fields of the current state into [`Self::weyl`] (point-major, 12 per
     /// point, zero within two cells of the interior's edge), as `Z4cGrid::weyl_fields`.
     pub fn weyl(&mut self) -> Result<(), String> {
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let (n, nn) = (self.n, self.n * self.n);
         if self.weyl.len() != 12 * n * nn {
             self.weyl = Pinned::new(&self.gpu, 12 * n * nn)?;
@@ -1347,7 +1340,7 @@ impl OutOfCoreLinear {
         let gpu = Gpu::new()?;
         let src = format!("{}\n{LINEAR_SRC}", default_z4c_source());
         let f = gpu.load(&src, &["lin_lsrk_stage_slab", "lsrk_update_slab", "lin_to_z4c_slab", "gamma_tilde_slab", "kphys_slab", "weyl_slab"])?;
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let planes = smax + 2 * LIN_IMAGE_HALO;
         let zf = numerical_relativity::z4c::Z4C_FIELDS;
         let mut u = Pinned::new(&gpu, nf * n * nn)?;
@@ -1413,7 +1406,7 @@ impl OutOfCoreLinear {
     /// One low-storage RK step, as [`GpuLinear::step_lsrk`]; pipelined as
     /// [`OutOfCoreZ4c::step_lsrk`].
     pub fn step_lsrk(&mut self, dt: f64, eps_ko: f64) -> Result<(), String> {
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, LIN_NF, self.n * self.n);
         let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
         let newrad = self.newrad as i32;
@@ -1458,7 +1451,7 @@ impl OutOfCoreLinear {
     /// The Z4c image and its Weyl fields, slab by slab: the Weyl fields ([`Self::weyl_fields`]) always,
     /// the image ([`Self::download_image`]) if `with_image`. As `GpuLinear::to_z4c` + `weyl`.
     pub fn image_and_weyl(&mut self, with_image: bool) -> Result<(), String> {
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let (n, nn, zf) = (self.n, self.n * self.n, numerical_relativity::z4c::Z4C_FIELDS);
         if self.weyl.len() != 12 * n * nn {
             self.weyl = Pinned::new(&self.gpu, 12 * n * nn)?;
@@ -2386,7 +2379,7 @@ impl GpuLinear {
         let z = GpuZ4c::with_storage(n, h, numerical_relativity::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * numerical_relativity::z4c::Z4C_FIELDS], zs)?;
         let src = format!("{}\n{LINEAR_SRC}", default_z4c_source());
         let f = z.gpu.load(&src, &["lin_rhs_interior", "lin_rhs_band", "lin_to_z4c", "gamma_tilde_direct", "lin_lsrk_stage"])?;
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let u = z.gpu.stream.clone_htod(&to_field_major(point_major, LIN_NF)).map_err(e)?;
         let r = z.gpu.stream.alloc_zeros::<f64>(if low_storage { 1 } else { point_major.len() }).map_err(e)?;
         let du = if low_storage { Some(z.gpu.stream.alloc_zeros::<f64>(point_major.len()).map_err(e)?) } else { None };
@@ -2417,7 +2410,7 @@ impl GpuLinear {
 
     /// r = rhs(u) or rhs(stage): interior, then the band.
     fn rhs_of(&mut self, from_stage: bool, eps_ko: f64) -> Result<(), String> {
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let (n, band) = (self.n as i32, BAND as i32);
         let m = self.n - 2 * BAND;
         let src = if from_stage { self.stage.as_ref().unwrap() } else { &self.u };
@@ -2445,7 +2438,7 @@ impl GpuLinear {
             return Err("step_rk4 in low-storage mode".into());
         }
         let len = self.n * self.n * self.n * LIN_NF;
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         if self.stage.is_none() {
             self.stage = Some(self.z.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
             self.acc = Some(self.z.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
@@ -2473,7 +2466,7 @@ impl GpuLinear {
     /// (γ_ij = δ_ij + h_ij, K_ij = −½(∂_t h_ij − ∂_i h_0j − ∂_j h_0i),
     /// α = 1 − ½h_00, β = 0; then Γ̃^i = −∂_j γ̃^ij).
     pub fn to_z4c(&mut self) -> Result<(), String> {
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let npts = self.n * self.n * self.n;
         let n = self.n as i32;
         let mut b = self.z.gpu.stream.launch_builder(&self.to_z4c_fn);
@@ -2489,7 +2482,7 @@ impl GpuLinear {
     /// One step of the low-storage RK ([`LSRK_A`], [`LSRK_B`]); needs low-storage mode.
     /// Overwrites the Weyl scratch.
     pub fn step_lsrk(&mut self, dt: f64, eps_ko: f64) -> Result<(), String> {
-        let e = |e: cudarc::driver::DriverError| format!("{e:?}");
+        let e = |e: device::DriverError| format!("{e:?}");
         let npts = self.n * self.n * self.n;
         let (n, band, newrad) = (self.n as i32, BAND as i32, self.newrad as i32);
         let l = (LIN_NF * npts) as i64;
