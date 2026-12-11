@@ -2,9 +2,9 @@
 
 ## ε ladder of the baseline protocol (7–8 Dec 2026)
 
-Run files: `simulation/runs/phase_d/eps*.run` (nonlinear, GPU) and `linear.run` (linear
+Run files: `studies/spacetime-pumping/runs/phase_d/eps*.run` (nonlinear, GPU) and `linear.run` (linear
 partner, one run for every ε). Grid h = 0.149, half-width 15 (n = 203), t_end = 24,
-24 Gauss–Legendre rings. Analysis: `python3 -I simulation/tools/phase_d_ladder.py`
+24 Gauss–Legendre rings. Analysis: `python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py`
 (writes `ladder_eps.csv`).
 
 - GPU, nonlinear: 945–1697 s per strength (ε = 1e-6 … 0.095); all seven completed.
@@ -28,7 +28,7 @@ Result (provisional: one resolution, one box):
 
 Sets `c_` (h = 0.2, ±15), `x_` (h = 0.2, ±22.5) and `f_` (h = 0.12, ±15; h = 0.1 at ±15 does
 not fit the 24 GB GPU), each ε ≈ 1e-6, 1e-3, 1e-2, 3e-2, 0.095 plus the linear partner on
-the GPU. Evaluate with `phase_d_ladder.py simulation/results/phase_d/ <c|x|f>_eps <c|x|f>_linear`.
+the GPU. Evaluate with `phase_d_ladder.py studies/spacetime-pumping/results/phase_d/ <c|x|f>_eps <c|x|f>_linear`.
 
 | | h = 0.2 | h = 0.2, ±22.5 | h = 0.149 | h = 0.12 |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ the GPU. Evaluate with `phase_d_ladder.py simulation/results/phase_d/ <c|x|f>_ep
 `lsrk_eps1e-2` and `lin_lsrk_linear`: the ladder point ε ≈ 10⁻² and the linear partner of
 the first ladder (h = 0.149, ±15) again, with `integrator = lsrk` (GPU, Carpenter–Kennedy
 2N-storage RK) instead of RK4. Compare with
-`python3 -I simulation/tools/compare_integrators.py simulation/results/phase_d/ eps1e-2 lin_linear lsrk_eps1e-2 lin_lsrk_linear`:
+`python3 -I studies/spacetime-pumping/tools/compare_integrators.py studies/spacetime-pumping/results/phase_d/ eps1e-2 lin_linear lsrk_eps1e-2 lin_lsrk_linear`:
 
 | | RK4 vs low-storage RK |
 |---|---|
@@ -75,7 +75,7 @@ with RK4 on the CPU (`r2c_*`, `queue_rate2_cpu.sh`).
 ## Queue 2: several turns, circular polarisation, slower pumping (8–9 Dec 2026)
 
 h = 0.149 (n = 203 for K = 1, larger boxes for K > 1), one resolution, one box each.
-`python3 -I simulation/tools/phase_d_ladder.py simulation/results/phase_d/ <p>_eps <p>_linear`
+`python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py studies/spacetime-pumping/results/phase_d/ <p>_eps <p>_linear`
 for p = k3, k2, cp1, cm1, r15 (tables in `ladder_<p>_eps.csv`).
 
 | protocol | ε range | b, caps energy (R 8/9) | peak ν/ε, r = 2 (weakest) | late \|ν\|/ε, every ε | persists |
@@ -111,13 +111,13 @@ alternately tilted ±30° (`tilt_degrees = 30`), helicity locked to the tilt
 (`polarisation = spin-aligned` / `spin-anti`), caps within 37° of the poles (`cap_cos = 0.8`),
 t_end = 25, otherwise as `cp1_*`. Coarse check of the initial data (h = 0.39): J_ADM =
 5.41e-3 (aligned), 4.19e-3 (anti), 4.80e-3 expected orbital part; equal mass. Evaluate each
-with `phase_d_ladder.py simulation/results/phase_d/ sa_eps sa_linear` (and `sn`), then compare
+with `phase_d_ladder.py studies/spacetime-pumping/results/phase_d/ sa_eps sa_linear` (and `sn`), then compare
 the late storage of the two.
 
 ## Pump rate 1.5× (`r05_*`, 9 Dec 2026)
 
 Interval 0.5 (baseline 0.75), K = 3, h = 0.11, ±14, t_end 26; ε = 0.0055 … 0.25.
-`phase_d_ladder.py simulation/results/phase_d/ r05_eps r05_linear` (table: `ladder_r05_eps.csv`).
+`phase_d_ladder.py studies/spacetime-pumping/results/phase_d/ r05_eps r05_linear` (table: `ladder_r05_eps.csv`).
 
 * **No storage after pumping** at any ε (late |ν|/ε ≤ 0.003; up to ε = 0.25).
 * **Radiation** analytic: caps energy b = −1.8 / −1.9, within 0.2 bε of the line at ε = 0.25;

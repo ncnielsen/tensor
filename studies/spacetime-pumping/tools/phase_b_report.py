@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phase B report: one table over all finished runs (research plan, M4b).
 
-Reads simulation/results/phase_b/summary.csv (written by examples/phase_b.rs)
+Reads studies/spacetime-pumping/results/phase_b/summary.csv (written by examples/phase_b.rs)
 and prints, per run:
   - EM energy left in the ball after the pulses passed, relative to its peak (P1)
   - GW energy through the spheres R1 < R2 (full sphere and polar caps) and the
@@ -12,13 +12,13 @@ and prints, per run:
   - J_GW/E_GW · Ω_pattern: sign and size of the radiated angular momentum (P6)
   - frame dragging at the centre: peak and mean while pumping (P4)
 
-Usage: python3 -I simulation/tools/phase_b_report.py [summary.csv]
+Usage: python3 -I studies/spacetime-pumping/tools/phase_b_report.py [summary.csv]
 """
 import csv
 import math
 import sys
 
-path = sys.argv[1] if len(sys.argv) > 1 else "simulation/results/phase_b/summary.csv"
+path = sys.argv[1] if len(sys.argv) > 1 else "studies/spacetime-pumping/results/phase_b/summary.csv"
 rows = list(csv.DictReader(open(path)))
 f = lambda r, k: float(r[k])
 

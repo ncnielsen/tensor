@@ -2,7 +2,7 @@
 """Phase D: the epsilon ladder of one protocol against its linear partner
 (research plan, "Falsification criteria" and Phase D).
 
-Inputs (from simulation/examples/phase_d.rs): <dir>/<prefix>*.run and their
+Inputs (from studies/spacetime-pumping/examples/phase_d.rs): <dir>/<prefix>*.run and their
 outputs <name>.csv, summary.csv, ffi_summary.csv, and the linear partner
 lin_<linear>.csv. Every nonlinear run must share the linear run's grid and
 protocol apart from the amplitude.
@@ -35,8 +35,8 @@ protocol apart from the amplitude.
    the verdict must hold at three resolutions and two boxes (X2) before it
    counts.
 
-Usage: python3 -I simulation/tools/phase_d_ladder.py [dir] [prefix] [linear]
-   (defaults simulation/results/phase_d/, "eps", "linear"). Writes
+Usage: python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py [dir] [prefix] [linear]
+   (defaults studies/spacetime-pumping/results/phase_d/, "eps", "linear"). Writes
    <dir>/ladder_<prefix>.csv (one row per eps).
 """
 import csv
@@ -44,7 +44,7 @@ import math
 import os
 import sys
 
-DIR = (sys.argv[1].rstrip("/") + "/") if len(sys.argv) > 1 else "simulation/results/phase_d/"
+DIR = (sys.argv[1].rstrip("/") + "/") if len(sys.argv) > 1 else "studies/spacetime-pumping/results/phase_d/"
 PREFIX = sys.argv[2] if len(sys.argv) > 2 else "eps"
 LINEAR = sys.argv[3] if len(sys.argv) > 3 else "linear"
 # storage measure of the nonlinear runs: S (flat-measure ADM form, default), SK (Komar)

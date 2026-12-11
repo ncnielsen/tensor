@@ -2,8 +2,8 @@
 """Compare one Phase D point evolved with two time integrators (RK4 and the
 low-storage RK of the gpu crate): the Gate C ratios and the storage sigma.
 
-usage: python3 -I simulation/tools/compare_integrators.py DIR NL_A LIN_A NL_B LIN_B
-  e.g. ... simulation/results/phase_d/ eps1e-2 lin_linear lsrk_eps1e-2 lin_lsrk_linear
+usage: python3 -I studies/spacetime-pumping/tools/compare_integrators.py DIR NL_A LIN_A NL_B LIN_B
+  e.g. ... studies/spacetime-pumping/results/phase_d/ eps1e-2 lin_linear lsrk_eps1e-2 lin_lsrk_linear
 
 Printed:
   * FFI E and J at every (omega0, R) for both, and the Gate C ratio

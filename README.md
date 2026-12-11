@@ -117,13 +117,13 @@ RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor
 |---|---|
 | `numerical-relativity` (`solver/`) | Z4c and Maxwell evolution, matter interface, linear code, initial data, boundaries, measurements, constraints, `Simulation` |
 | `numerical-relativity-gpu` (`gpu/`) | CUDA backend: in-core, low-storage, out-of-core; user matter on the GPU |
-| `numerical-relativity-pump` (`simulation/`) | Light-pump experiments: pulse trains, runners, run files (TOML) |
+| `numerical-relativity-pump` (`studies/spacetime-pumping/`) | Light-pump experiments: pulse trains, runners, run files (TOML) |
 | `numerical-relativity-tensor` (`tensor-core/`) | Tensor algebra and curvature; finite differences or Enzyme |
 | `nr-run` (`nr-run/`) | The command-line program |
 | `legacy` | Earlier ADM evolution and Newton solver (nightly; not published) |
 
-Analysis tools (Python, standard library only) are in `simulation/tools/`; results and
-their write-ups are in `simulation/results/`.
+Analysis tools (Python, standard library only) are in `studies/spacetime-pumping/tools/`; results and
+their write-ups are in `studies/spacetime-pumping/results/`.
 
 ## Citing
 

@@ -5,8 +5,8 @@
 //! circular, baseline_noko, baseline_h010 (flux-loss diagnostics),
 //! b2, any name with the suffix `_radii` (six extraction spheres, Gate B), or `all`.
 //!
-//! Each run writes `simulation/results/phase_b/<name>.csv` (time series) and
-//! appends one line to `simulation/results/phase_b/summary.csv`.
+//! Each run writes `studies/spacetime-pumping/results/phase_b/<name>.csv` (time series) and
+//! appends one line to `studies/spacetime-pumping/results/phase_b/summary.csv`.
 
 use numerical_relativity_pump::phase_b::{run, PhaseBConfig, PhaseBResult};
 use numerical_relativity_pump::pump::{Polarisation, PumpProtocol};
@@ -64,7 +64,7 @@ fn config(name: &str) -> PhaseBConfig {
 const ALL: [&str; 9] = ["baseline", "k2", "k3", "b0", "slow_k1", "slow_k2", "circular", "baseline_fine", "baseline_box"];
 
 fn write_series(name: &str, cfg: &PhaseBConfig, r: &PhaseBResult) -> std::io::Result<()> {
-    let mut f = fs::File::create(format!("simulation/results/phase_b/{name}.csv"))?;
+    let mut f = fs::File::create(format!("studies/spacetime-pumping/results/phase_b/{name}.csv"))?;
     let nr = cfg.extraction.len();
     write!(f, "t,em_ball,omega_centre,omega_qs,lorenz_ball,max_hbar")?;
     for k in 0..nr {
@@ -83,7 +83,7 @@ fn write_series(name: &str, cfg: &PhaseBConfig, r: &PhaseBResult) -> std::io::Re
 }
 
 fn write_radiation(name: &str, r: &PhaseBResult) -> std::io::Result<()> {
-    let mut f = fs::File::create(format!("simulation/results/phase_b/{name}_rad.csv"))?;
+    let mut f = fs::File::create(format!("studies/spacetime-pumping/results/phase_b/{name}_rad.csv"))?;
     writeln!(f, "# wave-zone radiation from the source integral: E_rad = {:.9e}, J_rad = {:.9e}", r.rad_energy, r.rad_angular_momentum)?;
     writeln!(f, "# sources inside |x| < R + 3 only: E_rad = {:.9e}, J_rad = {:.9e}", r.rad_energy_inner, r.rad_angular_momentum_inner)?;
     writeln!(f, "u,P")?;
@@ -94,10 +94,10 @@ fn write_radiation(name: &str, r: &PhaseBResult) -> std::io::Result<()> {
 }
 
 fn main() -> std::io::Result<()> {
-    fs::create_dir_all("simulation/results/phase_b")?;
+    fs::create_dir_all("studies/spacetime-pumping/results/phase_b")?;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let names: Vec<&str> = if args.iter().any(|a| a == "all") { ALL.to_vec() } else { args.iter().map(|s| s.as_str()).collect() };
-    let summary_path = "simulation/results/phase_b/summary.csv";
+    let summary_path = "studies/spacetime-pumping/results/phase_b/summary.csv";
     let new_summary = !std::path::Path::new(summary_path).exists();
     let mut summary = fs::OpenOptions::new().create(true).append(true).open(summary_path)?;
     if new_summary {

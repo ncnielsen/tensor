@@ -12,12 +12,12 @@
 //! `lin_base_a0.042426_h0.3_half11_te4.5`.
 //!
 //! Runs are resumable: every 15 minutes the state is saved to
-//! `simulation/results/phase_c/checkpoints/<name>.ckpt`; starting the same name
+//! `studies/spacetime-pumping/results/phase_c/checkpoints/<name>.ckpt`; starting the same name
 //! again continues from there (the file is removed when the run completes).
 //! `PHASE_C_CHECKPOINT_MINUTES` changes the interval.
 //!
-//! Each run writes `simulation/results/phase_c/<name>.csv` (time series) and
-//! appends one line to `simulation/results/phase_c/summary.csv`.
+//! Each run writes `studies/spacetime-pumping/results/phase_c/<name>.csv` (time series) and
+//! appends one line to `studies/spacetime-pumping/results/phase_c/summary.csv`.
 
 use numerical_relativity_pump::phase_c::{run, run_linear, PhaseCConfig};
 use std::fs;
@@ -60,7 +60,7 @@ fn config(name: &str) -> PhaseCConfig {
 }
 
 fn main() -> std::io::Result<()> {
-    let dir = "simulation/results/phase_c";
+    let dir = "studies/spacetime-pumping/results/phase_c";
     fs::create_dir_all(dir)?;
     for name in std::env::args().skip(1) {
         let mut cfg = config(&name);

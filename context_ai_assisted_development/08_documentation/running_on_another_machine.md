@@ -130,7 +130,7 @@ that the SSH command returns at once and the run survives the session:
 
 ```bash
 ssh gpu 'cd ~/git/tensor && RAYON_NUM_THREADS=30 setsid -f nice -n 10 \
-    ./target/release/examples/phase_c <names> > simulation/results/phase_c/<log> 2>&1 < /dev/null'
+    ./target/release/examples/phase_c <names> > studies/spacetime-pumping/results/phase_c/<log> 2>&1 < /dev/null'
 ```
 
 `setsid -f` always forks into a new session, so the SSH command returns at once
@@ -149,16 +149,16 @@ The fine-grid runs at the outer strengths (the development laptop does A = 0.042
 ```bash
 cd ~/git/tensor
 RAYON_NUM_THREADS=30 nohup nice -n 10 ./target/release/examples/phase_c base_a0.03 base_a0.06 \
-    > simulation/results/phase_c/run_gpu_pc.log 2>&1 &
-tail -f simulation/results/phase_c/run_gpu_pc.log    # a progress line every 50 steps
+    > studies/spacetime-pumping/results/phase_c/run_gpu_pc.log 2>&1 &
+tail -f studies/spacetime-pumping/results/phase_c/run_gpu_pc.log    # a progress line every 50 steps
 ```
 
-Each run writes `simulation/results/phase_c/<name>.csv` (time series) and appends to
+Each run writes `studies/spacetime-pumping/results/phase_c/<name>.csv` (time series) and appends to
 `summary.csv` (time-domain fluxes) and `ffi_summary.csv` (fixed-frequency fluxes).
 The development laptop appends to the same two files, so **do not commit them from
 this machine**: copy the run CSVs and the log back (rsync, scp or USB), and merge the
 lines of `summary.csv` and `ffi_summary.csv` into the laptop's copies there. Evaluate
-on the laptop with `python3 -I simulation/tools/phase_c_gatec.py ""` (fine grid) or
+on the laptop with `python3 -I studies/spacetime-pumping/tools/phase_c_gatec.py ""` (fine grid) or
 without argument (coarse grid).
 
 Memory: a fine-grid nonlinear run (n = 149) uses about 4–5 GB.
@@ -167,7 +167,7 @@ Memory: a fine-grid nonlinear run (n = 149) uses about 4–5 GB.
 the RTX 4090 (build with `CARGO_TARGET_DIR=target-gpu cargo build --release -p simulation
 --example phase_c` and run `./target-gpu/release/examples/phase_c`). Other options:
 `_frozen`, `_frozenshift` (gauge tests). Every run saves its state every 15 minutes to
-`simulation/results/phase_c/checkpoints/<name>.ckpt` (interval:
+`studies/spacetime-pumping/results/phase_c/checkpoints/<name>.ckpt` (interval:
 `PHASE_C_CHECKPOINT_MINUTES`). A run can therefore be stopped at any time (`kill`) and
 started again with the **same command and name**: it continues from the last save, losing
 at most 15 minutes, and deletes the file when it completes. Checkpoints are large (a
@@ -188,17 +188,17 @@ password by a sudoers rule in `/etc/sudoers.d/` that permits only that command).
 
 ## 6. Running Phase B (finished; for reference)
 
-Runs write to `simulation/results/phase_b/` (one CSV time series per run, a
+Runs write to `studies/spacetime-pumping/results/phase_b/` (one CSV time series per run, a
 `_rad.csv` with the wave-zone radiation, and a line in `summary.csv`). Run names are
-listed at the top of `simulation/examples/phase_b.rs` (`baseline`, `k2`, `k3`,
+listed at the top of `studies/spacetime-pumping/examples/phase_b.rs` (`baseline`, `k2`, `k3`,
 `slow_k1`, `slow_k2`, `b0`, `b2`, `circular`, …; any name with the suffix `_radii`
 adds six extraction spheres).
 
 ```bash
 cd ~/git/tensor
 RAYON_NUM_THREADS=30 nice -n 10 ./target/release/examples/phase_b baseline k2 k3 \
-    > simulation/results/phase_b/run.log 2>&1 &
-tail -f simulation/results/phase_b/run.log      # progress every 100 steps
+    > studies/spacetime-pumping/results/phase_b/run.log 2>&1 &
+tail -f studies/spacetime-pumping/results/phase_b/run.log      # progress every 100 steps
 ```
 
 - **Threads:** `RAYON_NUM_THREADS=30` leaves two threads for the desktop. On the
@@ -216,16 +216,16 @@ tail -f simulation/results/phase_b/run.log      # progress every 100 steps
 Either commit and push from the other machine:
 
 ```bash
-git add simulation/results/phase_b/*.csv simulation/results/phase_b/*.log
+git add studies/spacetime-pumping/results/phase_b/*.csv studies/spacetime-pumping/results/phase_b/*.log
 git commit -m "Phase B runs: <names> (gaming PC)" && git push
 ```
 
-or copy the files with `rsync`/USB into `simulation/results/phase_b/` on the
+or copy the files with `rsync`/USB into `studies/spacetime-pumping/results/phase_b/` on the
 development machine. Then analyse there:
 
 ```bash
-python3 -I simulation/tools/phase_b_report.py     # all runs
-python3 -I simulation/tools/phase_b_gateb.py      # Gate B evaluation
+python3 -I studies/spacetime-pumping/tools/phase_b_report.py     # all runs
+python3 -I studies/spacetime-pumping/tools/phase_b_gateb.py      # Gate B evaluation
 ```
 
 ## 8. Hardware checks
@@ -245,15 +245,15 @@ estimates are in [gpu_machine_and_port.md](gpu_machine_and_port.md).
 
 ### Phase D ε ladder (started 7 Dec 2026, 23:10)
 
-Two processes on iconia, both resumable (checkpoints in `simulation/results/phase_d/checkpoints/`,
+Two processes on iconia, both resumable (checkpoints in `studies/spacetime-pumping/results/phase_d/checkpoints/`,
 each keeping a `.prev`). To restart after a stop, run the same commands from `~/git/tensor`.
 Finished points (output CSV present, no checkpoint left) are skipped, so the same command
 always continues where the scan stopped.
 
 ```bash
-R=simulation/runs/phase_d
-nohup env RAYON_NUM_THREADS=8 ./target-gpu/release/examples/phase_d $R/eps2e-3.run $R/eps1e-2.run $R/eps3e-2.run $R/eps1e-1.run $R/eps1e-3.run $R/eps1e-4.run $R/eps1e-6.run > simulation/results/phase_d/run_ladder_gpu.log 2>&1 &
-nohup env RAYON_NUM_THREADS=22 ./target-gpu/release/examples/phase_d $R/linear.run > simulation/results/phase_d/run_ladder_lin.log 2>&1 &
+R=studies/spacetime-pumping/runs/phase_d
+nohup env RAYON_NUM_THREADS=8 ./target-gpu/release/examples/phase_d $R/eps2e-3.run $R/eps1e-2.run $R/eps3e-2.run $R/eps1e-1.run $R/eps1e-3.run $R/eps1e-4.run $R/eps1e-6.run > studies/spacetime-pumping/results/phase_d/run_ladder_gpu.log 2>&1 &
+nohup env RAYON_NUM_THREADS=22 ./target-gpu/release/examples/phase_d $R/linear.run > studies/spacetime-pumping/results/phase_d/run_ladder_lin.log 2>&1 &
 ```
 
 ### Phase D confirmation ladders (started 8 Dec 2026, 05:45)
@@ -262,11 +262,11 @@ Coarse (h = 0.2, ±15), box test X2 (h = 0.2, ±22.5) and fine (h = 0.12, ±15),
 linear partner on the GPU. One process, resumable with the same command:
 
 ```bash
-R=simulation/runs/phase_d
-nohup env RAYON_NUM_THREADS=16 ./target-gpu/release/examples/phase_d $R/c_linear.run $R/c_eps1e-6.run $R/c_eps1e-3.run $R/c_eps1e-2.run $R/c_eps3e-2.run $R/c_eps1e-1.run $R/x_linear.run $R/x_eps1e-6.run $R/x_eps1e-3.run $R/x_eps1e-2.run $R/x_eps3e-2.run $R/x_eps1e-1.run $R/f_linear.run $R/f_eps1e-6.run $R/f_eps1e-3.run $R/f_eps1e-2.run $R/f_eps3e-2.run $R/f_eps1e-1.run > simulation/results/phase_d/run_confirm.log 2>&1 &
+R=studies/spacetime-pumping/runs/phase_d
+nohup env RAYON_NUM_THREADS=16 ./target-gpu/release/examples/phase_d $R/c_linear.run $R/c_eps1e-6.run $R/c_eps1e-3.run $R/c_eps1e-2.run $R/c_eps3e-2.run $R/c_eps1e-1.run $R/x_linear.run $R/x_eps1e-6.run $R/x_eps1e-3.run $R/x_eps1e-2.run $R/x_eps3e-2.run $R/x_eps1e-1.run $R/f_linear.run $R/f_eps1e-6.run $R/f_eps1e-3.run $R/f_eps1e-2.run $R/f_eps3e-2.run $R/f_eps1e-1.run > studies/spacetime-pumping/results/phase_d/run_confirm.log 2>&1 &
 ```
 
-Evaluate each set with `python3 -I simulation/tools/phase_d_ladder.py simulation/results/phase_d/ <c|x|f>_eps <c|x|f>_linear`.
+Evaluate each set with `python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py studies/spacetime-pumping/results/phase_d/ <c|x|f>_eps <c|x|f>_linear`.
 
 ### Phase D queue 2: cycles and polarisation (queued 8 Dec 2026)
 
@@ -276,11 +276,11 @@ grows with K) and its linear partner on the GPU. The script waits for the confir
 ladders, and is resumable:
 
 ```bash
-nohup simulation/runs/phase_d/queue_cycles.sh >> simulation/results/phase_d/run_cycles.log 2>&1 &
+nohup studies/spacetime-pumping/runs/phase_d/queue_cycles.sh >> studies/spacetime-pumping/results/phase_d/run_cycles.log 2>&1 &
 ```
 
 A failing point (e.g. the strongest K = 3 run) is logged as FAILED and the queue goes on.
-Evaluate with `phase_d_ladder.py simulation/results/phase_d/ k3_eps k3_linear` (and k2, cp1, cm1);
+Evaluate with `phase_d_ladder.py studies/spacetime-pumping/results/phase_d/ k3_eps k3_linear` (and k2, cp1, cm1);
 for K > 1 it also prints the storage peak per turn (growth over cycles).
 
 Added 8 Dec 2026 (end of the same queue): pump-rate ladders `r15_*` (Δt = 1.5, one turn = 2R,
@@ -299,7 +299,7 @@ Rate 2 (Δt = 0.375, K = 3, h = 0.075, ±12.5, t_end 24.5, n = 335) runs twice:
   RAM, about 20 h a point):
 
 ```bash
-nohup simulation/runs/phase_d/queue_rate2_cpu.sh >> simulation/results/phase_d/run_rate2_cpu.log 2>&1 &
+nohup studies/spacetime-pumping/runs/phase_d/queue_rate2_cpu.sh >> studies/spacetime-pumping/results/phase_d/run_rate2_cpu.log 2>&1 &
 ```
 
 Points finished by both cross-check the time integrator. Only one GPU process at a time: the
@@ -320,6 +320,6 @@ ps -eo pid,args | grep "[e]xamples/phase_d"           # must print nothing
 
 ```bash
 cd ~/git/tensor
-nohup simulation/runs/phase_d/queue_cycles.sh >> simulation/results/phase_d/run_cycles.log 2>&1 &
-nohup simulation/runs/phase_d/queue_rate2_cpu.sh >> simulation/results/phase_d/run_rate2_cpu.log 2>&1 &
+nohup studies/spacetime-pumping/runs/phase_d/queue_cycles.sh >> studies/spacetime-pumping/results/phase_d/run_cycles.log 2>&1 &
+nohup studies/spacetime-pumping/runs/phase_d/queue_rate2_cpu.sh >> studies/spacetime-pumping/results/phase_d/run_rate2_cpu.log 2>&1 &
 ```

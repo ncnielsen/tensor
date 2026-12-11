@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Summarise the "Apples with Apples" testbed runs (nr-run testbed).
 
-    python3 -I simulation/tools/testbeds.py simulation/results/testbeds
+    python3 -I benchmarks/tools/testbeds.py benchmarks/results/testbeds
 
 For every configuration directory and test: how far each resolution got (completed to
 T, or the crash time), the Hamiltonian-constraint maximum H∞ at chosen times, the error
@@ -79,4 +79,4 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "simulation/results/testbeds")
+    main(sys.argv[1] if len(sys.argv) > 1 else "benchmarks/results/testbeds")

@@ -2,10 +2,10 @@
 //!
 //! Usage: `phase_d [--check] <file.run>...` — for each file `<stem>.run`, runs
 //! the codes it lists (nonlinear, on the GPU if `gpu = true`, and/or
-//! `lin_<stem>`) and writes `simulation/results/phase_d/<stem>.csv`,
+//! `lin_<stem>`) and writes `studies/spacetime-pumping/results/phase_d/<stem>.csv`,
 //! `summary.csv`, `ffi_summary.csv` and a copy of the run file. Runs are
 //! resumable: stopped, the same command continues from the last checkpoint
-//! (`simulation/results/phase_d/checkpoints/`, every `checkpoint_minutes`),
+//! (`studies/spacetime-pumping/results/phase_d/checkpoints/`, every `checkpoint_minutes`),
 //! and finished points are skipped. A point that fails (for example a
 //! blown-up strong-field run) is reported and the queue goes on.
 //! `--check` only parses the files and prints the grid and the packets'
@@ -16,7 +16,7 @@ use numerical_relativity_pump::phase_d::{run_spec, RunSpec};
 use std::path::Path;
 
 fn main() {
-    let dir = Path::new("simulation/results/phase_d");
+    let dir = Path::new("studies/spacetime-pumping/results/phase_d");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let check = args.iter().any(|a| a == "--check");
     let mut failed = Vec::new();

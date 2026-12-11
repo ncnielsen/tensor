@@ -26,13 +26,13 @@ Where this document and the code disagree, the code wins. Tell the user if you f
 
 | What | Path |
 |---|---|
-| Code (Rust workspace, nightly, Enzyme autodiff) | `/home/ncn/git/tensor`: crates `tensor-core`, `solver`, `simulation`, `gpu` |
+| Code (Rust workspace, nightly, Enzyme autodiff) | `/home/ncn/git/tensor`: package crates `tensor-core`, `solver`, `gpu`, `nr-run`; studies in `studies/` (study 1: `studies/spacetime-pumping/`, crate `numerical-relativity-pump`); package benchmarks in `benchmarks/` |
 | Z4c grid, constraints, Komar and S_V measures | `solver/src/z4c_grid.rs` |
-| Pump, Phase C and D runners, run-file parser | `simulation/src/{pump,phase_c,phase_d}.rs`, driver `simulation/examples/phase_d.rs` |
-| Run files and queue scripts | `simulation/runs/phase_d/` (`*.run`, `queue_cycles.sh` GPU, `queue_rate2_cpu.sh` CPU) |
-| Results and the running analysis log | `simulation/results/phase_d/` (`README.md` = findings so far, `summary.csv`, `ffi_summary.csv`, per-run CSVs) |
-| Analysis tools | `simulation/tools/phase_d_ladder.py` (main), `compare_integrators.py`, `machine_figures.py` |
-| Research plan (LaTeX, now v2.81) | `context_ai_assisted_development/08_documentation/spacetime_tornado_plan.tex` (+ `.pdf`) |
+| Pump, Phase C and D runners, run-file parser | `studies/spacetime-pumping/src/{pump,phase_c,phase_d}.rs`, driver `studies/spacetime-pumping/examples/phase_d.rs` |
+| Run files and queue scripts | `studies/spacetime-pumping/runs/phase_d/` (`*.run`, `queue_cycles.sh` GPU, `queue_rate2_cpu.sh` CPU) |
+| Results and the running analysis log | `studies/spacetime-pumping/results/phase_d/` (`README.md` = findings so far, `summary.csv`, `ffi_summary.csv`, per-run CSVs) |
+| Analysis tools | `studies/spacetime-pumping/tools/phase_d_ladder.py` (main), `compare_integrators.py`, `machine_figures.py` |
+| Research plan (LaTeX, now v2.81) | `studies/spacetime-pumping/docs/spacetime_tornado_plan.tex` (+ `.pdf`, figures in `docs/figures/`) |
 | Plan for releasing the code (living; update its decisions log when the user decides names, licence etc.) | `context_ai_assisted_development/08_documentation/distribution_plan.md` |
 | Running on iconia: build, queues, stop/resume | `context_ai_assisted_development/08_documentation/running_on_another_machine.md` |
 | GPU machine and port notes | `context_ai_assisted_development/08_documentation/gpu_machine_and_port.md` |
@@ -48,7 +48,7 @@ Where this document and the code disagree, the code wins. Tell the user if you f
 
 After each step (one module or one analysis, verified before anything else):
 1. Check it works: tests or results.
-2. Update the plan `.tex`. Build in `08_documentation` with `latexmk -pdf -interaction=nonstopmode -halt-on-error spacetime_tornado_plan.tex`, then `latexmk -c`. Bump the version (next is **v2.82**).
+2. Update the plan `.tex`. Build in `studies/spacetime-pumping/docs` with `latexmk -pdf -interaction=nonstopmode -halt-on-error spacetime_tornado_plan.tex`, then `latexmk -c`. Bump the version (next is **v2.82**).
 3. Update the website: `progress.html` (dated entry), `goal.html` / `plan.html` if affected, test count in `index.html`. Copy the PDF to `papers/`.
 4. Commit and push **both** repos, directly on `main`. End every commit message with:
    ```
@@ -119,9 +119,9 @@ Peak |ν|/ε per turn:
 
 **Analysis commands** (in `/home/ncn/git/tensor`; the fourth argument picks the storage column, default `S`):
 ```bash
-python3 -I simulation/tools/phase_d_ladder.py simulation/results/phase_d/ k6r05_eps k6r05_linear
-python3 -I simulation/tools/phase_d_ladder.py simulation/results/phase_d/ r05k_eps r05_linear SV   # also SK
-python3 -I simulation/tools/phase_d_ladder.py simulation/results/phase_d/ r05f_eps r05f_linear      # and SV
+python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py studies/spacetime-pumping/results/phase_d/ k6r05_eps k6r05_linear
+python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py studies/spacetime-pumping/results/phase_d/ r05k_eps r05_linear SV   # also SK
+python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py studies/spacetime-pumping/results/phase_d/ r05f_eps r05f_linear      # and SV
 ```
 
 **If the growth turns out physical,** propose adding a question to the plan: how large does the rotation get while pumping, and does it saturate? A laser also stores nothing after switch-off. Propose this only if r05f confirms the growth.
@@ -134,10 +134,10 @@ When the results arrive, report the three tests (ε-scaling, K = 6 levelling, re
 
 > **Production code is frozen (since 11 Dec 2026).** The running Phase D series on iconia uses tag
 > `phase-d-production`, checked out in the worktree `~/git/tensor-production`: old crate names
-> (`-p simulation`, `examples/phase_d`), checkpoint format v2. **Sync iconia only from
+> (`-p simulation`, `examples/phase_d`, folder `simulation/`), checkpoint format v2. **Sync iconia only from
 > `~/git/tensor-production`, never from `~/git/tensor`.** `main` now holds the 0.1.0 release
 > (published on crates.io): new crate names, checkpoint format v3, `nr-run`, TOML. Results still
-> come back into `~/git/tensor/simulation/results/` for analysis and commits on `main`. Move
+> come back into `~/git/tensor/studies/spacetime-pumping/results/` for analysis and commits on `main`. Move
 > production to the new code only when the current series is complete and the user agrees.
 
 
@@ -157,13 +157,13 @@ When the results arrive, report the three tests (ε-scaling, K = 6 levelling, re
 |---|---|
 | **Today, Thu 10 Dec, 20:00** | Remind the user to log iconia into Linux, then do the **resume procedure** below (including the rebuild). |
 | Fri 11 Dec, 14:27 | Stop procedure. My old reminder text says "Phase C"; that is out of date, use the Phase D recipe below. |
-| Fri 11 Dec, 20:00 | Remind the user, then resume. **Rebuild target-gpu first**: the running binary predates out-of-core, and f75_*/r05x_* need `out_of_core`. Sync simulation/src, simulation/examples, gpu/src, solver/src, runs; run `phase_d --check` on all queued files. |
+| Fri 11 Dec, 20:00 | Remind the user, then resume. **Rebuild target-gpu first**: the running binary predates out-of-core, and f75_*/r05x_* need `out_of_core`. Sync (from ~/git/tensor-production, old layout) simulation/src, simulation/examples, gpu/src, solver/src, runs; run `phase_d --check` on all queued files. |
 
 **Stop procedure.** Use anchored patterns only: an unanchored pkill matched and killed the ssh shell itself once.
 ```bash
 ssh -n gpu 'pkill -f "^/bin/bash /tmp/after_cycles.sh"; pkill -f "^./target-gpu/release/examples/phase_d"'
 ssh -n gpu 'ps -eo pid,args | grep "[e]xamples/phase_" | grep -v "bash -c"'      # must print nothing
-rsync -a --exclude checkpoints/ gpu:git/tensor/simulation/results/phase_d/ simulation/results/phase_d/
+rsync -a --exclude checkpoints/ gpu:git/tensor/simulation/results/phase_d/ studies/spacetime-pumping/results/phase_d/   # iconia keeps the old layout
 ssh -n gpu 'sudo -n systemctl poweroff'
 ```
 Before stopping, note the last `checkpoint at step` lines in `run_cycles.log` and `run_rate2_cpu.log`. Runs checkpoint about every 15 min and resume automatically.
@@ -172,6 +172,7 @@ Before stopping, note the last `checkpoint at step` lines in `run_cycles.log` an
 ```bash
 cd /home/ncn/git/tensor
 cd /home/ncn/git/tensor-production   # the FROZEN production code (tag phase-d-production)
+# from ~/git/tensor-production (old layout, as on iconia):
 for d in simulation/runs simulation/src simulation/examples simulation/tools solver/src gpu/src; do rsync -a $d/ gpu:git/tensor/$d/; done
 ssh -n gpu 'cd ~/git/tensor && CARGO_TARGET_DIR=target-gpu nice -n 5 cargo build --release -p simulation --example phase_d'
 ssh -n gpu 'cd ~/git/tensor && ./target-gpu/release/examples/phase_d --check simulation/runs/phase_d/r05k_*.run simulation/runs/phase_d/r05f_*.run'
@@ -187,7 +188,7 @@ Check the build flags in `running_on_another_machine.md` first. RUSTFLAGS must k
 | GPU `queue_cycles.sh` (16 threads; only one GPU process at a time, since the r2g linear partner needs 21 of 24 GiB) | `k6r05_eps5e-2` → `r05k_*` (3) → `r05c_*` (4, h = 0.149) → `r05f_*` linear, eps1e-6, eps2e-3 → `r2g_*` (6) → `r05f_eps1e-2`, `r05f_eps1e-1` | `k6r05_eps5e-2` restarts from step 0 (no checkpoint yet, about 3.3 h). Roughly: r05k about 3 h in total, r05f about 16–17 h, r2g about 4.5 h a point. |
 | CPU `queue_rate2_cpu.sh` (24 threads, nice 10, RK4) | `r2c_*` | `r2c_eps1e-6` resumes from step 567 of 1309. `lin_r2c_linear` is done. About 20 h a point. |
 
-**Uncommitted** in the tensor repo: new result CSVs and logs from today's copy (`k6r05_*`, updated `summary.csv`, logs). Commit them with the next analysis. Leave `simulation/results/phase_b/run_diag.log` uncommitted.
+**Uncommitted** in the tensor repo: new result CSVs and logs from today's copy (`k6r05_*`, updated `summary.csv`, logs). Commit them with the next analysis. Leave `studies/spacetime-pumping/results/phase_b/run_diag.log` uncommitted.
 
 **Laptop:** Debian, i7 with 4 cores and 8 threads. Use `RAYON_NUM_THREADS=7` for local runs. Keep the laptop awake: the user's Remote Control session runs on it.
 
@@ -200,7 +201,7 @@ Check the build flags in `running_on_another_machine.md` first. RUSTFLAGS must k
   - The grid evolution uses finite differences.
 - **Time integrators.** RK4 by default. `integrator = lsrk` (5-stage, 4th-order low-storage RK) is validated against RK4 and used for the big GPU runs.
 - **Run files.** `key = value` text. Each nonlinear run in a ladder needs a linear partner (`*_linear`). The ladder tool pairs runs by prefix.
-  - The writer and parser are in `simulation/src/phase_d.rs`; round-trip tests exist.
+  - The writer and parser are in `studies/spacetime-pumping/src/phase_d.rs`; round-trip tests exist.
   - Add new keys there with a test.
 - **`inner_jz` layout in samples.** With `komar`, each radius stores `[J_z…, J_K…, S_V…]` concatenated. This kept the checkpoint format unchanged; `write_outputs` splits it.
 - **"2R" means the ring diameter** (R = 3), not 2r. The persistence window starts one ring crossing time after t_p. I once wrongly "fixed" this; don't repeat it.

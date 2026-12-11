@@ -1,27 +1,27 @@
 # Reproducing the study
 
 Every run of the study "Can spacetime be pumped?" is a run file in the repository, under
-`simulation/runs/phase_d/`. Its results and write-ups are in `simulation/results/phase_d/`.
+`studies/spacetime-pumping/runs/phase_d/`. Its results and write-ups are in `studies/spacetime-pumping/results/phase_d/`.
 The `README.md` there records each finding with the runs behind it.
 
 ```sh
 git clone https://github.com/ncnielsen/tensor && cd tensor
 cargo build --release -p nr-run
-./target/release/nr-run check simulation/runs/phase_d/r05_*.run
-./target/release/nr-run run --out my_results simulation/runs/phase_d/r05_*.run
+./target/release/nr-run check studies/spacetime-pumping/runs/phase_d/r05_*.run
+./target/release/nr-run run --out my_results studies/spacetime-pumping/runs/phase_d/r05_*.run
 ```
 
 ## The ladder analysis
 
-`simulation/tools/phase_d_ladder.py` (Python, standard library only) compares the runs of a
+`studies/spacetime-pumping/tools/phase_d_ladder.py` (Python, standard library only) compares the runs of a
 strength ladder with their linear partner:
 - the radiation, as departures from linear theory;
 - the storage of angular momentum in spacetime, during and after pumping;
 - the growth per turn.
 
 ```sh
-python3 -I simulation/tools/phase_d_ladder.py my_results/ r05_eps r05_linear      # storage S
-python3 -I simulation/tools/phase_d_ladder.py my_results/ r05k_eps r05_linear SV  # Killing-defect storage
+python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py my_results/ r05_eps r05_linear      # storage S
+python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py my_results/ r05k_eps r05_linear SV  # Killing-defect storage
 ```
 
 ## Bit-for-bit reproduction

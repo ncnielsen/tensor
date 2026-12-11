@@ -1,5 +1,6 @@
 /target
 /target-gpu
-/simulation/results/phase_c/checkpoints/
-/simulation/results/phase_d/checkpoints/
+/studies/spacetime-pumping/results/phase_c/checkpoints/
+/studies/spacetime-pumping/results/phase_d/checkpoints/
 /target*/
+/benchmarks/results/**/checkpoints/

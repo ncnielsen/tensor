@@ -42,9 +42,9 @@ Fill these in as the user decides; each one unblocks the steps that name it.
   - Without a GPU, `gpu = false` uses the CPU path.
 - **Out-of-core:** pinned host RAM, about 770 bytes per grid point. Document the host-memory limit.
 - **Legacy code:** ADM evolution (`grid.rs`, `adm.rs`), Newton and residual code, used only by a benchmark and one cross-check test (review B9).
-- **Entry point:** runs are driven by `simulation/examples/phase_d.rs` with run files. There is no installable binary yet.
+- **Entry point:** runs are driven by `studies/spacetime-pumping/examples/phase_d.rs` with run files. There is no installable binary yet.
 - **Outputs:**
-  - Results go to the fixed path `simulation/results/phase_d/`.
+  - Results go to the fixed path `studies/spacetime-pumping/results/phase_d/`.
   - CSV columns are documented in the plan's notation table and the results README.
   - There is no format version in run files or CSVs, and no commit hash in outputs (review C6).
 

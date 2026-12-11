@@ -106,7 +106,7 @@ committed, and the research plan (PDF) and website are updated.
    **Done 7 December 2026**: `GpuZ4c::step_rk4` (GP6 bitwise); Phase C run names take
    `_gpu`. `phase_c_gpucheck` on the coarse grid: all 38 M values bitwise equal after 3
    steps; GPU 0.097 s per step against CPU 3.7 s (8 threads). See
-   `simulation/results/phase_c/gpu_accept/`. Build the GPU driver on iconia into its
+   `studies/spacetime-pumping/results/phase_c/gpu_accept/`. Build the GPU driver on iconia into its
    own target directory while CPU runs use `target/`:
    `CARGO_TARGET_DIR=target-gpu cargo build --release -p simulation --example phase_c`.
 5. **Diagnostics on the GPU** (next): Weyl fields and the Ψ₄ sphere samples on the
@@ -137,7 +137,7 @@ committed, and the research plan (PDF) and website are updated.
    scheme; 4th order against RK4 (ratios 13–15 per halving); Weyl and spheres from the
    work array bitwise equal to RK4 mode. Production check (ε = 10⁻² ladder point and
    partner): Gate C Δ changes by ≤ 2e-4, storage σ by ≤ 0.4% of its peak
-   (`simulation/tools/compare_integrators.py`). Run files: `integrator = lsrk` (GPU only;
+   (`studies/spacetime-pumping/tools/compare_integrators.py`). Run files: `integrator = lsrk` (GPU only;
    RK4 is the default).
 
 Then Phase D on the GPU: the scans are independent runs, so the Ryzen CPU and the

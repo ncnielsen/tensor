@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gate C evaluation of the Phase C runs (research plan, "Phase C design").
 
-Reads simulation/results/phase_c/summary.csv and the per-run time series.
+Reads studies/spacetime-pumping/results/phase_c/summary.csv and the per-run time series.
 
 1. Radiation, nonlinear vs linear: the linear code's energy scales exactly as
    A^4 and its angular momentum as A^4, so the linear run at one amplitude A0
@@ -23,14 +23,14 @@ Reads simulation/results/phase_c/summary.csv and the per-run time series.
 6. The same comparison for the fixed-frequency fluxes (ffi_summary.csv) at
    each cut-off omega0; Gate C uses the caps at omega0 = 1, omega0 = 2 as check.
 
-Usage: python3 -I simulation/tools/phase_c_gatec.py [suffix] [dir]
-   (suffix "_coarse" default; dir simulation/results/phase_c/ default)
+Usage: python3 -I studies/spacetime-pumping/tools/phase_c_gatec.py [suffix] [dir]
+   (suffix "_coarse" default; dir studies/spacetime-pumping/results/phase_c/ default)
 """
 import csv
 import sys
 
 SUFFIX = sys.argv[1] if len(sys.argv) > 1 else "_coarse"
-DIR = (sys.argv[2].rstrip("/") + "/") if len(sys.argv) > 2 else "simulation/results/phase_c/"
+DIR = (sys.argv[2].rstrip("/") + "/") if len(sys.argv) > 2 else "studies/spacetime-pumping/results/phase_c/"
 AMPS = ["0.03", "0.042426", "0.06"]
 LIN_AMP = "0.042426"
 RING = 3.0

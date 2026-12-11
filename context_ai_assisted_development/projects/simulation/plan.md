@@ -93,9 +93,9 @@ pub fn hamiltonian_constraint_with_matter(
 
 ### Step 4 — Simulation crate setup
 
-- `simulation/Cargo.toml` — depends on `tensor-core` and `solver` (path deps)
+- `studies/spacetime-pumping/Cargo.toml` — depends on `tensor-core` and `solver` (path deps)
 - Add `simulation` to workspace `Cargo.toml` members
-- `simulation/src/lib.rs` — module declarations
+- `studies/spacetime-pumping/src/lib.rs` — module declarations
 - Does NOT need `#![feature(autodiff)]` (EM pipeline is all algebraic, no Enzyme)
 
 ### Step 5 — Electromagnetic physics (simulation crate, `em.rs`)
@@ -225,7 +225,7 @@ Steps 4-9 build the simulation crate on top.
    crate compiles on stable Rust (but depends on solver which needs nightly).
 
 6. **Simulation as an example first, binary later.** Start with
-   `simulation/examples/tornado.rs` (run via `cargo run --example`). Promote
+   `studies/spacetime-pumping/examples/tornado.rs` (run via `cargo run --example`). Promote
    to `src/bin/tornado.rs` if CLI argument parsing is needed.
 
 ## Derivative Strategy Summary

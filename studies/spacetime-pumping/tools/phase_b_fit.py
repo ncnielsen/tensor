@@ -10,7 +10,7 @@ Radiation carries the same energy through every sphere (the constant E_rad);
 a near-zone field h ∝ 1/r^p contributes c R^(−q) with q = 2(p − 1). q is found
 by a grid search, E_rad and c by linear least squares for each q.
 
-Usage: python3 -I simulation/tools/phase_b_fit.py simulation/results/phase_b/<run>.csv [caps]
+Usage: python3 -I studies/spacetime-pumping/tools/phase_b_fit.py studies/spacetime-pumping/results/phase_b/<run>.csv [caps]
 """
 import csv
 import re

@@ -9,12 +9,12 @@ J_rad·Ω_pattern/E_rad (P6: sign and mode), coherence C_K = E_rad(K)/(K E_rad(1
 (P3), late-time flux at R = 9 relative to its peak (P5: nothing lingers), and
 the quasi-static frame dragging ω_qs peak and mean while pumping (P4).
 
-Usage: python3 -I simulation/tools/phase_b_gateb.py
+Usage: python3 -I studies/spacetime-pumping/tools/phase_b_gateb.py
 """
 import csv
 import math
 
-DIR = "simulation/results/phase_b/"
+DIR = "studies/spacetime-pumping/results/phase_b/"
 RADII = [4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
 RUNS = {  # name: (cycles, interval, impact parameter)
     "baseline_radii": (1, 0.75, 1.0),

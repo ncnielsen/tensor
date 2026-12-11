@@ -4,7 +4,7 @@
 # the low-storage RK (r2g_*), so points done by both cross-check the integrator.
 # About 20 h per point; resumable (same command).
 cd ~/git/tensor
-R=simulation/runs/phase_d
+R=studies/spacetime-pumping/runs/phase_d
 exec 9>/tmp/phase_d_cpu_queue.lock
 flock -n 9 || { echo "queue_rate2_cpu.sh: already running (lock held)"; exit 1; }
 FILES="$R/r2c_linear.run $R/r2c_eps1e-6.run $R/r2c_eps3e-2.run $R/r2c_eps1e-2.run $R/r2c_eps2e-3.run $R/r2c_eps1e-1.run"

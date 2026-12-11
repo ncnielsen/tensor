@@ -66,7 +66,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       and the 2c runs.*
 - [~] 2c. Single Schwarzschild puncture: stable to t ≫ M, trumpet slice, convergent constraints.
       *Running since 11 Dec 07:10: 3 refinement levels of 49³, h = 0.5 … 0.125 (M/8), outer ±12M, to t = 40M
-      (`examples/schwarzschild_refined`, output simulation/results/black_holes/). Then a second resolution.*
+      (`examples/schwarzschild_refined`, output benchmarks/results/black_holes/). Then a second resolution.*
 - [x] 2d. Apparent-horizon finder (fast flow or spectral); mass of Schwarzschild to < 1e-3.
       *Done 11 Dec: `numerical_relativity::horizon::find_horizon` (star-shaped surface in real Y_lm,
       simplified fast flow, stops when the projection of Θ on the harmonics vanishes; the remainder
@@ -103,6 +103,12 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 5a. The scalar field (now a test in the repository) as a built-in matter model, CPU and GPU.
 - [ ] 5b. Perfect fluid (Valencia formulation, high-resolution shock capturing), a TOV star test.
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
+
+## 6. A general run-file format
+- [ ] 6x. `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
+      general run file (grid or refinement levels, initial data: analytic, Brill–Lindquist, Bowen–York,
+      matter; gauge; observers: constraints, ADM, Ψ₄ spheres, horizons; checkpoints), with the pump as one
+      initial-data/source kind provided by the study crate. Keeps format 1 files working.
 
 ## 6. Releases
 - [ ] 6a. 0.2.0 when items 1 and 2a–2e are done (ask the user before publishing): CHANGELOG, guide,

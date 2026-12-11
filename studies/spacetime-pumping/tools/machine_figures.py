@@ -8,7 +8,7 @@ website (SVG), from the geometry of simulation::pump::PumpProtocol:
   time t is x_j + d_j (t - t_n). Tilted pumps: even emitters fire upwards, odd
   ones downwards, z_j = -+ R cos(a) tan(theta).
 
-usage: python3 -I simulation/tools/machine_figures.py TEX_DIR SVG_DIR
+usage: python3 -I studies/spacetime-pumping/tools/machine_figures.py TEX_DIR SVG_DIR
 writes TEX_DIR/fig_machine_{top,snapshots,tilt}.tex and
        SVG_DIR/machine_{top,snapshots,tilt}.svg
 """

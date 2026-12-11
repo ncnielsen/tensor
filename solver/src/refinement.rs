@@ -150,9 +150,9 @@ impl Refined {
     }
 
     /// Fill every level from ADM data (as [`Z4cGrid::fill_from_adm`]).
-    pub fn fill_from_adm(&mut self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync + Copy) {
+    pub fn fill_from_adm(&mut self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync) {
         for g in &mut self.levels {
-            g.fill_from_adm(adm);
+            g.fill_from_adm(&adm);
         }
     }
 }

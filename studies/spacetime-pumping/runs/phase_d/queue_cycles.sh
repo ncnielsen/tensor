@@ -14,7 +14,7 @@
 # 10 Dec: f75_* (equal turns at the baseline rate, out-of-core) and r05x_* (box test, out-of-core) after f05.
 # Resumable (same command).
 cd ~/git/tensor
-R=simulation/runs/phase_d
+R=studies/spacetime-pumping/runs/phase_d
 # Guards (review C4, C5, 10 Dec): refuse a second start of this queue (lock held by the
 # runner for its lifetime), and parse every run file before the first point starts.
 exec 9>/tmp/phase_d_gpu_queue.lock
