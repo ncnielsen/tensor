@@ -27,19 +27,24 @@ Matter fields follow them at every grid point.
 Checked against the thorns' `interface.ccl` files (McLachlan `ML_BSSN` and `ML_CCZ4`,
 `ADMBase`, `TmunuBase`).
 
-| Here | Meaning | Einstein Toolkit |
-|---|---|---|
-| χ (`Z_CHI`) | conformal factor (det γ)^(−1/3) | `phi` (a different function of det γ) |
-| γ̃_ij (`Z_GT`) | conformal metric | `gt11 … gt33` |
-| K̂ (`Z_KHAT`) | K − 2Θ | `trK` |
-| Ã_ij (`Z_AT`) | trace-free conformal extrinsic curvature | `At11 … At33` |
-| Θ (`Z_THETA`) | Z4 constraint variable | `Theta` (ML_CCZ4) |
-| Γ̃^i (`Z_GAM`) | conformal connection | `Xt1 Xt2 Xt3` |
-| α (`Z_ALPHA`), β^i (`Z_BETA`) | lapse, shift | `alp`, `betax …` (ADMBase); `alpha`, `beta1 …` (ML) |
-| γ_ij, K_ij (derived) | physical metric, extrinsic curvature | `gxx … gzz`, `kxx … kzz` (ADMBase) |
-| `StressEnergy` | ρ, S_i, S_ij, S | `eTtt eTtx … eTzz` (TmunuBase, the 4-tensor) |
-| `ConstraintReport` | Hamiltonian, momentum constraints | `H`, `M1 M2 M3` |
-| Ψ₄ | Weyl scalar | `Psi4r`, `Psi4i` (WeylScal4) |
+Every quantity has a symbol (as in the equations) and a name in the code: a field index
+constant in `numerical_relativity::z4c` for evolved variables, otherwise the function or struct
+field that provides it.
+
+| Symbol | In the code | Meaning | Einstein Toolkit |
+|---|---|---|---|
+| χ | `Z_CHI` | conformal factor (det γ)^(−1/3) | `phi` (a different function of det γ) |
+| γ̃_ij | `Z_GT` (6 components) | conformal metric | `gt11 … gt33` |
+| K̂ | `Z_KHAT` | K − 2Θ | `trK` |
+| Ã_ij | `Z_AT` (6) | trace-free conformal extrinsic curvature | `At11 … At33` |
+| Θ | `Z_THETA` | Z4 constraint variable | `Theta` (ML_CCZ4) |
+| Γ̃^i | `Z_GAM` (3) | conformal connection | `Xt1 Xt2 Xt3` |
+| α | `Z_ALPHA` | lapse | `alp` (ADMBase); `alpha` (ML) |
+| β^i | `Z_BETA` (3) | shift | `betax betay betaz` (ADMBase); `beta1 …` (ML) |
+| γ_ij, K_ij | `Z4cGrid::adm_with_derivatives` (derived) | physical metric, extrinsic curvature | `gxx … gzz`, `kxx … kzz` (ADMBase) |
+| ρ, S_i, S_ij, S | `StressEnergy { rho, s_i, s_ij, s }` | matter's stress-energy in the 3+1 split | `eTtt eTtx … eTzz` (TmunuBase, the 4-tensor) |
+| H, M_i | `ConstraintReport { hamiltonian_rms, momentum_rms }` | Hamiltonian, momentum constraints | `H`, `M1 M2 M3` |
+| Ψ₄ | `psi4::sample_psi4` | Weyl scalar on a sphere | `Psi4r`, `Psi4i` (WeylScal4) |
 
 ## Grid
 
