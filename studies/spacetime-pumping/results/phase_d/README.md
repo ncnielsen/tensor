@@ -321,6 +321,11 @@ machine, see `windows_f05_eps1e-2/NOTE.md`):** S per-turn RMS/ε at r = 2 is 0.1
 0.017, 0.037, 0.025, the same curve as at ε = 0.0028 (0.023, 0.037, 0.016): second order and no build-up over the
 turns. Nothing persists after pumping.
 
+**Third strength (`f05_eps3e-2`, ε = 0.081; also computed on the Windows side, see `windows_f05_eps3e-2/NOTE.md`):**
+S_V/ε per turn at r = 2 is 0.012, 0.038, 0.028. Turn 2 is the same at all three strengths (0.037, 0.037, 0.038);
+turn 3 stays at or below turn 2 at every strength (no build-up); turn 1 falls slightly with strength (0.023, 0.017,
+0.012: mild saturation). Nothing persists after pumping up to ε = 0.081.
+
 **Consequence:** the growth in S is numerical (it converges away at about third order on the
 finer grids). What remains physical is S_V, a second-order storage that does not build up over the
 turns; its size needs a finer grid (h ≤ 0.07) to be stated with an error bar.
