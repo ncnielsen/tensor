@@ -96,6 +96,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       Gauge-wave growth-rate scan (Z4c, A = 0.1, κ₁ = 0): with σ = 0.02 the rate converges (0.43, 0.37, 0.32 for
       ρ = 1, 2, 4): a continuum mode; with σ = 0 it rises with resolution (0.44, 0.45, 0.75, 2.5): a numerical
       instability on top, suppressed by dissipation at moderate resolution.*
+      *Decisive (11 Dec): with Daverio et al.'s dissipation σ = 1 (their normalisation equals ours; we had used
+      0.02), damped CCZ4 (κ₁ = 1) runs the A = 0.1 gauge wave to t = 1000 at ρ = 1 and 2 (error 1.9 → 0.17,
+      α within [0.96, 1.06]), as in the paper. Damped Z4c with σ = 1 also reaches t = 1000 at ρ = 1 but its lapse
+      drifts to [1.29, 1.41]. A test now pins the damping terms to the exact damped-Z4 rates (Gundlach et al.).
+      Not done: the paper also imposes tr Ã = 0 after every sub-step. Queued: 1f (puncture gauge) with σ = 1.*
 
 ## 2. Black holes — planned
 - [x] 2a. Puncture initial data. *Done 11 Dec (while the step-1 matrix ran), `numerical_relativity::punctures`:
@@ -244,6 +249,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 19:19: 1g decisive: damped CCZ4 with the paper's dissipation (σ = 1) passes the A = 0.1 gauge wave to t = 1000.
 - 11 Dec 2026, 18:53: 3y-1 Headscale server up on the laptop (own relay, certificate, DNS updater); laptop joined.
 - 11 Dec 2026, 18:53: CCZ4 gauge wave lasts 5–10× longer than Z4c, not yet 1000; gauge-wave growth analysed (continuum mode + numerical part without dissipation).
 - 11 Dec 2026, 17:58: 3y distributed computing planned (design note; Headscale, SSH keys only).
