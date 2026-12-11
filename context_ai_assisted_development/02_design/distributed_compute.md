@@ -47,7 +47,7 @@ justify it.
 
 ## Steps
 
-1. **Connectivity.** Headscale on a host every machine can reach (see "Open"); the client on the
+1. **Connectivity.** Headscale on the laptop (see "Hosting"); the client on the
    laptop, the RTX 4090 machine (Ubuntu) and the RX 9070 XT test machine; SSH keys only. First use: the
    AMD test run remotely.
 2. **Portable maths** in initial data, and a cross-machine bit-identity test (Linux / Windows,
@@ -58,10 +58,18 @@ justify it.
 5. Verification by duplicates; a website section on verified commodity computing.
 6. Tier 2 (with roadmap 4a).
 
-## Open
+## Hosting (user decision 11 Dec 2026)
 
-- **Where Headscale runs.** It must be reachable from both homes and from the laptop anywhere:
-  a small cloud server with a fixed address and a name under the project's domain, or a home machine
-  with a router port forward (needs a public IPv4 address, not carrier-grade NAT, and dynamic DNS).
+- **Headscale runs at home on the development laptop** (Linux only, always on, and the natural place for
+  the `nr-farm` coordinator too), reached through router port forwards: TCP 443 (Headscale and its
+  relay over HTTPS), UDP 3478 (relay address discovery), UDP 41641 (direct WireGuard). The laptop gets
+  a fixed address on the home network. No SSH port is opened to the internet; SSH runs inside the
+  tunnels, keys only.
+- The name under the project's domain follows the home address by a dynamic-DNS updater (the domain's
+  DNS is in Route 53; a key that may change only that one record); the TLS certificate comes from
+  Let's Encrypt through DNS, so no further port is needed.
+- Trade-off accepted: while the laptop is away or off, machines cannot newly join or reconnect.
+
+## Open
 - Relay servers (when two machines cannot reach each other directly): Headscale's built-in relay on
   the same host, so no third-party relay is needed.
