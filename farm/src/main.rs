@@ -15,6 +15,8 @@
 //!   nice = 10               # optional: priority of the job
 //!   cpus = "16-31"          # optional: the job's CPU list (taskset), e.g. the cores a game does not use
 //!   env = ["RAYON_NUM_THREADS=8"]  # optional
+//!   windows = false         # a Windows worker (PowerShell over SSH); then `affinity` instead of `cpus`:
+//!   affinity = "0xFF000000" # CPU mask; with `nice` set the job runs at Idle priority
 //!   ```
 //! - `jobs/<name>/job.toml`, its `inputs/`, its `state.toml`, and after collection `result/`.
 //!
@@ -30,7 +32,10 @@
 //! after = ["other-job"]   # start only when these jobs are done
 //! ```
 //! The command runs in the code tree (or in `$JOB` without code); `$JOB` is the job folder on the
-//! worker, and everything in it comes back. Builds share one `CARGO_TARGET_DIR` per worker.
+//! worker, and everything in it comes back. Builds share one `CARGO_TARGET_DIR` per worker. On a
+//! Windows worker the build and the command are PowerShell and the folder is `$env:JOB`; jobs are
+//! started through WMI so that they outlive the SSH session, and the build runs under the same
+//! etiquette as the job.
 //!
 //! Commands: `add JOB.toml`, `status`, `dispatch`, `collect`, `run [SECONDS]` (dispatch + collect
 //! in a loop until no job is queued or running), `cancel NAME` (a queued job; a running one is
@@ -53,6 +58,9 @@ struct Worker {
     cpus: Option<String>,
     #[serde(default)]
     env: Vec<String>,
+    #[serde(default)]
+    windows: bool,
+    affinity: Option<String>,
 }
 
 fn one() -> usize {
@@ -102,6 +110,29 @@ struct State {
     exit: Option<String>,
 }
 
+/// Base64 of the UTF-16LE bytes of a PowerShell script (for `powershell -EncodedCommand`).
+fn ps_encode(script: &str) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bytes: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+    let mut out = String::with_capacity(bytes.len() * 4 / 3 + 4);
+    for ch in bytes.chunks(3) {
+        let b = [ch[0], *ch.get(1).unwrap_or(&0), *ch.get(2).unwrap_or(&0)];
+        let n = (b[0] as u32) << 16 | (b[1] as u32) << 8 | b[2] as u32;
+        for k in 0..4 {
+            if k <= ch.len() {
+                out.push(T[(n >> (18 - 6 * k) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+fn win_path(p: &str) -> String {
+    p.replace('/', "\\")
+}
+
 fn farm_dir() -> PathBuf {
     std::env::var_os("NR_FARM_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join(".nr-farm"))
 }
@@ -123,6 +154,17 @@ fn write_toml<T: Serialize>(p: &Path, v: &T) -> Result<(), String> {
 /// Run a bash script on the worker (locally or over SSH); the script goes over stdin, so nothing
 /// needs quoting. Returns stdout.
 fn on(w: &Worker, script: &str, stdin_extra: Option<&[u8]>) -> Result<String, String> {
+    if w.windows {
+        let alias = w.ssh.as_deref().ok_or("a Windows worker needs `ssh`")?;
+        let out = Command::new("ssh")
+            .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", alias, "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand", &ps_encode(script)])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(format!("{}: {}", w.name, String::from_utf8_lossy(&out.stderr).trim()));
+        }
+        return Ok(String::from_utf8_lossy(&out.stdout).replace('\r', ""));
+    }
     let mut cmd = match &w.ssh {
         Some(alias) => {
             let mut c = Command::new("ssh");
@@ -153,6 +195,13 @@ fn on(w: &Worker, script: &str, stdin_extra: Option<&[u8]>) -> Result<String, St
 /// Send a tar stream to the worker and unpack it in `dest` (a path relative to the worker's home).
 fn send_tar(w: &Worker, tar: &[u8], dest: &str) -> Result<(), String> {
     let mut cmd = match &w.ssh {
+        Some(alias) if w.windows => {
+            // the default SSH shell on Windows is cmd, which hands stdin to tar unchanged
+            let d = win_path(dest);
+            let mut c = Command::new("ssh");
+            c.args(["-o", "BatchMode=yes", alias, &format!("(if not exist \"{d}\" mkdir \"{d}\") && tar -x -C \"{d}\"")]);
+            c
+        }
         Some(alias) => {
             let mut c = Command::new("ssh");
             c.args(["-o", "BatchMode=yes", alias, &format!("mkdir -p {dest} && tar -x -C {dest}")]);
@@ -177,6 +226,7 @@ fn send_tar(w: &Worker, tar: &[u8], dest: &str) -> Result<(), String> {
 fn fetch_dir(w: &Worker, src: &str, dest: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     let tar = match &w.ssh {
+        Some(alias) if w.windows => Command::new("ssh").args(["-o", "BatchMode=yes", alias, &format!("tar -c -C \"{}\" .", win_path(src))]).output(),
         Some(alias) => Command::new("ssh").args(["-o", "BatchMode=yes", alias, &format!("tar -c -C {src} .")]).output(),
         None => Command::new("bash").args(["-c", &format!("cd ~ && tar -c -C {src} .")]).output(),
     }
@@ -236,8 +286,12 @@ fn add(dir: &Path, spec: &Path) -> Result<(), String> {
 /// Make sure the worker has the code of `commit` (cached per commit).
 fn ship_code(w: &Worker, commit: &str) -> Result<(), String> {
     let dest = format!("{}/src/{commit}", w.dir);
-    let have = on(w, &format!("cd ~ && test -f {dest}/.complete && echo yes || true\n"), None)?;
-    if have.trim() == "yes" {
+    let check = if w.windows {
+        format!("if (Test-Path (Join-Path $HOME '{dest}/.complete')) {{ 'yes' }}")
+    } else {
+        format!("cd ~ && test -f {dest}/.complete && echo yes || true\n")
+    };
+    if on(w, &check, None)?.trim() == "yes" {
         return Ok(());
     }
     let tar = Command::new("git").args(["archive", "--format=tar", commit]).output().map_err(|e| e.to_string())?;
@@ -245,7 +299,14 @@ fn ship_code(w: &Worker, commit: &str) -> Result<(), String> {
         return Err(format!("git archive {commit}: {}", String::from_utf8_lossy(&tar.stderr)));
     }
     send_tar(w, &tar.stdout, &dest)?;
-    on(w, &format!("cd ~ && touch {dest}/.complete\n"), None)?;
+    // an archive carries the commit's timestamps; mark the files new so that a build cache from an
+    // earlier commit cannot look newer than these sources
+    let done = if w.windows {
+        format!("$d = Join-Path $HOME '{dest}'; $now = Get-Date; Get-ChildItem -Recurse -File $d | ForEach-Object {{ $_.LastWriteTime = $now }}; New-Item -ItemType File -Force (Join-Path $d '.complete') | Out-Null")
+    } else {
+        format!("cd ~ && find {dest} -type f -exec touch {{}} + && touch {dest}/.complete\n")
+    };
+    on(w, &done, None)?;
     Ok(())
 }
 
@@ -257,6 +318,9 @@ fn start(w: &Worker, jd: &Path, job: &Job) -> Result<(), String> {
     // inputs into the job folder
     let tar = Command::new("tar").args(["-c", "-C"]).arg(jd.join("inputs")).arg(".").output().map_err(|e| e.to_string())?;
     send_tar(w, &tar.stdout, &jdir)?;
+    if w.windows {
+        return start_windows(w, job, &jdir);
+    }
     let prefix = match (&w.nice, &w.cpus) {
         (Some(n), Some(c)) => format!("nice -n {n} taskset -c {c} "),
         (Some(n), None) => format!("nice -n {n} "),
@@ -273,6 +337,59 @@ fn start(w: &Worker, jd: &Path, job: &Job) -> Result<(), String> {
         cmd = job.command,
         wdir = w.dir,
         workdir = workdir.replace('$', "\\$"),
+    );
+    on(w, &script, None)?;
+    Ok(())
+}
+
+/// A Windows worker: run.ps1 builds and runs the job under the worker's etiquette (Idle priority,
+/// CPU mask; both are inherited by the processes it starts) and writes the exit code; it is started
+/// through WMI, so it is not part of the SSH session and survives its end.
+fn start_windows(w: &Worker, job: &Job, jdir: &str) -> Result<(), String> {
+    let workdir = if job.commit == "none" { "$env:JOB".to_string() } else { format!("(Join-Path $HOME '{}/src/{}')", w.dir, job.commit) };
+    let env: String = w
+        .env
+        .iter()
+        .filter_map(|e| e.split_once('='))
+        .map(|(k, v)| if k == "PATH_PREPEND" { format!("$env:Path = '{v}' + ';' + $env:Path\n") } else { format!("$env:{k} = '{v}'\n") })
+        .collect();
+    let build = if job.build.is_empty() || job.commit == "none" { "exit 0".to_string() } else { job.build.clone() };
+    let idle = w.nice.is_some();
+    let mask = w.affinity.clone().unwrap_or_default();
+    let polite = format!(
+        "function Run-Polite($file, $log) {{\n  $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',$file -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')\n  {prio}\n  {aff}\n  $p.WaitForExit()\n  return $p.ExitCode\n}}\n",
+        prio = if idle { "try { $p.PriorityClass = 'Idle' } catch {}" } else { "" },
+        aff = if mask.is_empty() { String::new() } else { format!("try {{ $p.ProcessorAffinity = [IntPtr][int64]{mask} }} catch {{}}") },
+    );
+    let script = format!(
+        r#"$ErrorActionPreference = 'Stop'
+$j = Join-Path $HOME '{jdir}'
+New-Item -ItemType Directory -Force (Join-Path $j 'out') | Out-Null
+Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $j 'exit')
+Set-Content -Path (Join-Path $j 'cmd.ps1') -Value @'
+{cmd}
+exit $LASTEXITCODE
+'@
+Set-Content -Path (Join-Path $j 'build.ps1') -Value @'
+{build}
+exit $LASTEXITCODE
+'@
+Set-Content -Path (Join-Path $j 'run.ps1') -Value @'
+$env:JOB = Join-Path $HOME '{jdir}'
+$env:CARGO_TARGET_DIR = Join-Path $HOME '{wdir}/target'
+{env}Set-Location {workdir}
+{polite}$b = Run-Polite (Join-Path $env:JOB 'build.ps1') (Join-Path $env:JOB 'build.log')
+if ($b -ne 0) {{ 'build-failed' | Set-Content (Join-Path $env:JOB 'exit'); exit }}
+$r = Run-Polite (Join-Path $env:JOB 'cmd.ps1') (Join-Path $env:JOB 'run.log')
+"$r" | Set-Content (Join-Path $env:JOB 'exit')
+'@
+$cl = 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $j 'run.ps1') + '"'
+$res = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{ CommandLine = $cl; CurrentDirectory = $j }}
+if ($res.ReturnValue -ne 0) {{ throw "WMI start failed: $($res.ReturnValue)" }}
+'started'
+"#,
+        cmd = job.command,
+        wdir = w.dir,
     );
     on(w, &script, None)?;
     Ok(())
@@ -319,7 +436,12 @@ fn collect(dir: &Path, workers: &[Worker]) -> Result<usize, String> {
     for (jd, job, mut st) in jobs(dir).into_iter().filter(|(_, _, s)| s.status == "running") {
         let Some(w) = workers.iter().find(|w| Some(&w.name) == st.worker.as_ref()) else { continue };
         let jdir = format!("{}/jobs/{}", w.dir, job.name);
-        let exit = match on(w, &format!("cat ~/{jdir}/exit 2>/dev/null || true\n"), None) {
+        let probe = if w.windows {
+            format!("Get-Content -ErrorAction SilentlyContinue (Join-Path $HOME '{jdir}/exit')")
+        } else {
+            format!("cat ~/{jdir}/exit 2>/dev/null || true\n")
+        };
+        let exit = match on(w, &probe, None) {
             Ok(s) => s.trim().to_string(),
             Err(e) => {
                 eprintln!("{}: {e}", job.name);
@@ -352,7 +474,12 @@ fn cancel(dir: &Path, workers: &[Worker], name: &str) -> Result<(), String> {
         "running" => {
             let w = workers.iter().find(|w| Some(&w.name) == st.worker.as_ref()).ok_or("unknown worker")?;
             let jdir = format!("{}/jobs/{}", w.dir, job.name);
-            on(w, &format!("pkill -f \"bash {jdir}/run.sh\" || true; pkill -f \"bash $HOME/{jdir}/cmd.sh\" || true\n"), None)?;
+            if w.windows {
+                let pat = win_path(&jdir);
+                on(w, &format!("Get-CimInstance Win32_Process | Where-Object {{ $_.CommandLine -like '*{pat}*run.ps1*' }} | ForEach-Object {{ taskkill /F /T /PID $_.ProcessId | Out-Null }}"), None)?;
+            } else {
+                on(w, &format!("pkill -f \"bash {jdir}/run.sh\" || true; pkill -f \"bash $HOME/{jdir}/cmd.sh\" || true\n"), None)?;
+            }
         }
         other => return Err(format!("{name} is {other}")),
     }
