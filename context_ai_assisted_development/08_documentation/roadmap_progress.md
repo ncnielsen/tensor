@@ -205,7 +205,9 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       the laptop is the first member. Three fixes on the way (example-config placeholder relay addresses; the
       service check; a root-owned relay key). Next: the RTX 4090 machine and the RX 9070 XT machine as members
       (a client script), the first test from outside the home network.*
-- [ ] 3y-2. Portable maths (libm) in initial data; cross-machine bit-identity test.
+- [x] 3y-2. ~~Portable maths~~: dropped by user decision (11 Dec). Tried: a `libm`-based trait gave identical
+      initial-data checksums on Linux and Windows (without it they differ in the last bits); reverted because
+      the renamed calls cost readability. Cross-platform runs agree to round-off; same-platform runs bit for bit.
 - [ ] 3y-3. `nr-farm` minimal: coordinator, workers, jobs, results back.
       *First version 11 Dec (`farm/`, binary `nr-farm`): push model over SSH (or local), job = commit + build +
       command + inputs, results = the job folder; per-worker slots, nice, CPU list, environment; add / status /
@@ -278,6 +280,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 20:42: 3y-2 portable maths tried (checksums identical Linux/Windows) and dropped by user decision.
 - 11 Dec 2026, 20:30: 2e first head-on run (E_rad 9.1e-4 M at R = 10); common-horizon failure diagnosed (unstable flow for l ≳ 3).
 - 11 Dec 2026, 20:16: 1f with σ = 1: no constraint blow-up; uniform lapse collapse remains (slicing effect).
 - 11 Dec 2026, 20:08: nr-farm: priorities, dependencies, cancel, retry.

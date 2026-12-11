@@ -33,9 +33,13 @@ protocols and resolutions, dozens of separate runs.
   Workers hold no keys and never connect back. (Capability benchmarks: later.)
 - **Checkpoint migration:** a worker that has to stop hands its checkpoint back; another resumes it.
 - **Verification by duplicates:** now and then the same segment of a job runs on two different
-  workers and must give identical bits. Prerequisite: everything that feeds the evolved state uses a
-  portable maths library (the pure-Rust `libm` crate) instead of the platform's `sin`/`exp`, which
-  differ between operating systems (seen 11 Dec: Windows vs Linux).
+  workers. On the same operating system the results must be identical bit for bit; across operating
+  systems they may differ in the last bits, because the platform's `sin`, `exp`, … round the last bit
+  differently (measured 11 Dec: initial-data checksums differ between Linux and Windows), so mixed
+  pairs are compared with a tolerance of a few units in the last place, growing as the run's own
+  error growth allows. Decision (user, 11 Dec 2026): no portable maths library; round-off
+  differences between platforms are accepted. (Tried and reverted the same day: a `libm`-based
+  `Portable` trait gave identical checksums on Linux and Windows, at the price of renamed calls.)
 - **Etiquette per machine:** priority, cores (e.g. only the CPU half a game does not use), time
   windows, pause when the owner needs the machine.
 - **Transport:** WireGuard tunnels from Headscale; jobs and results over SSH (keys only); results
@@ -52,8 +56,8 @@ justify it.
 1. **Connectivity.** Headscale on the laptop (see "Hosting"); the client on the
    laptop, the RTX 4090 machine (Ubuntu) and the RX 9070 XT test machine; SSH keys only. First use: the
    AMD test run remotely.
-2. **Portable maths** in initial data, and a cross-machine bit-identity test (Linux / Windows,
-   NVIDIA / AMD, CPU).
+2. ~~Portable maths~~ dropped (user decision 11 Dec): cross-platform differences at round-off are
+   accepted; duplicates across platforms are compared with a tolerance.
 3. **`nr-farm` minimal:** coordinator, pull workers, run files as jobs, results upload; first real
    test: the study's queue.
 4. Checkpoint migration, capability matching, etiquette rules.
