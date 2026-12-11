@@ -532,7 +532,9 @@ mod tests {
     #[ignore = "a few minutes; run with --ignored"]
     fn tov_star_stays_in_equilibrium_with_z4c() {
         let tov = Tov::solve(100.0, 2.0, 1.28e-3);
-        let (n, h) = (49, 0.5);
+        // the grid can be refined from outside for the convergence check: NR_TOV_N, NR_TOV_H
+        let n: usize = std::env::var("NR_TOV_N").ok().and_then(|v| v.parse().ok()).unwrap_or(49);
+        let h: f64 = std::env::var("NR_TOV_H").ok().and_then(|v| v.parse().ok()).unwrap_or(0.5);
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| tov.at(x).0);
         let eos = GammaLaw { gamma: 2.0 };
@@ -551,7 +553,7 @@ mod tests {
             }
         }
         let m1 = fz.fluid.rest_mass();
-        println!("TOV with Z4c to t = 20: max |ρ_c/ρ_c(0) − 1| = {maxdev:.3e}, max |α_c/α_c(0) − 1| = {maxda:.3e} (α_c(0) = {alpha0:.4}), rest mass {m0:.5} → {m1:.5}");
+        println!("TOV with Z4c (n = {n}, h = {h}) to t = 20: max |ρ_c/ρ_c(0) − 1| = {maxdev:.3e}, max |α_c/α_c(0) − 1| = {maxda:.3e} (α_c(0) = {alpha0:.4}), rest mass {m0:.5} → {m1:.5}");
         assert!(maxdev < 0.05, "central density drifts by {maxdev}");
         assert!(maxda < 0.05, "central lapse drifts by {maxda}");
         assert!((m1 / m0 - 1.0).abs() < 1e-3, "rest mass {m0} → {m1}");

@@ -289,10 +289,15 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       initial-data/source kind provided by the study crate. Keeps format 1 files working.
 
 ## 6. Releases
-- [ ] 6a. 0.2.0 when items 1, 2a–2e and run-file format 2 (centred boxes; one HDF5 file per run via `hdf5-pure`) are done (ask the user before publishing): CHANGELOG, guide,
+- [ ] 6a. Scope decided by the user 11 Dec: CCZ4/Z4cc IN 0.2; the HIP (AMD) backend OUT of 0.2 (until it has run on
+      hardware); fluids in 0.3. Their code already in the crates goes behind non-default features for 0.2 and is
+      listed in the changelog as not part of the release. Estimate given 11 Dec: about 14–15 Dec, then the user's
+      go-ahead to publish.
+      0.2.0 when items 1, 2a–2e and run-file format 2 (centred boxes; one HDF5 file per run via `hdf5-pure`) are done (ask the user before publishing): CHANGELOG, guide,
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 22:37: 0.2 scope decided: CCZ4 in, HIP out, fluids 0.3; estimate 14–15 Dec.
 - 11 Dec 2026, 21:45: horizon finder: common horizon validated against an independent solver (sep 0.5); threshold is 0.766 in our units; Newton fallback.
 - 11 Dec 2026, 21:01: nr-farm Windows workers, tested on the GPU machine's Windows side.
 - 11 Dec 2026, 20:42: 3y-2 portable maths tried (checksums identical Linux/Windows) and dropped by user decision.
