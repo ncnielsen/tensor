@@ -204,6 +204,15 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 3x-d. Device table (`gpu/devices.json`, rendered on the Package page) updated from the run: done for the
       table itself 11 Dec; rows move to "tested" only from an actual run.
 
+## 3w. Keep the GPU busy between runs (user request 11 Dec 2026)
+Observed 11 Dec: each new production point first solves its initial data (CTT, 8 iterations on 339³ points) on the
+processor, 30–60 min with the GPU idle, before 1.5–2 h of GPU evolution: a real loss over a 14-day series.
+- [ ] 3w-a. Overlap (first): solve the next point's initial data on the processor while the GPU evolves the current
+      one; a queue that prepares one point ahead (memory for one extra state). Results bit for bit as before.
+- [ ] 3w-b. The initial-data solve on the GPU (CTT kernels), minutes instead of an hour; verified against the CPU
+      solve as the evolution is.
+Both in the code on `main`; the running production series stays on its frozen code.
+
 ## 3z. Data-centre GPUs, rented (user request 11 Dec 2026)
 Test the GPU backends on data-centre cards by renting cloud instances by the hour, instead of owning them.
 - [ ] 3z-a. NVIDIA (A100 or H100): the GP tests (bit for bit against the CPU) and a speed measurement (GP2/GP4 style:
@@ -323,6 +332,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 23:49: 3w planned (user): overlap the initial-data solve with the GPU evolution, then CTT on the GPU.
 - 11 Dec 2026, 23:17: coupled TOV at h = 0.25: drift 3.2% → 1.8% (order ≈ 0.8, surface-limited).
 - 11 Dec 2026, 23:15: 3y-4 done: nr-farm migrate (checkpoint migration, tested); cancel stops the whole process group. Publication dry run of all release crates passes.
 - 11 Dec 2026, 23:11: the GPU machine joined the network; GPU production restarted from the frozen tag (the two Windows points skipped); CPU production queue held for the farm jobs.
