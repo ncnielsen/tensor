@@ -64,7 +64,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       unchanged), `Z4cGrid::constraints_in_shell`, example `schwarzschild_puncture`. Smoke run
       h = 0.3M stable to t = 5M. Still to do: GPU tests (GP suite on iconia, when the card is free)
       and the 2c runs.*
-- [ ] 2c. Single Schwarzschild puncture: stable to t ≫ M, trumpet slice, convergent constraints.
+- [~] 2c. Single Schwarzschild puncture: stable to t ≫ M, trumpet slice, convergent constraints.
+      *Running since 11 Dec 07:10: 3 refinement levels of 49³, h = 0.5 … 0.125 (M/8), outer ±12M, to t = 40M
+      (`examples/schwarzschild_refined`, output simulation/results/black_holes/). Then a second resolution.*
 - [x] 2d. Apparent-horizon finder (fast flow or spectral); mass of Schwarzschild to < 1e-3.
       *Done 11 Dec: `numerical_relativity::horizon::find_horizon` (star-shaped surface in real Y_lm,
       simplified fast flow, stops when the projection of Θ on the harmonics vanishes; the remainder
@@ -72,6 +74,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       4th order), radius 0.4998 vs 0.5. Θ checked against the exact isotropic profile. Round-off floor
       of the resolved residual ≈ 2e-8 (finite differences of the surface).*
 - [ ] 2e. Head-on Brill–Lindquist collision: merger, common horizon, waveform vs published.
+- [ ] 2f. Moving boxes that follow the punctures (needed for orbits); puncture tracking from β.
+- [ ] 2g. Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
+      ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
+- [ ] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF.
 
 ## 3. Mesh refinement — planned
 - [x] 3a. Fixed box-in-box refinement (Berger–Oliger, time interpolation for RK sub-steps, 5th-order prolongation).
@@ -81,11 +87,26 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       interface. `Z4cGrid::set_prescribed_boundary`. Tests: prolongation exact for cubics; a lapse pulse
       crossing the interface agrees with a uniform fine grid, difference 1.6e-4 → 6.5e-6 (order 4.6).
       Prolongation is 4th-order Lagrange, not the planned 5th; fine so far.*
-- [ ] 3b. GPU and out-of-core for refined grids.
-- [ ] 3c. Adaptive refinement.
+- [ ] 3b. GPU and out-of-core for refined grids: prolongation/restriction kernels, levels resident on
+      the card; bit-for-bit equal to the CPU refinement (as for the uniform grid).
+- [ ] 3c. Refinement in nr-run run files; Ψ₄ extraction on a coarse level.
+- [ ] 3d. Adaptive refinement: regrid by a truncation-error or curvature criterion, box clustering.
 
 ## 4. Several GPUs — later
-## 5. More matter — later (scalar field built in, fluids, MHD)
+- [ ] 4a. Domain decomposition of one level across GPUs in one machine (slabs with halos, as the
+      out-of-core code already streams slabs); bit-for-bit equal to one GPU.
+- [ ] 4b. Several machines: MPI-style halo exchange between nodes; the orchestrator of the programme's
+      compute part (commodity hardware).
+- [ ] 4c. Scaling measurements and a guide chapter.
+
+## 5. More matter — later
+- [ ] 5a. The scalar field (now a test in the repository) as a built-in matter model, CPU and GPU.
+- [ ] 5b. Perfect fluid (Valencia formulation, high-resolution shock capturing), a TOV star test.
+- [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
+
+## 6. Releases
+- [ ] 6a. 0.2.0 when items 1 and 2a–2e are done (ask the user before publishing): CHANGELOG, guide,
+      crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
 - 11 Dec 2026, 07:02: 3a done (fixed mesh refinement on the CPU).
