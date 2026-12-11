@@ -258,6 +258,10 @@ pub fn ricci_conformal(
 // ---------------------------------------------------------------------------
 
 /// Number of evolved Z4c fields per point.
+/// Smallest χ the right-hand side uses ([`z4c_rhs`]): χ = ψ⁻⁴ vanishes at a black-hole
+/// puncture. Above it the right-hand side is unchanged; the GPU kernel uses the same value.
+pub const CHI_FLOOR: f64 = 1e-6;
+
 pub const Z4C_FIELDS: usize = 22;
 /// Field offsets: χ, γ̃ (6), K̂, Ã (6), Θ, Γ̃ (3), α, β (3).
 pub const Z_CHI: usize = 0;
@@ -340,7 +344,9 @@ pub struct Z4cDerivs {
 /// [`ricci_conformal`] with the evolved Γ̃^i; R = χ γ̃^ij R_ij.
 pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
     use std::f64::consts::PI;
-    let chi = u[Z_CHI];
+    // the floor matters only next to a black-hole puncture, where χ = ψ⁻⁴ → 0 (and a
+    // finite-difference undershoot could make it negative); above it nothing changes
+    let chi = u[Z_CHI].max(CHI_FLOOR);
     let mut gt = [0.0; 6];
     let mut at = [0.0; 6];
     gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);

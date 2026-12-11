@@ -53,14 +53,17 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 1e. Guide chapter "Standard benchmarks", website roadmap pill, plan PDF, release notes.
 
 ## 2. Black holes — planned
-- [~] 2a. Puncture initial data: Brill–Lindquist (analytic), then Bowen–York with the puncture method.
-      *Brill–Lindquist done 11 Dec (while the step-1 matrix ran): `numerical_relativity::punctures`
-      (`brill_lindquist`, `psi`, `staggered`, pre-collapsed lapse). H converges at 4.19 away from the
-      punctures, M = 0 exactly; flat ADM integral = ψ(R)³ m to 6e-7 (4th order). Bowen–York still to do.*
-- Note for 2b: the moving-puncture gauge is already in z4c_rhs (advective 1+log, Gamma driver with
-  advection, ¾Γ̃ − ηβ). Needed: a χ floor (`chi.max(1e-6)`-style, bit-identical above the floor) in
-  z4c_rhs AND z4c.cu, so CPU = GPU stays exact.
-- [ ] 2b. Moving-puncture gauge: advective 1+log and Gamma driver; χ floor; tests.
+- [x] 2a. Puncture initial data. *Done 11 Dec (while the step-1 matrix ran), `numerical_relativity::punctures`:
+      Brill–Lindquist (`brill_lindquist`; H at 4.19 away from the punctures, M = 0; flat ADM integral
+      = ψ(R)³ m to 6e-7) and Bowen–York by the puncture method (`BowenYorkData::solve`, fixed-point
+      iteration of the 4th-order Poisson solver, 8 iterations for S = 0.2): H at 4.04, M at 4.03 in the
+      shell 2 < r ≤ 5, Komar J = S to 5 digits. Pre-collapsed lapse, `staggered` positions.*
+- [~] 2b. Moving-puncture gauge: advective 1+log and Gamma driver; χ floor; tests.
+      *The gauge was already in z4c_rhs (advection on every evolved field, ¾Γ̃ − ηβ). Added 11 Dec:
+      `z4c::CHI_FLOOR` = 1e-6 in z4c_rhs and z4c.cu (a no-op above it, so existing runs are
+      unchanged), `Z4cGrid::constraints_in_shell`, example `schwarzschild_puncture`. Smoke run
+      h = 0.3M stable to t = 5M. Still to do: GPU tests (GP suite on iconia, when the card is free)
+      and the 2c runs.*
 - [ ] 2c. Single Schwarzschild puncture: stable to t ≫ M, trumpet slice, convergent constraints.
 - [ ] 2d. Apparent-horizon finder (fast flow or spectral); mass of Schwarzschild to < 1e-3.
 - [ ] 2e. Head-on Brill–Lindquist collision: merger, common horizon, waveform vs published.
@@ -74,6 +77,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 ## 5. More matter — later (scalar field built in, fluids, MHD)
 
 ## Log
+- 11 Dec 2026, 06:30: 2a complete (Bowen–York); 2b: χ floor, shell constraint monitor, puncture example.
 - 11 Dec 2026, 05:45: 2a (Brill–Lindquist part) done; step-1 matrix running in the background.
 - 11 Dec 2026, 04:00: 1b done (testbed runner, nr-run testbed, puncture-gauge option).
 - 11 Dec 2026, 03:10: 1a done (rectangular periodic boxes, whole-box constraint monitor).

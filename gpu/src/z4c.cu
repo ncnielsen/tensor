@@ -147,6 +147,8 @@ __device__ void ricci_conformal(double chi, const double* dchi, const double* dd
 }
 
 // ---- pointwise Z4c right-hand side (solver::z4c::z4c_rhs) ----
+#define CHI_FLOOR 1e-6
+
 struct Derivs {
     double dchi[3], ddchi[9], dgt[3][6], ddgt[9][6], dkhat[3], dtheta[3], dgam[3][3];
     double dalpha[3], ddalpha[9], dbeta[3][3], ddbeta[9][3];
@@ -156,7 +158,7 @@ struct Matter { double rho, s_i[3], s_ij[6], s; };
 __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m,
                         double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic,
                         int evolve_shift, double* r) {
-    double chi = u[CHI];
+    double chi = fmax(u[CHI], CHI_FLOOR);  // = numerical_relativity::z4c::CHI_FLOOR
     double gt[6], at[6];
     for (int c = 0; c < 6; c++) { gt[c] = u[GT + c]; at[c] = u[AT + c]; }
     double khat = u[KHAT], theta = u[THETA], alpha = u[ALPHA];

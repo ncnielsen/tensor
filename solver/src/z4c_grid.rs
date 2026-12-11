@@ -140,6 +140,23 @@ impl Z4cGrid {
         ConstraintReport { hamiltonian_rms: (h2 / c).sqrt(), momentum_rms: (m2 / c).sqrt(), phi_momentum: phim, points: count }
     }
 
+    /// [`Self::constraints`] restricted to the shell `r_in` < |x − centre| ≤ `r_out`, e.g. around
+    /// a black-hole puncture, where H is infinite by construction.
+    pub fn constraints_in_shell(&self, centre: [f64; 3], r_in: f64, r_out: f64) -> ConstraintReport {
+        let n = self.cube();
+        let (mut h2, mut m2, mut count) = (0.0, 0.0, 0usize);
+        self.constraint_sweep([4..n - 4, 4..n - 4, 4..n - 4], |x| {
+            let r2 = (x[0] - centre[0]).powi(2) + (x[1] - centre[1]).powi(2) + (x[2] - centre[2]).powi(2);
+            r2 > r_in * r_in && r2 <= r_out * r_out
+        }, |_, ham, _, mm, _| {
+            h2 += ham * ham;
+            m2 += mm;
+            count += 1;
+        });
+        let c = count.max(1) as f64;
+        ConstraintReport { hamiltonian_rms: (h2 / c).sqrt(), momentum_rms: (m2 / c).sqrt(), phi_momentum: 0.0, points: count }
+    }
+
     /// Hamiltonian and momentum constraints at every point of a periodic grid (a cube or a
     /// box from [`Self::new_box`]), with derivatives wrapping across the identified faces:
     /// the norms the "Apples with Apples" tests report. L2 is the RMS over the points;
