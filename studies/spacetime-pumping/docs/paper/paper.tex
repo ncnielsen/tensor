@@ -1,0 +1,264 @@
+% Draft paper of the spacetime pumping study. Results marked \provisional{} are from runs that
+% are complete but not yet confirmed by the pending checks (resolution series, equal turns, box,
+% gauge comparison); references marked \verify{} are not yet checked against the published record.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\provisional}[1]{\textcolor{orange!80!black}{#1}}
+\newcommand{\verify}{\textsuperscript{\textcolor{red}{[verify]}}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{Can light pump angular momentum into spacetime?\\[4pt]
+\large A fully nonlinear test with pre-registered predictions}
+\author{Niels Christian Nielsen\\[2pt]\normalsize\textit{Draft, 11 December 2026}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+A ring of light sources fired in a rotating sequence carries angular momentum around the ring's
+axis and drags spacetime with it. We ask whether repeated pumping makes the angular momentum held
+by spacetime itself accumulate, so that rotation remains after the light has gone: a laser-like
+storage of gravitational rotation. We test this with fully nonlinear Einstein--Maxwell evolutions
+(Z4c formulation, constraint-solved initial data) of trains of electromagnetic pulses, each
+accompanied by a linear partner evolution on the same initial data, so that the genuinely
+nonlinear part of every quantity is isolated. Predictions and decision rules were written down
+before the runs. Across \provisional{ten} pump protocols and strengths up to
+$\eps = U/R = \provisional{0.27}$, the angular momentum held by spacetime one light-crossing time
+after the last pulse is consistent with zero, at the level of the numerical floor
+(\provisional{$|\nu|/\eps \le 3\times10^{-3}$}). During pumping a second-order transient is present;
+an apparent growth from turn to turn is absent from a constraint-free (Killing-defect) measure of
+the storage and is therefore numerical. The radiated energy departs smoothly from linear theory,
+with no threshold. We find no accumulation.
+\end{abstract}
+
+\section{Introduction}
+
+Every form of energy curves spacetime, and light carrying angular momentum drags local inertial
+frames. Both effects are tiny for laboratory light, and a single pass of a pulse leaves nothing
+behind once it has gone. A laser overcomes a similar limit for light by storing it between
+mirrors. No material can serve as a mirror for gravity, but gravity is nonlinear, and one may ask
+whether the nonlinearity itself can retain part of what is pumped in. The question was raised in an
+essay by the author \cite{nielsen-article}, under the name of a ``spacetime tornado''.
+
+We make the question precise as four hypotheses (Sec.~\ref{sec:hyp}) and test the central one,
+\emph{accumulation}, with numerical relativity. The test has three features we consider essential
+for a claim of this kind. (i) Every nonlinear run has a \emph{linear partner}: the same initial data
+evolved with Maxwell's equations and linearised gravity, so that departures from linear theory are
+measured directly. (ii) The storage is measured in three ways, one of which (the Killing-defect
+storage) is free of constraint violation by construction. (iii) The predictions, the pass/fail
+criteria and the rule for reading the resolution series were fixed before the corresponding runs.
+
+\section{Related work}\label{sec:related}
+
+\paragraph{The gravitational field of light.} Tolman, Ehrenfest and Podolsky computed the
+weak field of a pencil of light and found that co-propagating light rays do not attract, while
+counter-propagating ones do \cite{tep1931}. Bonnor gave exact solutions for beams modelled as null
+dust, including spinning beams \cite{bonnor1969}. Rätzel, Wilkens and Menzel treated a laser pulse of
+finite duration in linearised gravity, including the dependence on polarisation \cite{ratzel2016};
+Lynden-Bell and Bičák analysed the Komar fluxes of circularly polarised beams \cite{lyndenbell2017}.
+These works are analytic and (apart from exact null-dust solutions) linear; our pulses are
+diffracting wave packets evolved with the full equations.
+
+\paragraph{Rotation from circulating light.} Mallett proposed that the frame dragging produced by
+light circulating in a ring laser could be measured, and argued that at high intensity it could
+produce closed timelike curves \cite{mallett2003}\verify. Olum and Everett showed that Mallett's
+solution has a curvature singularity on the axis even at vanishing intensity, so it is not the
+field that a ring of light set up in flat space would produce, and concluded that no practical
+time machine follows \cite{olum2004}. Our setting is close in spirit (a rotating pattern of light),
+but asks a different question: not the field while the light circulates, but what remains after it
+has gone.
+
+\paragraph{Black holes and nonlinear structures from light.} Wheeler's electromagnetic geons
+\cite{wheeler1955} and the gravitational geons of Brill and Hartle, revisited by Anderson and Brill
+\cite{anderson1997}, are self-gravitating wave packets held together by their own field; they are not
+stationary and leak away. The formation of black holes from concentrated light (a \emph{kugelblitz})
+has been argued to be prevented in practice by pair production \cite{alvarez2025}. Critical collapse
+of electromagnetic waves has been studied numerically \cite{baumgarte2019}. Our energies are far below
+collapse ($\eps \lesssim 0.3$ against $\eps = 0.5$ for a horizon of the ring's size), and our
+question concerns rotation, not collapse.
+
+\paragraph{Gravitational waves from electromagnetic fields.} Electromagnetic waves source
+gravitational waves at second order in the field; the conversion in a background magnetic field
+(Gertsenshtein effect) underlies proposals for high-frequency gravitational-wave generation and
+detection \cite{gertsenshtein}\verify. In our runs the radiated gravitational energy follows linear
+theory up to a small correction proportional to $\eps$ (Sec.~\ref{sec:radiation}).
+
+\paragraph{Quasi-local angular momentum.} Angular momentum inside a finite sphere has no unique
+definition in general relativity \cite{szabados}\verify. Numerical relativity commonly uses surface
+integrals of the extrinsic curvature contracted with an (approximate) Killing vector
+\cite{dreyer2003,cook2007}. We use the ADM form, the Komar form and a Killing-defect volume integral
+that measures where spacetime can hold angular momentum at all (Sec.~\ref{sec:measures}).
+
+To our knowledge, the accumulation of angular momentum by repeated, rotating electromagnetic pumping
+has not been tested before with the full Einstein--Maxwell equations. \todo{extend the literature
+search: numerical Einstein--Maxwell with null fluids/pulses; gravitational memory of light pulses.}
+
+\section{Setup}\label{sec:setup}
+
+\subsection{The pump}
+Units $G=c=1$ with a free length unit; Gaussian electromagnetic units. $N$ emitters stand on a
+ring of radius $R$ in the plane $z=0$. Each fires a Gaussian wave packet (wavelength $\lambda$, width
+$\sigma$) along a chord that misses the axis by the impact parameter $b$, so each packet carries
+angular momentum about the axis; the emitters fire one after another with interval $\Delta t$, so the
+firing pattern rotates; $K$ turns give $NK$ packets. The emitters are not simulated: the packets are
+placed in the initial data, each set back along its path by its firing time. Baseline: $N=4$, $R=3$,
+$b=1$, $\lambda=1.5$, $\sigma=0.8$, $\Delta t=0.75$. Variants: several turns, faster and slower firing,
+circular polarisation, an out-of-plane ``spin pump'' in which the photon spin contributes to $J_z$, and
+packets focused at their emitters so that every turn reaches the centre alike. \todo{figure: the
+machine (from the research plan).}
+
+The strength of a pump is $\eps = U/R$, the light's total energy over the ring radius. Nonlinear
+effects scale as $\eps^2$.
+
+\subsection{Hypotheses and pre-registered predictions}\label{sec:hyp}
+\begin{enumerate}
+\item[H1] \emph{Interference}: the ring's gravitational radiation can be shaped by the firing pattern.
+\item[H2] \emph{Rotation}: spacetime near the ring is dragged round by the pump.
+\item[H3] \emph{Accumulation}: repeated pumping stores angular momentum in spacetime beyond
+superposition, so that it remains after pumping.
+\item[H4] \emph{Practicality}: the effect becomes large, through a threshold or a runaway.
+\end{enumerate}
+Known physics predicts H1 and H2 at a tiny scale; H3 is the open question. Six predictions for the
+linear phase (P1--P6) and the pass/fail criteria were fixed in advance \cite{plan}; the rule for the
+resolution series was fixed on 10 December 2026, before its results
+(Sec.~\ref{sec:open}).
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Equations and numerics}
+Einstein's equations are evolved in the Z4c formulation with constraint damping, 1+log slicing and
+the Gamma-driver shift, coupled to Maxwell's equations on the curved slice through the
+electromagnetic stress-energy. Spatial derivatives are fourth-order finite differences on uniform
+Cartesian grids with Kreiss--Oliger dissipation; time integration is fourth-order Runge--Kutta;
+the outer boundary is a radiative (Sommerfeld/NewRad) condition. Initial data solve the Hamiltonian
+and momentum constraints for the given electromagnetic fields (conformal thin-sandwich method).
+The code is open source \cite{code}; its verification, including the standard ``Apples with Apples''
+testbeds compared with published Z4c results, is documented in \cite{verification}. All GPU results
+used here are identical bit for bit to the CPU code.
+
+\subsection{The linear partner}
+Every nonlinear run has a partner: the same initial data evolved with flat-space Maxwell equations
+and linearised gravity (Lorenz gauge), measured identically on its Z4c image. A small, constant
+difference between the two codes remains at vanishing strength; it is subtracted using a reference
+run at $\eps_\mathrm{ref}\approx10^{-6}$.
+
+\subsection{Measuring the storage}\label{sec:measures}
+The angular momentum held by spacetime inside a sphere of radius $r$ is $\mathcal S(r)=J_z(r)-L_z(r)$,
+the total minus the light's own. We report the part beyond linear theory,
+\begin{equation}
+\nu(r,t) = \frac{\mathcal S}{J_0}\Big|_\text{nonlinear} - \frac{\mathcal S}{J_0}\Big|_\text{linear}
+- (\text{same at } \eps_\mathrm{ref}),
+\end{equation}
+with $J_0$ the light's total angular momentum. Three forms of $J_z(r)$ are recorded: the ADM form
+with the flat normal and area; the Komar form $J_K=\frac1{8\pi}\oint K_{ij}\phi^is^j\,\dd A$; and the
+Killing-defect storage
+\begin{equation}
+\mathcal S_V(r)=\frac1{16\pi}\int_{|x|<r}\sqrt\gamma\,(K^{ij}-K\gamma^{ij})(\mathcal L_\phi\gamma)_{ij}\,\dd^3x .
+\end{equation}
+The momentum constraint gives $J_K=L_z+\mathcal S_V+\frac1{8\pi}\int\sqrt\gamma\,\phi^i\mathcal M_i$, so
+$\mathcal S_V$ is free of constraint violation, and gravity can hold angular momentum only where the
+3-geometry is not axisymmetric.
+
+\section{Results}\label{sec:results}
+
+\subsection{Linear order}
+\provisional{At linear order nothing remains after pumping (P1, P5); fast cycles reinforce each other
+(two fast cycles radiate 1.76 times the energy of two independent ones, slow cycles 1.24; P3);
+spacetime is dragged in the pump's direction while it runs (P4, in sign); the radiation is not a clean
+rotating wave (P6 refuted).} \todo{table and figure.}
+
+\subsection{No storage after pumping}
+\provisional{Table: protocol, range of $\eps$, $|\nu|/\eps$ one crossing time after the last pulse
+($\le 0.001$--$0.003$ at $r=2$ in every protocol), with three resolutions and two boxes for the baseline.}
+\todo{final values after the resolution series; figure: $\nu(t)$ for the strongest point of each protocol.}
+
+\subsection{During pumping}
+\provisional{$\nu$ is a second-order transient that oscillates about zero at the pulse rate. At
+pump rate 1.5 its amplitude grows over three turns ($\times 4.8$) and levels off after the third with six
+turns. $\mathcal S_V$ shows no growth: $0.026$, $0.010$, $0.004$ per turn in units of $\eps$, one curve
+across three strengths within 2--8\%; the growing part lives in $\mathcal S_K-\mathcal S_V$, the
+constraint-violation term, and is numerical.} \todo{figure: $\mathcal S$, $\mathcal S_K$, $\mathcal S_V$ per turn.}
+
+\subsection{Radiation}\label{sec:radiation}
+\provisional{The nonlinear correction to the radiated energy grows in proportion to $\eps$ (a reduction
+of 1--3\% per 0.01 of $\eps$) and stays on that line up to the strongest runs; the radiated angular
+momentum falls slightly below its line (saturation). No threshold.} \todo{figure.}
+
+\subsection{Photon spin}
+\provisional{Spin aligned and anti-aligned with the rotation give the same nonlinear transient within 4\%
+at equal energy; circular polarisation of either sense is identical to eleven digits (mirror images).}
+
+\section{Checks still running}\label{sec:open}
+\todo{Replace by the results.} The resolution series at pump rate 1.5 ($h=0.149$, $0.11$, $0.085$) is
+read by the rule fixed before its results: the per-turn RMS of $\nu/\eps$ at $r=2$ in turn 3 at
+$\eps=0.0055$ counts as resolution-independent if it changes by at most 15\%, and as numerical if it
+shrinks by at least $1.5\times$ from $h=0.11$ to $0.085$ and is larger at $0.149$. Runs with every turn
+focused alike, a larger box, and a different slicing complete the test.
+
+\section{Discussion}
+\todo{Interpretation: why nothing remains (the light leaves, and the nonlinear field it sources is
+bound to it or radiated); the role of the linear partner and of constraint-free measures in excluding
+false positives; limits (protocols, strengths, single resolution for some protocols, gauge dependence of
+quasi-local measures); what would change the conclusion.}
+
+\section{Conclusion}
+\todo{One paragraph after the final results.}
+
+\section*{Data and code availability}
+The code, run files, data and analysis scripts are open source (MIT OR Apache-2.0)
+\cite{code}; every finding is recorded with the runs behind it in
+\texttt{studies/spacetime-pumping/results/}.
+
+\section*{Author contributions and use of AI}
+N.\,C.\,N.\ conceived the study, directed it and is responsible for its content. The AI system
+Claude (Anthropic) did a large share of the work under that direction: the formulation of the
+hypotheses and the research plan, the numerical methods, most of the code, the running and analysis of
+the simulations, and drafting of the text. A second AI model reviewed the analysis independently. By
+the usual conventions an AI system is not listed as an author. \todo{match the target journal's AI
+policy wording.}
+
+\begin{thebibliography}{99}
+\bibitem{nielsen-article} N.\,C.~Nielsen, \emph{Artificial spacetime manipulation --- or how to create a
+spacetime tornado}, essay (2023), \url{https://numericalsolution.com}.
+\bibitem{plan} N.\,C.~Nielsen, \emph{The spacetime pumping study: goal, science and research plan},
+version 3.0 (2026), \url{https://numericalsolution.com/papers/spacetime_tornado_plan.pdf}.
+\bibitem{code} \texttt{numerical-relativity}, \url{https://github.com/ncnielsen/tensor} (2026).
+\bibitem{verification} \url{https://numericalsolution.com/verification.html}.
+\bibitem{tep1931} R.\,C.~Tolman, P.~Ehrenfest, B.~Podolsky, On the gravitational field produced by light,
+Phys.\ Rev.\ 37, 602 (1931).\verify
+\bibitem{bonnor1969} W.\,B.~Bonnor, The gravitational field of light, Commun.\ Math.\ Phys.\ 13, 163 (1969).
+\bibitem{ratzel2016} D.~Rätzel, M.~Wilkens, R.~Menzel, Gravitational properties of light---the
+gravitational field of a laser pulse, New J.\ Phys.\ 18, 023009 (2016).
+\bibitem{lyndenbell2017} D.~Lynden-Bell, J.~Bičák, Komar fluxes of circularly polarized light beams and
+cylindrical metrics, arXiv:1712.06980.\verify
+\bibitem{mallett2003} R.\,L.~Mallett, Found.\ Phys.\ (2003).\verify
+\bibitem{olum2004} K.\,D.~Olum, A.~Everett, Can a circulating light beam produce a time machine?,
+arXiv:gr-qc/0410078.\verify
+\bibitem{wheeler1955} J.\,A.~Wheeler, Geons, Phys.\ Rev.\ 97, 511 (1955).
+\bibitem{anderson1997} P.\,R.~Anderson, D.\,R.~Brill, Gravitational geons revisited, Phys.\ Rev.\ D 56,
+4824 (1997).
+\bibitem{alvarez2025} Á.~Álvarez-Domínguez, L.\,J.~Garay, E.~Martín-Martínez, J.~Polo-Gómez, No black holes
+from light, Phys.\ Rev.\ Lett.\ 135, 261402 (2025).
+\bibitem{baumgarte2019} T.\,W.~Baumgarte, C.~Gundlach, D.~Hilditch, Critical phenomena in the gravitational
+collapse of electromagnetic waves, Phys.\ Rev.\ Lett.\ 123, 171103 (2019).
+\bibitem{gertsenshtein} M.\,E.~Gertsenshtein, Wave resonance of light and gravitational waves, Sov.\ Phys.\
+JETP 14, 84 (1962).\verify
+\bibitem{szabados} L.\,B.~Szabados, Quasi-local energy-momentum and angular momentum in general relativity,
+Living Rev.\ Relativ.\ (2009).\verify
+\bibitem{dreyer2003} O.~Dreyer, B.~Krishnan, D.~Shoemaker, E.~Schnetter, Introduction to isolated horizons
+in numerical relativity, arXiv:gr-qc/0206008.\verify
+\bibitem{cook2007} G.\,B.~Cook, B.\,F.~Whiting, Approximate Killing vectors on $S^2$, arXiv:0706.0199.\verify
+\end{thebibliography}
+\end{document}
