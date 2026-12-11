@@ -72,11 +72,18 @@ order. Refinement runs on the CPU for now; the GPU version is next on the roadma
 `numerical_relativity::horizon::find_horizon(grid, centre, r0, settings)` finds the outermost
 surface of zero expansion around `centre`. Start it outside the horizon, with radius `r0`.
 - **Method:** the surface is star-shaped and expanded in spherical harmonics up to `l_max`; a
-  simplified fast flow finds it.
+  simplified fast flow finds it, and where the flow does not converge, Newton's method on the
+  harmonic coefficients takes over. Keep the flow stable: its step ε and damping L must satisfy
+  ε·L < 2, or modes above l ≈ 3 grow (harmless for nearly round horizons, fatal for elongated ones).
 - **Result:** the area, the irreducible mass √(A/16π), the mean coordinate radius, and the
   residual expansion, a measure of the accuracy.
 
-For Schwarzschild data it recovers the mass to 3 × 10⁻⁵, converging at 4th order.
+For Schwarzschild data it recovers the mass to 3 × 10⁻⁵, converging at 4th order, also with the
+puncture away from the search centre. For two Brill–Lindquist holes it finds the common horizon and
+agrees with an independent axisymmetric solver (`benchmarks/tools/bl_common_horizon.py`) to 10⁻⁴ in
+shape. Note the units when comparing with the literature: a common horizon exists for equal bare
+masses m only below a separation of 1.532 m, that is 0.766 for a total mass of 1. Near that separation
+the common horizon is deeply waisted, and the finder does not yet find it there.
 
 ## Examples
 
@@ -87,5 +94,8 @@ cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60
 
 - `schwarzschild_refined` evolves one black hole and prints the lapse, the constraints outside
   the horizon, and the horizon mass and radius.
-- `head_on` collides two equal black holes from rest. It finds the individual and common
-  horizons, and extracts Ψ₄ and the radiated energy.
+- `head_on` collides two equal black holes from rest. It tracks the punctures along −β, looks for the
+  individual and common horizons (each on the finest level that holds it), and extracts Ψ₄ and the
+  radiated energy. First result (separation 2, n = 65, 4 levels): stable to t = 60, Ψ₄₂₀ peaks about
+  10M after the start at the extraction radius 10, radiated energy 9.1 × 10⁻⁴ M at that radius (not
+  extrapolated), within the published range for equal-mass head-on collisions from rest.
