@@ -20,10 +20,38 @@ nr-run testbed robust-stability --gauge puncture --ko 0.02 --kappa1 0.02 --out r
 ```
 
 Options:
-- `--gauge puncture` replaces the specified gauge with 1+log slicing and the Gamma driver, as
-  Cao & Hilditch (Phys. Rev. D 85, 124032, 2012) ran Z4c.
-- `--ko` sets the Kreiss–Oliger dissipation σ.
-- `--kappa1` sets the Z4c constraint damping.
+- `--gauge puncture` replaces the specified gauge with 1+log slicing and the Gamma driver;
+  `--gauge puncture-ch` uses the driver coefficient 1, as Cao & Hilditch (Phys. Rev. D 85, 124032,
+  2012) ran Z4c.
+- `--scheme z4c|ccz4|z4cc` chooses the formulation (default Z4c; see below).
+- `--ko` sets the Kreiss–Oliger dissipation σ, normalised as σ/(64 dx) times the 7-point stencil
+  (sixth difference), the normalisation of Daverio et al.; stable for 0 ≤ σ ≤ 2/C with Courant factor C.
+- `--kappa1` sets the constraint damping κ₁.
+
+## Settings that matter
+
+The dissipation strength decides several of these tests. With weak dissipation (σ = 0.02) the
+gauge waves fail: the harmonic gauge wave has growing, constraint-satisfying modes of the equations
+themselves (Babiuc, Szilágyi & Winicour 2006), and with too little dissipation a numerical instability
+grows on top, faster at higher resolution. The comparison paper of Daverio, Dirian & Mitsou
+(arXiv:1810.12346) uses σ = 1 for the gauge waves and σ = 0.05 for Gowdy, with κ = 1:
+
+```sh
+nr-run testbed gauge-wave-0.1 --rho 1,2 --t-end 1000 --ko 1 --kappa1 1 --scheme ccz4 --out results
+```
+
+With these settings the A = 0.01 gauge wave converges at 4th order to t = 1000 with Z4c and CCZ4, and
+the A = 0.1 gauge wave passes with damped CCZ4 (as in the paper) and, at ρ ≥ 2, with damped Z4c.
+`benchmarks/runs/testbeds/run_paper_settings.sh` runs the whole matrix this way.
+
+## CCZ4 and Z4cc
+
+`Z4cParams::scheme` (run files: `[gauge] scheme = "ccz4"`) selects the covariant conformal Z4 system
+(CCZ4, Alic et al. 2012) or the hybrid Z4cc (Daverio et al.) instead of Z4c. All three evolve the same
+variables, so initial data, output and the GPU layout are the same; they differ in the constraint terms
+they keep. Where the Z4 constraints hold (Θ = 0, Γ̂ = Γ̃) they give the Z4c right-hand side to
+round-off, and they damp Θ and Z at the rates of the damped Z4 equations (both are tests in the
+repository). Damping follows Alic et al.: −κ₁(2 + κ₂)Θ in the Θ equation.
 
 Each run writes `<test>_<gauge>_rho<ρ>.csv` with columns
 `t, H_linf, H_l2, M_linf, M_l2, error, alpha_min, alpha_max`, and a `.provenance.txt` file with
