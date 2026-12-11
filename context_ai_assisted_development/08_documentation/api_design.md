@@ -391,9 +391,12 @@ Design points:
 - **Checks:** `nr-run check` reports grid sizes, memory, the levels' nesting and whether each
   observer fits its level, before any compute.
 
-Open questions for the user:
-1. Is format 2 the right scope for 0.2, or should 0.2 ship black holes through the library only
-   (examples), with format 2 in 0.3?
-2. Should observers write one CSV each (simple), or one HDF5 file (planned for 0.2 earlier)?
-3. Should puncture-centred refinement be in the run file (`levels` on the punctures, moving), or
-   only concentric boxes at first?
+Decisions (user, 11 Dec 2026):
+1. **Format 2 is part of 0.2.**
+2. **One HDF5 file per run** for the observers' output, as planned. To check before building: the HDF5
+   crates link the C library; choose a build that keeps `cargo install nr-run` free of system
+   prerequisites if possible (report the options to the user).
+3. Moving boxes in run files: pros and cons discussed with the user (11 Dec). Recommendation:
+   centred boxes in 0.2, with the format shaped so that following is additive (an optional
+   `follow` on a `[[grid.box]]` table), added with multi-box levels (one box per puncture), which
+   binaries need anyway. Awaiting the user's choice.
