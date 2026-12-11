@@ -54,6 +54,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 1f. Open problem: puncture-gauge gauge wave A = 0.1 diverges, worse at higher ρ. Plan: short scans at
       ρ = 1, 2 varying dissipation (0.02 → 0.1), κ1 (0.02 → 0), and a Gamma-driver coefficient option (¾ vs
       1/α², as Cao & Hilditch); look for the high-frequency signature (grid-scale growth) in the profiles.
+      *Related (11 Dec): the expanding Gowdy run shows the same pattern: the relative error grows exponentially
+      and earlier at ρ = 2 than at ρ = 1 (crash t ≈ 10 at ρ = 4; Daverio et al. report ≈ 30 for all schemes);
+      dissipation 0.1 changes almost nothing. The shifted gauge wave A = 0.1 crashes at t = 50 (as published:
+      only damped CCZ4 survives). Investigate both together: profiles at the onset, grid-scale vs long-wave.*
 - [x] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
       *Done on the Verification page: agreement except the puncture-gauge A = 0.1 gauge wave (open problem).*
       References gathered (11 Dec):
@@ -167,6 +171,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 13:01: expanding Gowdy fails early and worse at higher ρ; joined to 1f.
 - 11 Dec 2026, 12:49: 2c interim (convergent mass until t ≈ 16, then a boundary effect); 1f opened.
 - 11 Dec 2026, 12:47: 1c/1d done (matrix complete; Verification updated; one open problem).
 - 11 Dec 2026, 12:34: 6x-c (format-2 runner, nr-run dispatch).
