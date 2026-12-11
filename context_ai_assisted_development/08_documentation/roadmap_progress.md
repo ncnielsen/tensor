@@ -51,6 +51,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       depend on ρ (A = 0.01: 450/400/500; A = 0.1: 20/30/20); puncture gauge A = 0.01 passes; puncture gauge
       A = 0.1 diverges, worse at higher ρ (H∞ 0.007/0.11/0.73): numerical, open. Shifted gauge wave and Gowdy
       runs follow.*
+- [ ] 1f. Open problem: puncture-gauge gauge wave A = 0.1 diverges, worse at higher ρ. Plan: short scans at
+      ρ = 1, 2 varying dissipation (0.02 → 0.1), κ1 (0.02 → 0), and a Gamma-driver coefficient option (¾ vs
+      1/α², as Cao & Hilditch); look for the high-frequency signature (grid-scale growth) in the profiles.
 - [x] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
       *Done on the Verification page: agreement except the puncture-gauge A = 0.1 gauge wave (open problem).*
       References gathered (11 Dec):
@@ -84,6 +87,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       Its constraint shell (1.2 < r ≤ 2.4) touched the horizon, so constraints are re-measured in
       1.6 < r ≤ 3.0: run 2 (4 levels of 57³, finest M/16) running, then run 1 again with that shell
       (queued). Outputs: benchmarks/results/black_holes/.*
+      *Interim (11 Dec): M_irr error until t = 14: 6.7e-4 (M/8) vs 6e-5 (M/16), factor ≈ 11 (near 4th order);
+      horizon radius 1.192 in both. After t ≈ 16 both lose mass faster at the same time: likely the outer
+      boundary (gauge pulse at √2, box ±12–14: back at the centre after ≈ 17). Test: a larger outer box (queue
+      after the coarse rerun). The first waiter for the rerun never fired (pgrep self-match); replaced 13:20.*
 - [x] 2d. Apparent-horizon finder (fast flow or spectral); mass of Schwarzschild to < 1e-3.
       *Done 11 Dec: `numerical_relativity::horizon::find_horizon` (star-shaped surface in real Y_lm,
       simplified fast flow, stops when the projection of Θ on the harmonics vanishes; the remainder
@@ -160,6 +167,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 12:49: 2c interim (convergent mass until t ≈ 16, then a boundary effect); 1f opened.
 - 11 Dec 2026, 12:47: 1c/1d done (matrix complete; Verification updated; one open problem).
 - 11 Dec 2026, 12:34: 6x-c (format-2 runner, nr-run dispatch).
 - 11 Dec 2026, 12:20: 6x-a/b (HDF5 output, format-2 parser).
