@@ -132,6 +132,15 @@ When the results arrive, report the three tests (ε-scaling, K = 6 levelling, re
 
 ## 5. Compute: iconia and its time protocol
 
+> **Production code is frozen (since 11 Dec 2026).** The running Phase D series on iconia uses tag
+> `phase-d-production`, checked out in the worktree `~/git/tensor-production`: old crate names
+> (`-p simulation`, `examples/phase_d`), checkpoint format v2. **Sync iconia only from
+> `~/git/tensor-production`, never from `~/git/tensor`.** `main` now holds the 0.1.0 release
+> (published on crates.io): new crate names, checkpoint format v3, `nr-run`, TOML. Results still
+> come back into `~/git/tensor/simulation/results/` for analysis and commits on `main`. Move
+> production to the new code only when the current series is complete and the user agrees.
+
+
 **iconia** is the RTX 4090 box: Ryzen 9 7950X3D, 128 GB RAM, Ubuntu.
 - `ssh gpu` (alias also `iconia`, `HostKeyAlias iconia` in the laptop's `~/.ssh/config`). The address changes with DHCP: scan the home subnet for port 22 and match the host key. Machine and network details are in the private memory notes (`compute_machines.md`), not in this public repo.
 - If ssh times out, iconia is probably not on the home Wi-Fi. Ask the user. If the IP changed, scan the subnet for port 22, verify the key, and edit only `HostName` in `~/.ssh/config`.
@@ -162,7 +171,8 @@ Before stopping, note the last `checkpoint at step` lines in `run_cycles.log` an
 **Resume procedure for TONIGHT, 10 Dec.** The rebuild is required: iconia's binary predates the `komar` key and would reject the `r05k` and `r05f` run files. Do **not** sync the run files to iconia while an old binary is running: it reads run files lazily.
 ```bash
 cd /home/ncn/git/tensor
-for d in simulation/runs simulation/src simulation/tools solver/src; do rsync -a $d/ gpu:git/tensor/$d/; done
+cd /home/ncn/git/tensor-production   # the FROZEN production code (tag phase-d-production)
+for d in simulation/runs simulation/src simulation/examples simulation/tools solver/src gpu/src; do rsync -a $d/ gpu:git/tensor/$d/; done
 ssh -n gpu 'cd ~/git/tensor && CARGO_TARGET_DIR=target-gpu nice -n 5 cargo build --release -p simulation --example phase_d'
 ssh -n gpu 'cd ~/git/tensor && ./target-gpu/release/examples/phase_d --check simulation/runs/phase_d/r05k_*.run simulation/runs/phase_d/r05f_*.run'
 ssh -n gpu 'cd ~/git/tensor && nohup simulation/runs/phase_d/queue_cycles.sh >> simulation/results/phase_d/run_cycles.log 2>&1 < /dev/null &'
