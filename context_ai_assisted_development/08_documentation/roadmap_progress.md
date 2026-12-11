@@ -142,6 +142,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       in the GPU crate; GP13 uses the library type (to be rerun on the GPU); the exact-wave check passes for
       the built-in model (order 3.63, as the user-code version).*
 - [ ] 5b. Perfect fluid (Valencia formulation, high-resolution shock capturing), a TOV star test.
+      *5b-1 done 11 Dec (`fluid`, special relativity, 1D): Γ-law, con2prim (Newton on p), PLM/MC, HLLE, TVD RK3.
+      Advected pulse converges at 1.99; D, τ conserved to round-off; Martí & Müller problem 1 stable, shell
+      velocity 0.719 vs 0.714 (value to confirm). Next: 3D on the curved slice with metric sources and the
+      stress-energy for Z4c (5b-2), then TOV in Cowling (5b-3).*
       *Design approved 11 Dec (api_design §11): `ConservativeMatter`, PLM+MC and HLLE first, Γ-law/polytrope,
       release 0.3. Tests: shock tubes, TOV in Cowling, TOV with full GR.*
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
@@ -173,6 +177,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 13:28: 5b-1 (relativistic fluid, 1D, flat). GPU checks prepared for tonight (GP3).
 - 11 Dec 2026, 13:20: 6x-e (format-2 checkpoints).
 - 11 Dec 2026, 13:01: expanding Gowdy fails early and worse at higher ρ; joined to 1f.
 - 11 Dec 2026, 12:49: 2c interim (convergent mass until t ≈ 16, then a boundary effect); 1f opened.
