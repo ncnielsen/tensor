@@ -13,7 +13,6 @@
 //! wave (it needs a harmonic shift condition) and the polarized Gowdy waves (the expanding
 //! direction needs a prescribed time-dependent lapse).
 
-use crate::pmath::Portable;
 use crate::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
 use crate::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
@@ -96,7 +95,7 @@ pub fn bessel_j01(x: f64) -> (f64, f64) {
             }
         }
         let chi = x - nu * PI / 2.0 - PI / 4.0;
-        (2.0 / (PI * x)).sqrt() * (p * chi.pcos() - q * chi.psin())
+        (2.0 / (PI * x)).sqrt() * (p * chi.cos() - q * chi.sin())
     };
     (hankel(0.0), hankel(1.0))
 }
@@ -106,15 +105,15 @@ pub fn bessel_j01(x: f64) -> (f64, f64) {
 fn gowdy(t: f64, z: f64) -> ([f64; 3], [f64; 3], f64) {
     let (j0, j1) = bessel_j01(2.0 * PI * t);
     let (a0, a1) = bessel_j01(2.0 * PI);
-    let (c, sn) = ((2.0 * PI * z).pcos(), (2.0 * PI * z).psin());
+    let (c, sn) = ((2.0 * PI * z).cos(), (2.0 * PI * z).sin());
     let p = j0 * c;
     let p_t = -2.0 * PI * j1 * c;
     let p_z = -2.0 * PI * j0 * sn;
     let lam = -2.0 * PI * t * j0 * j1 * c * c + 2.0 * PI * PI * t * t * (j0 * j0 + j1 * j1)
         - 0.5 * ((2.0 * PI).powi(2) * (a0 * a0 + a1 * a1) - 2.0 * PI * a0 * a1);
     let lam_t = t * (p_t * p_t + p_z * p_z);
-    let (gxx, gyy, gzz) = (t * p.pexp(), t * (-p).pexp(), t.ppowf(-0.5) * (0.5 * lam).pexp());
-    let dg = [p.pexp() * (1.0 + t * p_t), (-p).pexp() * (1.0 - t * p_t), gzz * (-0.5 / t + 0.5 * lam_t)];
+    let (gxx, gyy, gzz) = (t * p.exp(), t * (-p).exp(), t.powf(-0.5) * (0.5 * lam).exp());
+    let dg = [p.exp() * (1.0 + t * p_t), (-p).exp() * (1.0 - t * p_t), gzz * (-0.5 / t + 0.5 * lam_t)];
     ([gxx, gyy, gzz], dg, lam)
 }
 
@@ -125,7 +124,7 @@ pub const GOWDY_T0: f64 = 9.8753205829098;
 /// is 1 at t₀ (λ is uniform there since J₀(2πt₀) = 0).
 pub fn gowdy_c() -> f64 {
     let (_, _, lam0) = gowdy(GOWDY_T0, 0.0);
-    GOWDY_T0.ppowf(-0.75) * (-0.25 * lam0).pexp()
+    GOWDY_T0.powf(-0.75) * (-0.25 * lam0).exp()
 }
 
 impl Testbed {
@@ -193,22 +192,22 @@ impl Testbed {
             Testbed::RobustStability => ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]),
             Testbed::LinearWave => {
                 let a = 1e-8;
-                let b = a * ph.psin();
+                let b = a * ph.sin();
                 // K_ij = −∂_t γ_ij / 2α
-                let k = PI * a * ph.pcos();
+                let k = PI * a * ph.cos();
                 ([1.0, 0.0, 0.0, 1.0 + b, 0.0, 1.0 - b], [0.0, 0.0, 0.0, k, 0.0, -k], 1.0, [0.0; 3])
             }
             Testbed::GaugeWave { amplitude: a } => {
-                let hh = 1.0 + a * ph.psin();
-                let kxx = PI * a * ph.pcos() / hh.sqrt();
+                let hh = 1.0 + a * ph.sin();
+                let kxx = PI * a * ph.cos() / hh.sqrt();
                 ([hh, 0.0, 0.0, 1.0, 0.0, 1.0], [kxx, 0.0, 0.0, 0.0, 0.0, 0.0], hh.sqrt(), [0.0; 3])
             }
             Testbed::ShiftedGaugeWave { amplitude: a } => {
                 // γ_xx = 2 − H, β_x = H − 1 so β^x = (H − 1)/(2 − H), α = 1/√(2 − H),
                 // K_xx = (−∂_tγ_xx + 2D_xβ_x)/2α = −πA cos φ/√(2 − H)
-                let hh = 1.0 - a * ph.psin();
+                let hh = 1.0 - a * ph.sin();
                 let gxx = 2.0 - hh;
-                ([gxx, 0.0, 0.0, 1.0, 0.0, 1.0], [-PI * a * ph.pcos() / gxx.sqrt(), 0.0, 0.0, 0.0, 0.0, 0.0], 1.0 / gxx.sqrt(), [(hh - 1.0) / gxx, 0.0, 0.0])
+                ([gxx, 0.0, 0.0, 1.0, 0.0, 1.0], [-PI * a * ph.cos() / gxx.sqrt(), 0.0, 0.0, 0.0, 0.0, 0.0], 1.0 / gxx.sqrt(), [(hh - 1.0) / gxx, 0.0, 0.0])
             }
             Testbed::GowdyExpanding | Testbed::GowdyCollapsing => {
                 // our x is the paper's z; our (y, z) its (x, y). K_ij = −∂_tγ_ij/(2α) with the
@@ -217,15 +216,15 @@ impl Testbed {
                     (1.0 + t, 1.0, None)
                 } else {
                     let c = gowdy_c();
-                    let tg = GOWDY_T0 * (-c * t).pexp();
+                    let tg = GOWDY_T0 * (-c * t).exp();
                     (tg, -1.0, Some(c))
                 };
                 let (g, dg, lam) = gowdy(gt, x);
-                let a_geo = gt.ppowf(-0.25) * (0.25 * lam).pexp();
+                let a_geo = gt.powf(-0.25) * (0.25 * lam).exp();
                 let k = |i: usize| -sign * dg[i] / (2.0 * a_geo);
                 let alpha = match lapse {
                     None => a_geo,
-                    Some(c) => c * gt.ppowf(0.75) * (0.25 * lam).pexp(),
+                    Some(c) => c * gt.powf(0.75) * (0.25 * lam).exp(),
                 };
                 ([g[2], 0.0, 0.0, g[0], 0.0, g[1]], [k(2), 0.0, 0.0, k(0), 0.0, k(1)], alpha, [0.0; 3])
             }

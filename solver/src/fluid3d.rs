@@ -12,7 +12,6 @@
 
 #![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
 
-use crate::pmath::Portable;
 use crate::fluid::GammaLaw;
 use crate::z4c_grid::Z4cGrid;
 
@@ -408,7 +407,7 @@ impl Tov {
     /// then the isotropic radius r̄: d ln r̄ / dr = 1/(r √(1 − 2m/r)), matched to Schwarzschild outside.
     pub fn solve(k: f64, gamma: f64, rho_c: f64) -> Self {
         let eps_of = |p: f64| {
-            let rho = (p / k).ppowf(1.0 / gamma);
+            let rho = (p / k).powf(1.0 / gamma);
             rho + p / (gamma - 1.0) // total energy density e = ρ(1 + ε)
         };
         let dr = 1e-4;
@@ -423,15 +422,15 @@ impl Tov {
             [dm, dp, dnu, dln]
         };
         fn eos_e(p: f64, k: f64, gamma: f64) -> f64 {
-            let rho = (p / k).ppowf(1.0 / gamma);
+            let rho = (p / k).powf(1.0 / gamma);
             rho + p / (gamma - 1.0)
         }
         let _ = eps_of;
-        let p_c = k * rho_c.ppowf(gamma);
+        let p_c = k * rho_c.powf(gamma);
         // start a little off the centre with the series m ≈ 4π e_c r³/3
         let r0 = dr;
         let e_c = eos_e(p_c, k, gamma);
-        let mut y = [4.0 / 3.0 * std::f64::consts::PI * e_c * r0 * r0 * r0, p_c, 0.0, r0.pln()];
+        let mut y = [4.0 / 3.0 * std::f64::consts::PI * e_c * r0 * r0 * r0, p_c, 0.0, r0.ln()];
         let mut r = r0;
         let (mut rs, mut rbs, mut nus, mut ps) = (vec![0.0], vec![0.0], vec![0.0], vec![p_c]);
         while y[1] > 1e-14 * p_c {
@@ -456,9 +455,9 @@ impl Tov {
         let (mass, radius) = (y[0], r);
         // match: outside, r̄ = (r − M + √(r² − 2Mr))/2 and e^{2ν} = 1 − 2M/r
         let rbar_s = 0.5 * (radius - mass + (radius * radius - 2.0 * mass * radius).sqrt());
-        let shift_ln = rbar_s.pln() - y[3];
-        let shift_nu = 0.5 * (1.0 - 2.0 * mass / radius).pln() - y[2];
-        let rbar: Vec<f64> = rbs.iter().enumerate().map(|(i, l)| if i == 0 { 0.0 } else { (l + shift_ln).pexp() }).collect();
+        let shift_ln = rbar_s.ln() - y[3];
+        let shift_nu = 0.5 * (1.0 - 2.0 * mass / radius).ln() - y[2];
+        let rbar: Vec<f64> = rbs.iter().enumerate().map(|(i, l)| if i == 0 { 0.0 } else { (l + shift_ln).exp() }).collect();
         let nu: Vec<f64> = nus.iter().map(|v| v + shift_nu).collect();
         Self { k, gamma, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s }
     }
@@ -470,7 +469,7 @@ impl Tov {
             // Schwarzschild in isotropic coordinates
             let psi = 1.0 + self.mass / (2.0 * rb);
             let r = rb * psi * psi;
-            (r, 0.5 * (1.0 - 2.0 * self.mass / r).pln(), 0.0)
+            (r, 0.5 * (1.0 - 2.0 * self.mass / r).ln(), 0.0)
         } else {
             // interpolate the interior tables in r̄ (linear; the radial grid is fine)
             let i = self.rbar.partition_point(|&v| v < rb).clamp(1, self.rbar.len() - 1);
@@ -479,8 +478,8 @@ impl Tov {
             (lerp(&self.r), lerp(&self.nu), lerp(&self.p).max(0.0))
         };
         let psi4 = if rb > 0.0 { (r / rb).powi(2) } else { (self.r[1] / self.rbar[1]).powi(2) };
-        let rho = (p / self.k).ppowf(1.0 / self.gamma);
-        (([psi4, 0.0, 0.0, psi4, 0.0, psi4], [0.0; 6], nu.pexp(), [0.0; 3]), [rho, 0.0, 0.0, 0.0, p])
+        let rho = (p / self.k).powf(1.0 / self.gamma);
+        (([psi4, 0.0, 0.0, psi4, 0.0, psi4], [0.0; 6], nu.exp(), [0.0; 3]), [rho, 0.0, 0.0, 0.0, p])
     }
 }
 

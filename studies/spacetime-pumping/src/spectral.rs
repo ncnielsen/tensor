@@ -16,7 +16,6 @@
 //! total), which is fast enough for initial data on grids up to ~150³ and
 //! works for any n.
 
-use numerical_relativity::pmath::Portable;
 use rayon::prelude::*;
 use std::f64::consts::PI;
 
@@ -59,7 +58,7 @@ fn dft_axis(data: &mut [C], n: usize, axis: usize, sign: f64) {
     let tw: Vec<C> = (0..n)
         .map(|m| {
             let a = sign * 2.0 * PI * m as f64 / n as f64;
-            C::new(a.pcos(), a.psin())
+            C::new(a.cos(), a.sin())
         })
         .collect();
     let stride = match axis {

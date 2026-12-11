@@ -43,7 +43,6 @@
 pub mod boundary;
 pub mod flux;
 pub mod fluid;
-pub mod pmath;
 pub mod fluid3d;
 pub mod horizon;
 pub mod initial_data;

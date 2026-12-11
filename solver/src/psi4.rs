@@ -18,7 +18,6 @@
 //! Teukolsky wave checks this, and with it the sign convention of B.
 //! Matter terms of E_ij are omitted: extraction happens outside the sources.
 
-use crate::pmath::Portable;
 use crate::z4c::{inverse, sym6};
 
 /// E_ij and B_ij (6 components each, xx, xy, xz, yy, yz, zz) from the physical
@@ -130,7 +129,7 @@ pub fn spin_weighted_ylm(s: i64, l: i64, m: i64, theta: f64, phi: f64) -> [f64; 
     // written with sin^{2l−p}(θ/2) cos^p(θ/2), p = 2r+s−m ≥ 0, so the poles are regular.
     // (Review B8: the earlier Wigner-d form had the wrong sign for odd m.)
     let binom = |n: i64, k: i64| -> f64 { if k < 0 || k > n { 0.0 } else { factorial(n) as f64 / (factorial(k) * factorial(n - k)) as f64 } };
-    let (c, sn) = ((0.5 * theta).pcos(), (0.5 * theta).psin());
+    let (c, sn) = ((0.5 * theta).cos(), (0.5 * theta).sin());
     let norm = ((factorial(l + m) * factorial(l - m)) as f64 * (2 * l + 1) as f64 / (4.0 * std::f64::consts::PI * (factorial(l + s) * factorial(l - s)) as f64)).sqrt();
     let mut sum = 0.0;
     for r in 0..=(l - s) {
@@ -147,7 +146,7 @@ pub fn spin_weighted_ylm(s: i64, l: i64, m: i64, theta: f64, phi: f64) -> [f64; 
     }
     let sgn_m = if m.rem_euclid(2) == 0 { 1.0 } else { -1.0 };
     let a = sgn_m * norm * sum;
-    [a * (m as f64 * phi).pcos(), a * (m as f64 * phi).psin()]
+    [a * (m as f64 * phi).cos(), a * (m as f64 * phi).sin()]
 }
 
 /// Mode coefficient ∮ Ψ₄ conj(₋₂Y_lm) dΩ of values at the nodes of `sphere`.
@@ -284,7 +283,7 @@ pub fn ffi_integrals(series: &[[f64; 2]], dt: f64, omega0: f64) -> (Vec<[f64; 2]
     let n = series.len();
     let tw: Vec<(f64, f64)> = (0..n).map(|m| {
         let a = 2.0 * std::f64::consts::PI * m as f64 / n as f64;
-        (a.pcos(), a.psin())
+        (a.cos(), a.sin())
     }).collect();
     // forward: c_k = (1/N) Σ_j x_j e^{−2πi jk/N}
     let coef: Vec<[f64; 2]> = (0..n).map(|k| {

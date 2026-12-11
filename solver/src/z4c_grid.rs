@@ -6,7 +6,6 @@
 //! periodic (for the standard test problems) or a 3-cell Sommerfeld band
 //! (χ, γ̃ → flat values, α → 1 at speed √2, everything else → 0).
 
-use crate::pmath::Portable;
 use crate::boundary::{coord, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use crate::z4c::{
     advect_upwind4, from_adm, inverse, sym6, z4c_rhs, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
@@ -1090,11 +1089,11 @@ impl Z4cGrid {
                         let f = |k: isize| {
                             let (a, b, c) = self.shifted(ix, iy, iz, i, k);
                             let base = self.base(a, b, c);
-                            self.data[base + Z_CHI].ppowf(-1.5) * self.data[base + off + i]
+                            self.data[base + Z_CHI].powf(-1.5) * self.data[base + off + i]
                         };
                         div += (-f(2) + 8.0 * f(1) - 8.0 * f(-1) + f(-2)) / (12.0 * self.h);
                     }
-                    div *= self.get(ix, iy, iz, Z_CHI).ppowf(1.5);
+                    div *= self.get(ix, iy, iz, Z_CHI).powf(1.5);
                     sum += div * div;
                     count += 1;
                 }

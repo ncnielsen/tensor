@@ -19,6 +19,3 @@ numerical-relativity = { path = "../../solver", version = "0.1.0" }
 numerical-relativity-gpu = { path = "../../gpu", version = "0.1.0" }
 rayon = "1"
 toml = "0.8"
-
-[features]
-portable-math = ["numerical-relativity/portable-math"]

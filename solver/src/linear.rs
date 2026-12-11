@@ -47,7 +47,6 @@
 //! Spatial derivatives are 4th-order central differences; time stepping is
 //! classical RK4. Optional 6th-order Kreiss–Oliger dissipation.
 
-use crate::pmath::Portable;
 use crate::boundary::{coord, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use rayon::prelude::*;
 use std::f64::consts::PI;
@@ -384,7 +383,7 @@ pub fn linear_step_rk4(grid: &mut LinearGrid, t: f64, dt: f64, cfg: &LinearConfi
 /// Smooth switch-on r(t) = 1 − e^{−(t/τ)²}, with r(0) = ṙ(0) = 0.
 /// Returns (r, ṙ, r̈).
 fn ramp(t: f64, tau: f64) -> (f64, f64, f64) {
-    let e = (-(t / tau).powi(2)).pexp();
+    let e = (-(t / tau).powi(2)).exp();
     (1.0 - e, 2.0 * t / (tau * tau) * e, (2.0 / (tau * tau) - 4.0 * t * t / tau.powi(4)) * e)
 }
 
@@ -425,8 +424,8 @@ impl RotatingQuadrupole {
         let phi = w * t;
         let (r0, r1, r2) = ramp(t, self.ramp);
         let (m, md, mdd) = (self.amplitude * r0, self.amplitude * r1, self.amplitude * r2);
-        let rot = [[phi.pcos(), phi.psin()], [phi.psin(), -phi.pcos()]];
-        let rot_d = [[-w * phi.psin(), w * phi.pcos()], [w * phi.pcos(), w * phi.psin()]];
+        let rot = [[phi.cos(), phi.sin()], [phi.sin(), -phi.cos()]];
+        let rot_d = [[-w * phi.sin(), w * phi.cos()], [w * phi.cos(), w * phi.sin()]];
         let mut mm = [[0.0; 3]; 3];
         let mut mdot = [[0.0; 3]; 3];
         let mut mddot = [[0.0; 3]; 3];
@@ -438,7 +437,7 @@ impl RotatingQuadrupole {
             }
         }
         let y = [x[0] - self.centre[0], x[1] - self.centre[1], x[2] - self.centre[2]];
-        let g = (-(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]) / (s * s)).pexp();
+        let g = (-(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]) / (s * s)).exp();
         let mut out = [0.0; 10];
         // T^00 = M^ij ∂_i∂_j g = (4/s⁴)(y·M·y) g   (M is trace-free)
         let mut ymy = 0.0;
@@ -471,8 +470,8 @@ impl RotatingQuadrupole {
     pub fn radiated_power(&self) -> f64 {
         let w = 2.0 * self.omega;
         let s = self.width;
-        let int_g = PI.ppowf(1.5) * s.powi(3);
-        1.6 * self.amplitude.powi(2) * w.powi(6) * int_g * int_g * (-(w * s).powi(2) / 2.0).pexp()
+        let int_g = PI.powf(1.5) * s.powi(3);
+        1.6 * self.amplitude.powi(2) * w.powi(6) * int_g * int_g * (-(w * s).powi(2) / 2.0).exp()
     }
 
     /// Radiated angular momentum about z per unit time: d J_z/dt = P/Ω
@@ -504,13 +503,13 @@ impl Default for RotatingDipole {
 impl RotatingDipole {
     fn g(&self, x: [f64; 3]) -> f64 {
         let s = self.width;
-        (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / (s * s)).pexp() / (PI.ppowf(1.5) * s.powi(3))
+        (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / (s * s)).exp() / (PI.powf(1.5) * s.powi(3))
     }
 
     /// Dipole moment p(t) and its time derivative.
     pub fn moment_at(&self, t: f64) -> ([f64; 3], [f64; 3]) {
         let (r, rd, _) = ramp(t, self.ramp);
-        let (c, s) = ((self.omega * t).pcos(), (self.omega * t).psin());
+        let (c, s) = ((self.omega * t).cos(), (self.omega * t).sin());
         let p = [self.moment * r * c, self.moment * r * s, 0.0];
         let pd = [
             self.moment * (rd * c - r * self.omega * s),
@@ -540,7 +539,7 @@ impl RotatingDipole {
     /// times the finite-size form factor e^{−ω²s²/2}.
     pub fn radiated_power(&self) -> f64 {
         let w = self.omega;
-        2.0 / 3.0 * self.moment.powi(2) * w.powi(4) * (-(w * self.width).powi(2) / 2.0).pexp()
+        2.0 / 3.0 * self.moment.powi(2) * w.powi(4) * (-(w * self.width).powi(2) / 2.0).exp()
     }
 
     /// d L_z/dt = P/ω (mode m = 1).

@@ -25,7 +25,6 @@
 //! Orthonormal complex Y_lm with the Condon–Shortley phase:
 //! Y_lm = N_lm P_l^m(cos θ) e^{imφ}, Y_{l,−m} = (−1)^m conj(Y_lm).
 
-use crate::pmath::Portable;
 // ---------------------------------------------------------------------------
 // Interpolation
 // ---------------------------------------------------------------------------
@@ -122,7 +121,7 @@ pub fn gauss_legendre(n: usize) -> (Vec<f64>, Vec<f64>) {
     let mut x = vec![0.0; n];
     let mut w = vec![0.0; n];
     for k in 0..(n + 1) / 2 {
-        let mut z = (std::f64::consts::PI * (k as f64 + 0.75) / (n as f64 + 0.5)).pcos();
+        let mut z = (std::f64::consts::PI * (k as f64 + 0.75) / (n as f64 + 0.5)).cos();
         let mut dp = 0.0;
         for _ in 0..100 {
             // P_n(z) and P_n'(z) by the three-term recurrence.
@@ -183,14 +182,14 @@ impl SphereQuadrature {
         let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
         let mut nodes = Vec::with_capacity(n_theta * n_phi);
         for (k, &cos_t) in mu.iter().enumerate() {
-            let theta = cos_t.pacos();
+            let theta = cos_t.acos();
             let sin_t = (1.0 - cos_t * cos_t).sqrt();
             for j in 0..n_phi {
                 let phi = j as f64 * dphi;
                 nodes.push(SphereNode {
                     theta,
                     phi,
-                    x: [radius * sin_t * phi.pcos(), radius * sin_t * phi.psin(), radius * cos_t],
+                    x: [radius * sin_t * phi.cos(), radius * sin_t * phi.sin(), radius * cos_t],
                     weight: w[k] * dphi,
                 });
             }
@@ -203,7 +202,7 @@ impl SphereQuadrature {
     /// ring-wise operations still work. Weights are unchanged, so integrals
     /// over the subset are integrals over the caps.
     pub fn polar_caps(&self, cos_min: f64) -> Self {
-        let nodes: Vec<SphereNode> = self.nodes.iter().copied().filter(|q| q.theta.pcos().abs() >= cos_min).collect();
+        let nodes: Vec<SphereNode> = self.nodes.iter().copied().filter(|q| q.theta.cos().abs() >= cos_min).collect();
         let n_theta = nodes.len() / self.n_phi;
         Self { radius: self.radius, n_theta, n_phi: self.n_phi, nodes }
     }
@@ -304,7 +303,7 @@ pub fn ylm(l: usize, m: i64, theta: f64, phi: f64) -> [f64; 2] {
         ratio /= k as f64;
     }
     let norm = ((2 * l + 1) as f64 / (4.0 * std::f64::consts::PI) * ratio).sqrt();
-    let p = norm * assoc_legendre(l, am, theta.pcos());
+    let p = norm * assoc_legendre(l, am, theta.cos());
     let (s, c) = (am as f64 * phi).sin_cos();
     let (re, im) = (p * c, p * s);
     if m >= 0 {
