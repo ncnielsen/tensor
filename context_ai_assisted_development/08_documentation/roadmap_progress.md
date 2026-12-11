@@ -153,6 +153,14 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       1 − ε(l(l+1) − 2)/(1 + l(l+1)/L) → 1 − εL; ε = 0.5, L = 6 gives −2): harmless for near-spherical horizons,
       fatal for the elongated common one; reproduced on static Brill–Lindquist data (separation 1.2). Next: a
       stable flow (εL < 2), then rerun.*
+      *Correction (11 Dec, later): the common horizon does NOT exist at separations 0.8–1.2 in our units: the critical
+      separation 1.532 of the literature is in units of one hole's mass, i.e. 0.766 for our total mass 1 (an
+      independent axisymmetric solver from the exact ψ finds common horizons up to 0.76 and none from 0.77). So the
+      static failures above were correct. The finder is validated on a real common horizon: separation 0.5, pole
+      radius 0.57637 vs 0.5764, equator 0.44512 vs 0.4452 (independent solver), M_irr 0.998. Added: a Newton
+      fallback (finite-difference Jacobian on the shape coefficients) when the flow does not converge. Remaining
+      weakness: near-critical, deeply waisted common horizons (separation 0.7–0.76) are found by neither flow nor
+      Newton on the grid. Next: rerun the head-on with the example's fixes and see when the common horizon is found.*
       *Prepared 11 Dec: `examples/head_on` (BL 0.5 + 0.5 on nested levels, individual and common horizons,
       |ψ₄₂₀| and radiated energy from Psi4Flux on the coarsest level). Review B8 fixed first:
       `spin_weighted_ylm` now the Goldberg sum, all five ₋₂Y₂m checked against closed forms (the old
@@ -285,6 +293,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 21:45: horizon finder: common horizon validated against an independent solver (sep 0.5); threshold is 0.766 in our units; Newton fallback.
 - 11 Dec 2026, 21:01: nr-farm Windows workers, tested on the GPU machine's Windows side.
 - 11 Dec 2026, 20:42: 3y-2 portable maths tried (checksums identical Linux/Windows) and dropped by user decision.
 - 11 Dec 2026, 20:30: 2e first head-on run (E_rad 9.1e-4 M at R = 10); common-horizon failure diagnosed (unstable flow for l ≳ 3).

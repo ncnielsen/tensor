@@ -218,9 +218,120 @@ fn area(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, n_theta: usiz
     Some((a, rsum / wsum))
 }
 
+/// The projections of Θ on the real harmonics up to l_max (and the largest |Θ| at the nodes) for
+/// the surface `coef`; None if the surface leaves the grid.
+fn projections(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, nodes: &[(f64, f64, f64)]) -> Option<(Vec<f64>, f64)> {
+    let vals: Vec<f64> = nodes.iter().map(|&(th, ph, _)| expansion(g, centre, coef, l_max, th, ph)).collect::<Option<_>>()?;
+    let max = vals.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let mut projs = Vec::with_capacity(coef.len());
+    for l in 0..=l_max {
+        for m in -(l as i64)..=(l as i64) {
+            projs.push(nodes.iter().zip(&vals).map(|(&(th, ph, wt), v)| wt * v * real_ylm(l, m, th, ph)).sum::<f64>());
+        }
+    }
+    Some((projs, max))
+}
+
+/// Solve A x = b (dense, partial pivoting); None if singular.
+fn solve_dense(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
+    let n = b.len();
+    for c in 0..n {
+        let p = (c..n).max_by(|&i, &j| a[i][c].abs().total_cmp(&a[j][c].abs()))?;
+        if a[p][c].abs() < 1e-300 {
+            return None;
+        }
+        a.swap(c, p);
+        b.swap(c, p);
+        for r in c + 1..n {
+            let f = a[r][c] / a[c][c];
+            if f != 0.0 {
+                for k in c..n {
+                    a[r][k] -= f * a[c][k];
+                }
+                b[r] -= f * b[c];
+            }
+        }
+    }
+    let mut x = vec![0.0; n];
+    for r in (0..n).rev() {
+        let s: f64 = (r + 1..n).map(|k| a[r][k] * x[k]).sum();
+        x[r] = (b[r] - s) / a[r][r];
+    }
+    Some(x)
+}
+
+/// Newton's method on the shape coefficients: the projections of Θ up to l_max vanish. The Jacobian
+/// comes from finite differences, the step is halved until the residual falls. Converges where the
+/// flow cannot, e.g. for the strongly non-spherical common horizon of two close holes, provided the
+/// start `coef` is near the horizon (a sphere about its size is enough there).
+fn newton_horizon(g: &Z4cGrid, centre: [f64; 3], mut coef: Vec<f64>, s: &HorizonSettings, nodes: &[(f64, f64, f64)]) -> Option<(Vec<f64>, f64, usize)> {
+    let norm = |p: &[f64]| p.iter().map(|v| v * v).sum::<f64>().sqrt() / (4.0 * std::f64::consts::PI).sqrt();
+    let debug = std::env::var_os("NR_HORIZON_DEBUG").is_some();
+    let (mut p, mut max) = projections(g, centre, &coef, s.l_max, nodes)?;
+    for it in 1..=40 {
+        let res = norm(&p);
+        if debug {
+            eprintln!("newton it {it}: mean r {:.6}, resolved Θ {res:.3e}", coef[0] / (4.0 * std::f64::consts::PI).sqrt());
+        }
+        if res < s.tol {
+            return Some((coef, max, it));
+        }
+        let rbar = coef[0] / (4.0 * std::f64::consts::PI).sqrt();
+        let del = 1e-5 * rbar.max(1e-3);
+        let nc = coef.len();
+        let mut jac = vec![vec![0.0; nc]; nc];
+        for i in 0..nc {
+            let mut c2 = coef.clone();
+            c2[i] += del;
+            let (p2, _) = projections(g, centre, &c2, s.l_max, nodes)?;
+            for k in 0..nc {
+                jac[k][i] = (p2[k] - p[k]) / del;
+            }
+        }
+        let step = solve_dense(jac, p.iter().map(|v| -v).collect())?;
+        let mut lambda = 1.0;
+        loop {
+            let trial: Vec<f64> = coef.iter().zip(&step).map(|(c, d)| c + lambda * d).collect();
+            if trial[0] > 0.0 {
+                if let Some((pt, mt)) = projections(g, centre, &trial, s.l_max, nodes) {
+                    if norm(&pt) < res {
+                        coef = trial;
+                        p = pt;
+                        max = mt;
+                        break;
+                    }
+                }
+            }
+            lambda *= 0.5;
+            if lambda < 1e-3 {
+                return None;
+            }
+        }
+    }
+    None
+}
+
 /// Find an apparent horizon around `centre`, starting from a sphere of coordinate radius
-/// `r0` outside it. Returns None if the surface leaves the grid or the flow does not converge.
+/// `r0` outside it: first the flow, and if the flow does not converge, Newton's method from the
+/// same sphere. Returns None if the surface leaves the grid or neither converges.
 pub fn find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Option<Horizon> {
+    if let Some(h) = find_horizon_flow(g, centre, r0, s) {
+        return Some(h);
+    }
+    let nc = (s.l_max + 1) * (s.l_max + 1);
+    let (mu, w) = gauss_legendre(s.n_theta);
+    let n_phi = 2 * s.n_theta;
+    let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
+    let nodes: Vec<(f64, f64, f64)> = mu.iter().zip(&w).flat_map(|(&ct, &wk)| (0..n_phi).map(move |j| (ct.acos(), j as f64 * dphi, wk * dphi))).collect();
+    let mut coef = vec![0.0; nc];
+    coef[0] = r0 * (4.0 * std::f64::consts::PI).sqrt();
+    let (coef, max_theta, iterations) = newton_horizon(g, centre, coef, s, &nodes)?;
+    let (a, mean_radius) = area(g, centre, &coef, s.l_max, s.n_theta)?;
+    Some(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion: max_theta, iterations })
+}
+
+/// The flow stage of [`find_horizon`].
+fn find_horizon_flow(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Option<Horizon> {
     assert!(s.n_theta > s.l_max);
     let nc = (s.l_max + 1) * (s.l_max + 1);
     let mut coef = vec![0.0; nc];
@@ -289,20 +400,74 @@ mod tests {
     /// The common horizon of two Brill–Lindquist holes close enough to have one (equal bare masses
     /// ½ + ½ at separation 1.2; a common horizon exists below about 1.53): found from outside, its
     /// irreducible mass between the sum of the bare masses' half and the total mass.
+    /// Diagnostic: the mean expansion of spheres about the midpoint of two Brill–Lindquist holes
+    /// (separation 0.8), against radius. Time-symmetric data: Θ > 0 outside the common horizon,
+    /// Θ < 0 inside it (between it and the punctures).
+    /// One puncture (m = 1) off the search centre: the horizon is the coordinate sphere of radius ½
+    /// about the puncture, star-shaped about the centre; irreducible mass 1. Tests the expansion where
+    /// the metric is not symmetric about the centre.
+    #[test]
+    #[ignore = "diagnostic"]
+    fn off_centre_schwarzschild_horizon() {
+        use crate::punctures::{brill_lindquist, InitialLapse, Puncture};
+        let (n, h) = (81, 0.03);
+        let off = 0.5 * h;
+        for shift in [0.0, 0.1, 0.2] {
+            let mut g = Z4cGrid::new(n, h, crate::z4c_grid::Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: [off, off, shift + off] }], InitialLapse::PreCollapsed));
+            let s = HorizonSettings { l_max: 8, n_theta: 14, tol: 1e-6, step: 0.25, l_damp: 6.0, max_iter: 6000, ..Default::default() };
+            let hz = find_horizon(&g, [off, off, off], 0.8, &s);
+            println!("puncture at z = {shift}: {:?}", hz.as_ref().map(|h| (h.irreducible_mass, h.mean_radius, h.iterations)));
+        }
+    }
+
+    #[test]
+    #[ignore = "diagnostic"]
+    fn brill_lindquist_expansion_of_spheres() {
+        use crate::punctures::{brill_lindquist, InitialLapse, Puncture};
+        let (n, h) = (97, 0.03);
+        let off = 0.5 * h;
+        let mut g = Z4cGrid::new(n, h, crate::z4c_grid::Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 0.5, position: [off, off, 0.4 + off] }, Puncture { mass: 0.5, position: [off, off, -0.4 + off] }], InitialLapse::PreCollapsed));
+        let (mu, w) = gauss_legendre(12);
+        for k in 0..12 {
+            let r = 0.45 + 0.07 * k as f64;
+            let coef = [r * (4.0 * std::f64::consts::PI).sqrt()];
+            let mut sum = 0.0;
+            let mut wsum = 0.0;
+            let mut minmax = (f64::INFINITY, f64::NEG_INFINITY);
+            for (&ct, &wk) in mu.iter().zip(&w) {
+                for jph in 0..24 {
+                    let ph = jph as f64 * std::f64::consts::PI / 12.0;
+                    if let Some(v) = expansion(&g, [off, off, off], &coef, 0, ct.acos(), ph) {
+                        sum += wk * v;
+                        wsum += wk;
+                        minmax = (minmax.0.min(v), minmax.1.max(v));
+                    }
+                }
+            }
+            println!("r = {r:.2}: mean Θ {:+.4}, range [{:+.4}, {:+.4}]", sum / wsum, minmax.0, minmax.1);
+        }
+    }
+
     #[test]
     #[ignore = "diagnostic, about a minute"]
     fn brill_lindquist_common_horizon() {
         use crate::punctures::{brill_lindquist, InitialLapse, Puncture};
         let (n, h) = (97, 0.03);
-        let mut g = Z4cGrid::new(n, h, crate::z4c_grid::Z4cBoundary::Sommerfeld);
         let off = 0.5 * h; // keep the punctures off grid points
-        g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 0.5, position: [off, off, 0.6 + off] }, Puncture { mass: 0.5, position: [off, off, -0.6 + off] }], InitialLapse::PreCollapsed));
-        for (lmax, step, l_damp, r0) in [(6, 0.25, 6.0, 1.2), (8, 0.25, 6.0, 1.2), (8, 0.5, 3.0, 1.2)] {
-            let s = HorizonSettings { l_max: lmax, n_theta: lmax + 6, tol: 1e-7, step, l_damp, max_iter: 20000, ..Default::default() };
-            let hz = find_horizon(&g, [off, off, off], r0, &s);
-            println!("l_max {lmax}, step {step}, l_damp {l_damp}, r0 {r0}: {:?}", hz.as_ref().map(|h| (h.irreducible_mass, h.mean_radius, h.iterations)));
+        // independent axisymmetric solutions (exact ψ, Legendre surface, Newton): separation 0.5:
+        // r(pole) 0.5764, r(equator) 0.4452; 0.7: 0.5663, 0.1482; 0.76: 0.6189, 0.2213; none above
+        // ≈ 0.765 (= 1.532 in units of one hole's mass, as in the literature)
+        for half_sep in [0.25, 0.35, 0.38] {
+            let mut g = Z4cGrid::new(n, h, crate::z4c_grid::Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 0.5, position: [off, off, half_sep + off] }, Puncture { mass: 0.5, position: [off, off, -half_sep + off] }], InitialLapse::PreCollapsed));
+            let s = HorizonSettings { l_max: 10, n_theta: 24, tol: 1e-7, step: 0.25, l_damp: 6.0, max_iter: 300, ..Default::default() };
+            let hz = find_horizon(&g, [off, off, off], 0.45, &s);
+            println!("separation {}: {:?}", 2.0 * half_sep, hz.as_ref().map(|h| (h.irreducible_mass, shape(&h.coefficients, h.l_max, 0.0, 0.0), shape(&h.coefficients, h.l_max, std::f64::consts::FRAC_PI_2, 0.0), h.iterations)));
         }
     }
+
 
     #[test]
     fn schwarzschild_horizon_mass() {
