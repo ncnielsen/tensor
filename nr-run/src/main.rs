@@ -61,10 +61,22 @@ fn main() -> ExitCode {
     if files.is_empty() {
         return usage();
     }
+    let _ = &files;
     // parse everything first: a bad file is found before hours of computing (review C5)
     let mut specs = Vec::new();
+    let mut specs2: Vec<(PathBuf, String, numerical_relativity::runfile::RunFile)> = Vec::new();
     let mut bad = Vec::new();
     for f in &files {
+        // format 2 (any evolution) is read by the package; format 1 by the pumping study
+        if let Ok(text) = std::fs::read_to_string(f) {
+            if numerical_relativity::runfile::is_format_2(&text) {
+                match numerical_relativity::runfile::parse(&text) {
+                    Ok(rf) => specs2.push((f.clone(), text, rf)),
+                    Err(e) => bad.push(format!("{}: {e}", f.display())),
+                }
+                continue;
+            }
+        }
         match read(f) {
             Ok(s) => specs.push((f.clone(), s)),
             Err(e) => bad.push(e),
@@ -75,6 +87,13 @@ fn main() -> ExitCode {
     }
     match cmd.as_str() {
         "check" => {
+            for (f, _, rf) in &specs2 {
+                println!("{}: format 2: {}", name_of(f), numerical_relativity::runner::describe(rf));
+                if let Err(e) = numerical_relativity::runner::validate(rf).and_then(|_| numerical_relativity::runner::build(rf).map(|_| ())) {
+                    bad.push(format!("{}: {e}", name_of(f)));
+                    eprintln!("{}", bad.last().unwrap());
+                }
+            }
             for (f, s) in &specs {
                 let (c, p) = (&s.cfg, &s.cfg.protocol);
                 let ext = p.extent();
@@ -108,6 +127,15 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
             let mut failed = Vec::new();
+            for (f, text, rf) in &specs2 {
+                let name = name_of(f);
+                let version = env!("CARGO_PKG_VERSION");
+                let attrs = [("format", "2"), ("version", version), ("git_commit", numerical_relativity_pump::GIT_COMMIT), ("run_file", text.as_str())];
+                if let Err(e) = numerical_relativity::runner::run(rf, &name, &out, &attrs, |l| println!("{l}")) {
+                    println!("== {name} failed: {e}");
+                    failed.push(name);
+                }
+            }
             for (f, s) in &specs {
                 let name = name_of(f);
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_spec(s, &out, &name, |l| println!("{l}"))));

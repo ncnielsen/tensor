@@ -53,6 +53,13 @@ impl Refined {
         Self { levels, older, origins, t: 0.0 }
     }
 
+    /// As [`Refined::new`], with every level centred on `centre` (global coordinates).
+    pub fn new_centred(levels: Vec<Z4cGrid>, centre: [f64; 3]) -> Self {
+        let mut r = Self::new(levels);
+        r.origins = vec![centre; r.levels.len()];
+        r
+    }
+
     /// Global position of level `l`'s centre.
     pub fn origin(&self, l: usize) -> [f64; 3] {
         self.origins[l]

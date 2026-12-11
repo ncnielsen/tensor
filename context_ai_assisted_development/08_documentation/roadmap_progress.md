@@ -136,6 +136,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [x] 6x-b. Format-2 parser (`runfile::parse`, `is_format_2`): grid/levels, initial data (flat, punctures,
       study kinds passed through), gauge (incl. harmonic shift, pre-collapsed lapse), evolution, observers;
       errors name the section; unknown keys rejected.
+- [x] 6x-c. Format-2 runner (`runner::{build, validate, describe, run}`) and `nr-run check|run` dispatch by format:
+      levels centred on `centre` (`Refined::new_centred`), flat / Brill–Lindquist / Bowen–York (solved per level)
+      data, punctures refused on grid points, observers constraints/adm/horizon/track/psi4, one HDF5 file
+      (rewritten every 5 min and at the end). Horizon searches that cannot fit are refused by `check`.
+      Format-1 output byte-identical. Not yet: GPU, checkpoints, the pumping study as a format-2 kind (6x-d).
 - [ ] 6x. `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
       general run file (grid or refinement levels, initial data: analytic, Brill–Lindquist, Bowen–York,
       matter; gauge; observers: constraints, ADM, Ψ₄ spheres, horizons; checkpoints), with the pump as one
@@ -146,6 +151,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 12:34: 6x-c (format-2 runner, nr-run dispatch).
 - 11 Dec 2026, 12:20: 6x-a/b (HDF5 output, format-2 parser).
 - 11 Dec 2026, 12:08: 5a done (built-in scalar field).
 - 11 Dec 2026, 12:05: 2f done (moving refinement boxes, puncture tracking).

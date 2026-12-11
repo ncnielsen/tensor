@@ -24,6 +24,11 @@ Toward 0.2.0 (on `main`, not yet published).
 - **Gowdy testbeds** (`gowdy-expanding` with the exact lapse prescribed, `gowdy-collapsing` with
   harmonic slicing): all "Apples with Apples" tests of the 2004 specification now run.
 
+### Added (run files)
+- **Run-file format 2** (`runfile`, `runner`): grids and centred refinement levels, flat and puncture
+  initial data, gauge, evolution and observers (constraints, ADM, horizon, track, Ψ₄), with output to one
+  HDF5 file (`output::RunOutput`, pure-Rust `hdf5-pure`). `nr-run check|run` read both formats.
+
 ### Fixed
 - `spin_weighted_ylm` had the wrong sign for odd m (review B8); now the Goldberg sum, tested
   against the closed forms of all ₋₂Y₂m.

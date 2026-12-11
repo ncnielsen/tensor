@@ -54,6 +54,7 @@ pub mod punctures;
 pub mod radiation;
 pub mod refinement;
 pub mod runfile;
+pub mod runner;
 pub mod simulation;
 pub mod sphere;
 pub mod testbeds;
