@@ -25,7 +25,7 @@
 \title{The Spacetime Tornado\\[4pt]
 \large Goal, science, research plan, software plan and progress}
 \author{Niels Christian Nielsen\\[2pt]\normalsize with the AI assistant Claude (Anthropic); see ``Authorship and AI assistance''}
-\date{10 December 2026 (version 2.80: Komar check: the turn-by-turn growth is numerical)}
+\date{11 December 2026 (version 2.81: the code as a package: release 0.1.0)}
 
 \begin{document}
 \maketitle
@@ -65,10 +65,12 @@ direction. It analysed the physics and turned the idea into the falsifiable hypo
 the research plan in this document; designed the numerical methods, the test cases and
 the acceptance gates; wrote most of the code (with the author, the tensor library; then the
 Einstein--Maxwell solver, constraint-solved initial data, the diagnostics, the GPU port and
-the run and analysis tools: 112 of the repository's 159 commits, all of \texttt{simulation}
-and \texttt{gpu}); planned, ran and monitored the simulations; analysed the results,
+the run and analysis tools, and the public API of the 0.1 release: 174 of the repository's 221
+commits, all of \texttt{numerical-relativity-pump} and \texttt{numerical-relativity-gpu}); planned, ran and monitored the simulations; analysed the results,
 including the negative ones; and drafted most of the text, including this document and the
-project website.
+project website. A second Claude model (Claude Fable) reviewed the Komar analysis and the whole
+project independently on 10 December 2026; its findings and what was done about them are
+recorded in the repository.
 
 This division of labour is why the project moved as fast as it did: work that would have
 taken one person years took months. Every result can be reproduced from the repository,
@@ -1130,57 +1132,36 @@ repositories.
 
 \subsection{Current state}
 
+The code is published as five Rust crates (release 0.1.0, 11 December 2026, crates.io; MIT OR
+Apache-2.0). Everything but the legacy crate builds on stable Rust.
+
 \begin{center}
 \small
 \begin{tabularx}{\textwidth}{@{}lLl@{}}
 \toprule
-Component & Content & Tests \\
+Crate & Content & Tests \\
 \midrule
-\texttt{tensor-core} & Tensor type, operations, metric and inverse, Enzyme
-  derivatives, Christoffel symbols, covariant derivative, Riemann, Ricci, Ricci
-  scalar, Einstein tensor & 66 pass \\
-\texttt{solver::residual}, \texttt{newton} & Einstein residual (Schwarzschild via
-  Enzyme), Newton--Raphson & included below \\
-\texttt{solver::adm} & ADM state, vacuum and geodesic RHS, gauge RHS (geodesic,
-  1+log), Hamiltonian and momentum constraints, \texttt{AdmMatter},
-  $\mathcal H$ with matter & included below \\
-\texttt{solver::grid} & 22-field grid, RK4, 2nd/4th-order FD, analytic $\pd\Gamma$,
-  KO dissipation, flat zero-allocation parallel RHS, \texttt{MatterGrid} and
-  matter term, \texttt{OuterBoundary} (frozen or Sommerfeld) & 94 pass (solver total) \\
-\texttt{solver::z4c} & Z4c variables and conversion, upwind stencils, conformal
-  Ricci tensor, pointwise Z4c right-hand side & included above \\
-\texttt{solver::z4c\_grid} & Z4c evolution on the grid, periodic or Sommerfeld,
-  optionally coupled to Maxwell (Einstein--Maxwell) & included above \\
-\texttt{solver::maxwell} & 3+1 Maxwell on a curved slice; EM matter terms & included above \\
-\texttt{solver::initial\_data} & Conformally flat Einstein--Maxwell data:
-  time-symmetric, and with momentum (CTT method) & included above \\
-\texttt{solver::boundary} & Sommerfeld radiative condition for any flat-storage
-  grid, optional NewRad near-zone correction; grid-centred coordinates & included above \\
-\texttt{solver::sphere} & Interpolation to spheres, Gauss--Legendre quadrature,
-  $Y_{\ell m}$, mode projection & included above \\
-\texttt{solver::linear} & Flat-space Maxwell and linearized gravity, EM or
-  prescribed source, periodic or Sommerfeld boundaries, divergence, gauge and
-  energy monitors, driven currents, rotating dipole and quadrupole sources,
-  gauge-consistent initial data & included above \\
-\texttt{solver::poisson} & CG Poisson solver, 4th-order Laplacian, multipole
-  boundary values & included above \\
-\texttt{solver::flux} & EM and GW energy and angular-momentum fluxes through
-  spheres & included above \\
-\texttt{solver::radiation} & Wave-zone radiation from the source integral in
-  retarded time (linear theory), parallel deposit & included above \\
-\texttt{solver::psi4} & Electric and magnetic Weyl tensor, $\Psi_4$ (nonlinear
-  code), spin-weighted modes, radiated $E$ and $J_z$ (time domain and
-  fixed-frequency integration) & included above \\
-\texttt{simulation} & \texttt{pump}: wave packets and rotating-ring protocols;
-  \texttt{spectral}: DFT and one-way magnetic field; \texttt{phase\_b}: the
-  linear pump experiment; \texttt{phase\_c}: the nonlinear runner & 12 pass \\
+\texttt{numerical-relativity} & Z4c evolution (1+log, Gamma driver, harmonic), the \texttt{Matter}
+  interface with Maxwell built in, 3+1 Maxwell, linear code (Maxwell plus linearised gravity),
+  CTT initial data, Sommerfeld/NewRad boundaries, spheres and quadrature, $\Psi_4$ and fluxes
+  (time domain and FFI), ADM, Komar and Killing-defect integrals, Hamiltonian and momentum
+  constraints, \texttt{Simulation} with \texttt{Evolver} and \texttt{Observer}, checkpoints & 67 \\
+\texttt{numerical-relativity-gpu} & CUDA backend: in-core, low-storage and out-of-core evolution
+  of Z4c and the linear code, user matter on the GPU (\texttt{GpuMatter},
+  \texttt{verify\_matter}); every path equal to the CPU code bit for bit & 14 (need CUDA) \\
+\texttt{numerical-relativity-pump} & Light pulses and pump trains (focus at start or emitter),
+  the nonlinear and linear runners on \texttt{Simulation}, run files (TOML and older format) & 22 \\
+\texttt{numerical-relativity-tensor} & Tensor algebra, Christoffel, Riemann, Ricci, Einstein,
+  covariant derivatives; 4th-order finite differences, Enzyme with \texttt{autodiff} & 63 (72 with Enzyme) \\
+\texttt{nr-run} & The program: \texttt{run}, \texttt{check}, \texttt{convert} & --- \\
+\texttt{legacy} (unpublished) & Earlier ADM evolution, Newton solver, Enzyme residuals (nightly) & 36 \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 \noindent
-Measured performance (2nd-order geodesic RK4 step, per interior point): 1.8\,\textmu s
-at $N=25$; 4th-order with 1+log and KO: 7.2\,\textmu s.
+Measured performance: on the RTX 4090 the Z4c right-hand side takes 13.5\,ns per point
+($n=149$); out-of-core steps run at about 18.5\,GB/s over PCIe Gen~3, 2.7 times the in-core time.
 
 \subsection{Progress against the new plan}
 
@@ -2845,6 +2826,20 @@ Physically there remains only a small second-order storage in the geometry, larg
 neither building up nor persisting. The equal-turn ladder \texttt{f05} (also recording $\mathcal S_V$) and a gauge comparison
 are the remaining checks.
 
+\paragraph{The code as a package: release 0.1.0 (11 December 2026).} The code was reorganised into a public
+API and published on crates.io as \texttt{numerical-relativity} (core), \texttt{-gpu}, \texttt{-pump}, \texttt{-tensor}
+and the program \texttt{nr-run}. Matter couples to gravity through a \texttt{Matter} interface (stress-energy and
+evolution on the curved slice), the role \texttt{TmunuBase} plays in the Einstein Toolkit; user matter runs on the
+CPU and, with CUDA device functions compiled in at run time, on the GPU, in-core and out-of-core. A scalar field
+written as user code reproduces the exact spherical wave (error $1.3\%\to0.3\%$, order 3.6) and agrees between CPU
+and GPU bit for bit. Runs are assembled from an \texttt{Evolver} (system and backend) and \texttt{Observer}s; the pump
+runners now use the same interface and reproduce the earlier results byte for byte on every backend. Also new:
+a monitor of the Hamiltonian and momentum constraints (4th-order convergence on exact data; review A6), TOML run
+files, harmonic slicing as a run-file option (A8), checkpoints that refuse a different configuration (C3),
+provenance files and atomic writes (C1, C2, C6), and the tensor crate on stable Rust with a known-value test
+(Kretschmann scalar to $3\times10^{-8}$; E5). The running Phase D series stays on the frozen earlier code
+(tag \texttt{phase-d-production}) until it completes.
+
 \paragraph{Out-of-plane pump: pumping with photon spin (design, 9 December 2026).}
 To let the light's own spin contribute to $J_z$, the packets must move out of the plane.
 The tilted pump (\texttt{tilt\_degrees} $=\theta$) fires even emitters upwards and odd ones
@@ -2903,12 +2898,13 @@ ladders show whether faster pumping changes the storage at all.
 \subsection{Recommended next steps}
 
 \begin{enumerate}
-  \item Protocols that favour storage: several cycles $K$ (growth over cycles), circular
-        polarisation, other $m$ and frequencies relative to the ring's light-crossing time.
-  \item Phase D scans on the GPU (and remaining CPU cores).
-
-  \item Stop work on the prescribed-potential source and geodesic slicing
-        (Option B steps 5--8) except as unit-test fixtures.
+  \item Complete the resolution series ($h=0.149$, $0.11$, $0.085$) and apply the decision rule fixed
+        before the runs; then the equal-turn pump (\texttt{f05}, \texttt{f75}) and the box test (\texttt{r05x}).
+  \item The gauge comparison (harmonic slicing), now a run-file option, once the GPU is free.
+  \item Report late-time statistics as RMS and maximum (review A3, D1, D2), and run the strongest
+        pumps until the light has left (A2).
+  \item For the package: the user guide on the website, a citable DOI, then the community benchmarks
+        (\emph{Apples with Apples}) as the next step of the roadmap.
 \end{enumerate}
 
 %======================================================================

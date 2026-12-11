@@ -32,7 +32,7 @@ Where this document and the code disagree, the code wins. Tell the user if you f
 | Run files and queue scripts | `simulation/runs/phase_d/` (`*.run`, `queue_cycles.sh` GPU, `queue_rate2_cpu.sh` CPU) |
 | Results and the running analysis log | `simulation/results/phase_d/` (`README.md` = findings so far, `summary.csv`, `ffi_summary.csv`, per-run CSVs) |
 | Analysis tools | `simulation/tools/phase_d_ladder.py` (main), `compare_integrators.py`, `machine_figures.py` |
-| Research plan (LaTeX, now v2.80) | `context_ai_assisted_development/08_documentation/spacetime_tornado_plan.tex` (+ `.pdf`) |
+| Research plan (LaTeX, now v2.81) | `context_ai_assisted_development/08_documentation/spacetime_tornado_plan.tex` (+ `.pdf`) |
 | Plan for releasing the code (living; update its decisions log when the user decides names, licence etc.) | `context_ai_assisted_development/08_documentation/distribution_plan.md` |
 | Running on iconia: build, queues, stop/resume | `context_ai_assisted_development/08_documentation/running_on_another_machine.md` |
 | GPU machine and port notes | `context_ai_assisted_development/08_documentation/gpu_machine_and_port.md` |
@@ -48,7 +48,7 @@ Where this document and the code disagree, the code wins. Tell the user if you f
 
 After each step (one module or one analysis, verified before anything else):
 1. Check it works: tests or results.
-2. Update the plan `.tex`. Build in `08_documentation` with `latexmk -pdf -interaction=nonstopmode -halt-on-error spacetime_tornado_plan.tex`, then `latexmk -c`. Bump the version (next is **v2.81**).
+2. Update the plan `.tex`. Build in `08_documentation` with `latexmk -pdf -interaction=nonstopmode -halt-on-error spacetime_tornado_plan.tex`, then `latexmk -c`. Bump the version (next is **v2.82**).
 3. Update the website: `progress.html` (dated entry), `goal.html` / `plan.html` if affected, test count in `index.html`. Copy the PDF to `papers/`.
 4. Commit and push **both** repos, directly on `main`. End every commit message with:
    ```
