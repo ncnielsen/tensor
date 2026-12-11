@@ -66,7 +66,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       *Coefficient-1 results (11 Dec): no cure. The lapse still collapses uniformly, later at ρ = 1 (σ = 0.02:
       α ≈ 0.77 at t = 300, ≈ 0 by 600; σ = 0.1: α overshoots to 1.6 at t = 300, 0.07 at 600), by t = 300 at ρ = 2.
       Remaining difference from Cao & Hilditch: they ran without constraint damping (we used κ₁ = 0.02).
-      Queued: κ₁ = 0 (`run_nodamp.sh`).**
+      Queued: κ₁ = 0 (`run_nodamp.sh`).*
+      *κ₁ = 0 result (11 Dec): no cure either; the lapse collapses by t = 300 (σ = 0.02 and 0.1). With Cao & Hilditch's
+      exact gauge and damping the failure remains, so the remaining suspect is dissipation strength (Daverio et al.
+      use σ = 1, which made CCZ4 pass in the specified gauge): queued with σ = 1, Z4c and CCZ4.**
 - [x] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
       *Done on the Verification page: agreement except the puncture-gauge A = 0.1 gauge wave (open problem).*
       References gathered (11 Dec):
