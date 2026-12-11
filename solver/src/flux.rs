@@ -34,6 +34,7 @@
 //! R, so results should be extrapolated in 1/R. ∂_φ along each ring of the
 //! quadrature is taken spectrally (the φ nodes are equally spaced).
 
+use crate::pmath::Portable;
 use crate::linear::{sym_index, LinearBoundary, LinearGrid, LIN_FIELDS, OFF_B, OFF_E, OFF_H, OFF_P};
 use crate::sphere::{interpolate, OutsideGrid, SphereQuadrature};
 use std::f64::consts::PI;
@@ -60,14 +61,14 @@ pub fn ring_derivative(f: &[f64]) -> Vec<f64> {
         let (mut a, mut b) = (0.0, 0.0);
         for (j, v) in f.iter().enumerate() {
             let ang = 2.0 * PI * (k * j) as f64 / n as f64;
-            a += v * ang.cos();
-            b += v * ang.sin();
+            a += v * ang.pcos();
+            b += v * ang.psin();
         }
         let (a, b) = (2.0 * a / n as f64, 2.0 * b / n as f64);
         // f ⊃ a cos kφ + b sin kφ  ⇒  f' ⊃ k(−a sin kφ + b cos kφ)
         for (j, o) in out.iter_mut().enumerate() {
             let ang = 2.0 * PI * (k * j) as f64 / n as f64;
-            *o += k as f64 * (-a * ang.sin() + b * ang.cos());
+            *o += k as f64 * (-a * ang.psin() + b * ang.pcos());
         }
     }
     out

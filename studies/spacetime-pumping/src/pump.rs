@@ -36,6 +36,7 @@
 //! at t = 0 packet n sits a distance t_n behind its emitter along its
 //! direction of travel and passes the emitter at t ≈ t_n.
 
+use numerical_relativity::pmath::Portable;
 use crate::spectral::{dft3, wavenumber, C};
 use rayon::prelude::*;
 use numerical_relativity::linear::{LinearBoundary, LinearGrid, OFF_B, OFF_E};
@@ -124,12 +125,12 @@ impl WavePacket {
     pub fn complex_e(&self, x: [f64; 3]) -> [C; 3] {
         let y = [x[0] - self.centre[0], x[1] - self.centre[1], x[2] - self.centre[2]];
         let s2 = self.sigma * self.sigma;
-        let g = self.amplitude * (-(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]) / s2).exp();
+        let g = self.amplitude * (-(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]) / s2).pexp();
         if g == 0.0 {
             return [C::default(); 3];
         }
         let phase = self.k[0] * y[0] + self.k[1] * y[1] + self.k[2] * y[2];
-        let psi = C::new(g * phase.cos(), g * phase.sin());
+        let psi = C::new(g * phase.pcos(), g * phase.psin());
         let a = [
             C::new(-2.0 * y[0] / s2, self.k[0]),
             C::new(-2.0 * y[1] / s2, self.k[1]),
@@ -162,7 +163,7 @@ impl WavePacket {
         let mperp2 = m2 - mk.norm2();
         let k = self.wavenumber();
         let s = self.sigma;
-        self.amplitude.powi(2) * (PI / 2.0).powf(1.5) * s.powi(3) * (k * k * mperp2 + 2.0 * m2 / (s * s)) / (8.0 * PI)
+        self.amplitude.powi(2) * (PI / 2.0).ppowf(1.5) * s.powi(3) * (k * k * mperp2 + 2.0 * m2 / (s * s)) / (8.0 * PI)
     }
 }
 
@@ -250,7 +251,7 @@ impl PumpProtocol {
     /// tilted by ±θ out of the plane (upwards for even j).
     fn emitter(&self, j: usize) -> ([f64; 3], [f64; 3]) {
         let phi = 2.0 * PI * j as f64 / self.emitters as f64;
-        let (rhat, phihat) = ([phi.cos(), phi.sin(), 0.0], [-phi.sin(), phi.cos(), 0.0]);
+        let (rhat, phihat) = ([phi.pcos(), phi.psin(), 0.0], [-phi.psin(), phi.pcos(), 0.0]);
         let sa = self.impact_parameter / self.ring_radius;
         let ca = (1.0 - sa * sa).sqrt();
         let up = if j % 2 == 0 { 1.0 } else { -1.0 };
@@ -267,7 +268,7 @@ impl PumpProtocol {
         assert!(self.tilt_degrees >= 0.0 && self.tilt_degrees < 90.0);
         let ca = (1.0 - (self.impact_parameter / self.ring_radius).powi(2)).sqrt();
         // path length from the emitter to the closest approach (in-plane speed cos θ)
-        let to_axis = self.ring_radius * ca / self.tilt().cos();
+        let to_axis = self.ring_radius * ca / self.tilt().pcos();
         (0..self.emitters * self.cycles)
             .map(|n| {
                 let j = n % self.emitters;
@@ -335,8 +336,8 @@ impl PumpProtocol {
     /// spin ±U sin θ/ω of the spin-locked polarisations.
     pub fn angular_momentum_z_estimate(&self) -> f64 {
         let u = self.energy();
-        let spin = u * self.tilt().sin() * self.wavelength / (2.0 * PI);
-        self.impact_parameter * u * self.tilt().cos()
+        let spin = u * self.tilt().psin() * self.wavelength / (2.0 * PI);
+        self.impact_parameter * u * self.tilt().pcos()
             + match self.polarisation {
                 Polarisation::SpinAligned => spin,
                 Polarisation::SpinAnti => -spin,
@@ -392,7 +393,7 @@ pub fn train_fields(shots: &[Shot], n: usize, h: f64) -> (Vec<[f64; 3]>, Vec<[f6
             let tau = s.focus_delay;
             let c = [w.centre[0] + d[0] * tau, w.centre[1] + d[1] * tau, w.centre[2] + d[2] * tau];
             let s2 = w.sigma * w.sigma;
-            P { c, k: w.k, m: w.pol, s2, pref: w.amplitude * (PI * s2).powf(1.5) / (h * h * h), tau }
+            P { c, k: w.k, m: w.pol, s2, pref: w.amplitude * (PI * s2).ppowf(1.5) / (h * h * h), tau }
         })
         .collect();
     let mut eh: Vec<[C; 3]> = vec![[C::default(); 3]; npts];
@@ -407,10 +408,10 @@ pub fn train_fields(shots: &[Shot], n: usize, h: f64) -> (Vec<[f64; 3]>, Vec<[f6
             if ex < -60.0 {
                 continue;
             }
-            let g = pk.pref * ex.exp();
+            let g = pk.pref * ex.pexp();
             // phase: −q·c (packet position) + q·x₀ (grid origin, all three axes) + |q|τ (back-propagation)
             let ph = -(q[0] * pk.c[0] + q[1] * pk.c[1] + q[2] * pk.c[2]) + x0 * (q[0] + q[1] + q[2]) + qn * pk.tau;
-            let psi = C::new(g * ph.cos(), g * ph.sin());
+            let psi = C::new(g * ph.pcos(), g * ph.psin());
             // i (q × m) ψ̂
             let qxm = [
                 pk.m[2].scale(q[1]).sub(pk.m[1].scale(q[2])),

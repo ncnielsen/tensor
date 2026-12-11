@@ -23,6 +23,7 @@
 //! the information comes from, which is what keeps moving-shift evolutions
 //! stable; see [`advect_upwind4`].
 
+use crate::pmath::Portable;
 /// Index pairs of the 6 stored components of a symmetric 3×3 tensor.
 pub const SYM6: [(usize, usize); 6] = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
 
@@ -93,7 +94,7 @@ pub struct Z4cPoint {
 /// ADM (γ_ij, K_ij) → Z4c, with Θ = 0 (initial data satisfying the Z4
 /// constraint Θ = 0).
 pub fn from_adm(gamma: &[f64; 6], k: &[f64; 6]) -> Z4cPoint {
-    let chi = det(gamma).powf(-1.0 / 3.0);
+    let chi = det(gamma).ppowf(-1.0 / 3.0);
     let ginv = inverse(gamma);
     let ktr: f64 = (0..3).map(|i| (0..3).map(|j| ginv[sym6(i, j)] * k[sym6(i, j)]).sum::<f64>()).sum();
     let mut gamma_t = [0.0; 6];

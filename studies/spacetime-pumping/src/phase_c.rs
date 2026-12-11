@@ -11,6 +11,7 @@
 //!   J_z on small spheres inside the ring (storage probe, gauge dependent);
 //!   the Z4 constraint variable Θ as a constraint monitor.
 
+use numerical_relativity::pmath::Portable;
 use crate::pump::PumpProtocol;
 use numerical_relativity::initial_data::solve_with_momentum;
 use numerical_relativity::psi4::{ffi_flux, Psi4Flux};
@@ -279,7 +280,7 @@ impl Recorder {
                             let chi = g.get(ix, iy, iz, numerical_relativity::z4c::Z_CHI);
                             let gamma: [f64; 6] = std::array::from_fn(|c| g.get(ix, iy, iz, numerical_relativity::z4c::Z_GT + c) / chi);
                             let (_, s_i, _, _) = numerical_relativity::maxwell::em_matter(&e, &b, &gamma);
-                            (x[0] * s_i[1] - x[1] * s_i[0]) * chi.powf(-1.5) * h * h * h
+                            (x[0] * s_i[1] - x[1] * s_i[0]) * chi.ppowf(-1.5) * h * h * h
                         } else {
                             let (sx, sy) = (e[1] * b[2] - e[2] * b[1], e[2] * b[0] - e[0] * b[2]);
                             (x[0] * sy - x[1] * sx) * h * h * h / (4.0 * std::f64::consts::PI)
@@ -322,7 +323,7 @@ impl Recorder {
                 .enumerate()
                 .map(|(j, row)| {
                     let x = if j <= start { 0.0 } else { (j - start) as f64 / (len - 1 - start).max(1) as f64 };
-                    let f = 0.5 * (1.0 + (std::f64::consts::PI * x.min(1.0)).cos());
+                    let f = 0.5 * (1.0 + (std::f64::consts::PI * x.min(1.0)).pcos());
                     row.iter().map(|v| [v[0] * f, v[1] * f]).collect()
                 })
                 .collect()

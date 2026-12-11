@@ -38,6 +38,7 @@
 //! With 2nd-order stencils the reflected amplitude of a test pulse was ~10×
 //! larger at the same resolution (see `outgoing_pulse_leaves_the_box`).
 
+use crate::pmath::Portable;
 use rayon::prelude::*;
 
 /// One field to which the radiative condition is applied.
@@ -198,7 +199,7 @@ pub fn sommerfeld_rhs_newrad(
                     for f in fields {
                         let (s_int, r_int) = somm(jx, jy, jz, f);
                         let k = rhs_ro[((jx * n + jy) * n + jz) * stride + f.offset] - s_int;
-                        out.push(k * (r_int / r).powf(power));
+                        out.push(k * (r_int / r).ppowf(power));
                     }
                 }
             }

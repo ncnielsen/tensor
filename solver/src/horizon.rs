@@ -16,6 +16,7 @@
 //! central differences. Results: the area A, the irreducible mass √(A/16π), and the mean
 //! coordinate radius.
 
+use crate::pmath::Portable;
 use crate::sphere::{axis_stencil, gauss_legendre, ylm};
 use crate::z4c_grid::Z4cGrid;
 
@@ -110,13 +111,13 @@ const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 /// The expansion Θ at the surface point in direction (θ, φ).
 fn expansion(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, theta: f64, phi: f64) -> Option<f64> {
     let r = shape(coef, l_max, theta, phi);
-    let nv = [theta.sin() * phi.cos(), theta.sin() * phi.sin(), theta.cos()];
+    let nv = [theta.psin() * phi.pcos(), theta.psin() * phi.psin(), theta.pcos()];
     let x = [centre[0] + r * nv[0], centre[1] + r * nv[1], centre[2] + r * nv[2]];
     let fval = |y: [f64; 3]| {
         let d = [y[0] - centre[0], y[1] - centre[1], y[2] - centre[2]];
         let rr = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-        let th = (d[2] / rr).clamp(-1.0, 1.0).acos();
-        let ph = d[1].atan2(d[0]);
+        let th = (d[2] / rr).clamp(-1.0, 1.0).pacos();
+        let ph = d[1].patan2(d[0]);
         rr - shape(coef, l_max, th, ph)
     };
     let del = 1e-4 * r.max(1e-3);
@@ -187,12 +188,12 @@ fn area(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, n_theta: usiz
     let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
     let pos = |th: f64, ph: f64| {
         let r = shape(coef, l_max, th, ph);
-        [centre[0] + r * th.sin() * ph.cos(), centre[1] + r * th.sin() * ph.sin(), centre[2] + r * th.cos()]
+        [centre[0] + r * th.psin() * ph.pcos(), centre[1] + r * th.psin() * ph.psin(), centre[2] + r * th.pcos()]
     };
     let (mut a, mut rsum, mut wsum) = (0.0, 0.0, 0.0);
     let d = 1e-5;
     for (k, &ct) in mu.iter().enumerate() {
-        let th = ct.acos();
+        let th = ct.pacos();
         for j in 0..n_phi {
             let ph = j as f64 * dphi;
             let x = pos(th, ph);
@@ -210,7 +211,7 @@ fn area(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, n_theta: usiz
             };
             let det = q(&et, &et) * q(&ep, &ep) - q(&et, &ep).powi(2);
             // dθ = dμ / sin θ
-            a += det.sqrt() / th.sin() * w[k] * dphi;
+            a += det.sqrt() / th.psin() * w[k] * dphi;
             rsum += shape(coef, l_max, th, ph) * w[k] * dphi;
             wsum += w[k] * dphi;
         }
@@ -228,7 +229,7 @@ pub fn find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings)
     let (mu, w) = gauss_legendre(s.n_theta);
     let n_phi = 2 * s.n_theta;
     let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
-    let nodes: Vec<(f64, f64, f64)> = mu.iter().zip(&w).flat_map(|(&ct, &wk)| (0..n_phi).map(move |j| (ct.acos(), j as f64 * dphi, wk * dphi))).collect();
+    let nodes: Vec<(f64, f64, f64)> = mu.iter().zip(&w).flat_map(|(&ct, &wk)| (0..n_phi).map(move |j| (ct.pacos(), j as f64 * dphi, wk * dphi))).collect();
     let mut max_theta = f64::INFINITY;
     for it in 1..=s.max_iter {
         let vals: Option<Vec<f64>> = nodes.iter().map(|&(th, ph, _)| expansion(g, centre, &coef, s.l_max, th, ph)).collect();
