@@ -1,5 +1,10 @@
 # Run-file reference
 
+> **Two formats.** Format 2 describes any evolution the package can do (grids and refinement
+> levels, black holes, observers, one HDF5 output file). It is on the main branch, not yet in a
+> release; see [Format 2](#format-2-in-development) below. Format 1, described first, is the
+> spacetime-pumping study's format and is what version 0.1 runs.
+
 A run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
 times are in the same unit L (for example, L = 1 m). Defaults are the baseline protocol of
 the study.
@@ -79,3 +84,60 @@ nr-run convert old.run      # writes old.toml
 ```
 
 The conversion is lossless: both files give the same configuration.
+
+## Format 2 (in development)
+
+```toml
+format = 2
+
+[grid]
+spacing = 0.5            # coarsest spacing
+points = 49              # per side; n ≡ 1 (mod 4) when levels > 1
+levels = 3               # nested boxes, spacing halved each
+centre = [0.0, 0.0, 0.0] # all levels are centred here
+boundary = "radiative"   # or "periodic" (one level only)
+
+[initial_data]
+kind = "punctures"       # "flat" or "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.0625, 0.0625, 1.0]   # not on a grid point of any level
+momentum = [0.0, 0.0, 0.0]         # non-zero momentum or spin: Bowen–York data
+spin = [0.0, 0.0, 0.0]
+
+[gauge]
+lapse = "1+log"          # "1+log", "harmonic", "frozen"
+shift = "gamma-driver"   # "gamma-driver", "harmonic", "frozen"
+eta = 2.0
+kappa1 = 0.02
+initial_lapse = "pre-collapsed"    # or "one"
+
+[evolution]
+t_end = 40.0
+courant = 0.25           # dt = courant × spacing (coarsest level)
+dissipation = 0.1
+
+[[observe]]
+kind = "horizon"
+every = 1.0
+puncture = 1             # search around puncture 1 (tracked); or omit for the grid centre
+r0 = 0.55                # start radius / 1.3
+```
+
+| Observer | Keys (defaults) | Columns |
+|---|---|---|
+| `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms |
+| `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
+| `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6) | t, M_irr, mean_radius, residual |
+| `track` | — | t, x, y, z of each puncture (moved along −β) |
+| `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
+
+`levels` and `observe.level` count from 1 (the coarsest). `nr-run check` refuses a file whose
+horizon search cannot fit its level, or a puncture on a grid point.
+
+**Output:** one HDF5 file, `<name>.h5`:
+- root attributes: format, version, git commit, the run file, the result;
+- one group per observer, with one dataset per column.
+
+It is rewritten every five minutes and at the end. For now format 2 runs on the CPU, and a
+stopped run starts again (no checkpoints yet).

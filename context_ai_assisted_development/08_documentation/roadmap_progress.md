@@ -141,6 +141,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       data, punctures refused on grid points, observers constraints/adm/horizon/track/psi4, one HDF5 file
       (rewritten every 5 min and at the end). Horizon searches that cannot fit are refused by `check`.
       Format-1 output byte-identical. Not yet: GPU, checkpoints, the pumping study as a format-2 kind (6x-d).
+- [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
+      linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
+      release code.
 - [ ] 6x. `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
       general run file (grid or refinement levels, initial data: analytic, Brill–Lindquist, Bowen–York,
       matter; gauge; observers: constraints, ADM, Ψ₄ spheres, horizons; checkpoints), with the pump as one
