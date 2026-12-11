@@ -279,10 +279,13 @@ the guide were compiled against the 0.1.0 API; recompile them when the API chang
 Zenodo: `.zenodo.json` is in the repo; the DOI needs the user to enable the repository once at
 zenodo.org (GitHub login), after which each GitHub *release* gets a DOI.
 
-## Website: Results versus Progress (since 11 Dec 2026)
+## Website structure (since 11 Dec 2026)
 
-The study has five parts: Goal, Science, Plan, **Results** (`results.html`), Progress.
-- **Results** holds only the current main findings: the answer so far, a verdict per hypothesis, the findings with their evidence, and what is still being checked.
-- **Progress** is the dated log.
-
-When a run changes a finding, update Results (and its date) as well as adding the dated entry to Progress.
+Navigation: Home · Package (`software.html`) · Docs (`docs/`, built from `docs/guide` by `site_build.py`) ·
+Verification (`verification.html`) · Studies (`studies.html`) · Roadmap (`roadmap.html`) · About.
+- **Study pages:** in `studies/<name>/` (study 1: `studies/spacetime-pumping/{goal,science,plan,results,progress}.html`);
+  the old top-level addresses and `programme.html` are redirects, so never edit those. **Results** holds the
+  current main findings, **Progress** the dated log, newest first. When a run changes a finding, update both.
+- **Verification:** update when tests or benchmarks change.
+- **Roadmap:** update its status column with `roadmap_progress.md`.
+- **Before deploying:** run the link check (every href/src resolves; it was 0 problems in 34 pages on 11 Dec).
