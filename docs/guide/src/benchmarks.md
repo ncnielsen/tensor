@@ -40,7 +40,6 @@ Neither is run until the code can run it as specified.
 
 ## Results
 
-The full matrix is three configurations × four tests × ρ = 1, 2, 4, to t = 1000. It is run by
-`benchmarks/runs/testbeds/run_all.sh` and summarised by `benchmarks/tools/testbeds.py`. The
-results, with a comparison against the published Z4c results, are recorded in the repository
-(`benchmarks/`) and will be summarised here when the matrix is complete.
+The results, compared with the published Z4c results, are on
+[Verification](https://numericalsolution.com/verification.html#benchmarks). The full matrix is run by
+`benchmarks/runs/testbeds/run_all.sh` and summarised by `benchmarks/tools/testbeds.py`.

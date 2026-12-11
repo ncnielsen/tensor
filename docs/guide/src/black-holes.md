@@ -1,8 +1,7 @@
 # Black holes and mesh refinement
 
-> **Status: in development** (version 0.2, on `main`, not yet on crates.io). The pieces below are
-> tested individually, and the first black-hole evolutions are running. The interfaces may
-> still change.
+> **Not yet in a release.** These features are on the main branch; their status is on the
+> [Roadmap](https://numericalsolution.com/roadmap.html). The interfaces may still change.
 
 ## Initial data: punctures
 
