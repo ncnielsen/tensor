@@ -400,3 +400,46 @@ Decisions (user, 11 Dec 2026):
    centred boxes in 0.2, with the format shaped so that following is additive (an optional
    `follow` on a `[[grid.box]]` table), added with multi-box levels (one box per puncture), which
    binaries need anyway. **Decided (user, 11 Dec 2026): as recommended.**
+
+**HDF5 (checked 11 Dec 2026):** `hdf5-metno` with the `static` feature compiles the C library from source
+(needs CMake and a C compiler; no MPI in static mode). `hdf5-pure` is pure Rust (MIT, no C, no build
+script), writes datasets, groups, attributes and compression, and claims interoperability with h5py and
+the C library. Recommendation: `hdf5-pure`, with a test that reads our files with h5py, and the version
+pinned (it is young and changes fast). To confirm with the user.
+
+## 11. Fluids: a flux-conservative matter interface (proposal for roadmap 5b, for the user's review)
+
+The `Matter` trait is pointwise: each point gets its fields and their centred first derivatives. That
+suits smooth fields (Maxwell, scalar fields). A fluid forms shocks, and the established method
+(high-resolution shock capturing in the Valencia formulation) needs values at cell faces: states
+reconstructed from neighbouring points, a Riemann solver at each face, and flux differences. That
+cannot be expressed pointwise, so fluids get a second interface. Gravity still sees them only through
+their stress-energy, so the coupling to Z4c is unchanged.
+
+**Split of responsibilities.** The package owns the numerics; a model provides only the physics.
+
+| Package (all models) | Model (`ConservativeMatter` trait) |
+|---|---|
+| Reconstruction to cell faces (PLM with MC limiter first; PPM and WENO5 later) | Conserved ↔ primitive variables (con2prim) with an atmosphere/floor policy |
+| Metric at faces (4th-order interpolation) | Flux vector in direction i, given primitives and metric |
+| Riemann solver (HLLE first) and flux differencing into the right-hand side | Characteristic speeds (λ₋, λ₊) in direction i |
+| Source terms evaluated at points, added to the right-hand side | Geometric source terms (need metric derivatives) |
+| No Kreiss–Oliger dissipation on these fields | Stress-energy ρ, S_i, S_ij, S for Z4c (as `Matter`) |
+| CPU and GPU kernels (same order of operations, bit for bit) | CUDA device functions with fixed names, as for `GpuMatter` |
+
+**First model: the perfect fluid** (Valencia: D, S_i, τ; primitives ρ₀, v^i, ε, p), with an
+equation-of-state trait: Γ-law and polytrope first, tabulated later.
+
+**Tests, in order:**
+1. Special-relativistic shock tubes on flat space (Martí & Müller problems, exact solutions): order 1 at
+   the shock, order 2 in smooth parts.
+2. A TOV star on a fixed spacetime (Cowling): stays in equilibrium; radial oscillation frequencies vs
+   published values.
+3. A TOV star with the full Einstein equations: equilibrium and frequencies again; mass conserved.
+4. Later: migration of an unstable star; magnetohydrodynamics (ideal GRMHD, divergence cleaning or
+   constrained transport) as a separate step.
+
+**Open questions for the user:**
+1. Reconstruction: start with PLM (robust, 2nd order) and add PPM/WENO5 later, or start higher-order?
+2. Equation of state for the first release with fluids: Γ-law and polytrope only?
+3. Release: fluids in 0.3 (after 0.2 with black holes and run files), or later?
