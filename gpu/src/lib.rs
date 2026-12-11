@@ -1881,6 +1881,8 @@ mod z4c_tests {
             ("1+log, Gamma-driver", Z4cParams::default(), 0.1),
             ("harmonic, frozen shift", Z4cParams { kappa2: 0.3, harmonic: true, evolve_shift: false, ..Z4cParams::default() }, 0.0),
             ("frozen lapse", Z4cParams { evolve_lapse: false, ..Z4cParams::default() }, 0.2),
+            ("harmonic lapse and shift", Z4cParams { harmonic: true, harmonic_shift: true, ..Z4cParams::default() }, 0.1),
+            ("Gamma driver 1/α²", Z4cParams { driver_alpha2: true, ..Z4cParams::default() }, 0.1),
         ];
         for (name, p, eps) in variants {
             let cpu = g.rhs(&p, eps);
@@ -1890,6 +1892,20 @@ mod z4c_tests {
             println!("GP3 Z4c rhs ({name}), n = {n}: max |Δ| = {diff:.2e} (scale {scale:.2e}), {ndiff} values differ");
             assert!(diff <= 1e-13 * scale, "{name}: GPU and CPU differ by {diff:.2e}");
         }
+        // the χ floor (punctures): a state with χ below CHI_FLOOR at some points
+        let mut gf = test_grid(n, h);
+        let st = gf.raw().len() / (n * n * n);
+        for p in (0..n * n * n).step_by(97) {
+            gf.raw_mut()[p * st + numerical_relativity::z4c::Z_CHI] = 1e-9;
+        }
+        let mut gzf = GpuZ4c::new(n, h, Z4C_FIELDS, gf.raw()).unwrap();
+        let p = Z4cParams::default();
+        let cpu = gf.rhs(&p, 0.1);
+        gzf.rhs_interior(&p, 0.1).unwrap();
+        let gpu = gzf.download_rhs().unwrap();
+        let (diff, scale, ndiff) = compare(n, &cpu, &gpu);
+        println!("GP3 Z4c rhs (χ below the floor at some points), n = {n}: max |Δ| = {diff:.2e} (scale {scale:.2e}), {ndiff} values differ");
+        assert!(diff <= 1e-13 * scale, "χ floor: GPU and CPU differ by {diff:.2e}");
     }
 
     /// GP5: Einstein–Maxwell with the boundary band: the full right-hand side
