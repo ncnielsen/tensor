@@ -96,6 +96,10 @@ d = c.setdefault("derp", {})
 s = d.setdefault("server", {})
 s.update({"enabled": True, "region_id": 999, "region_code": "nr", "region_name": "Numerical Solution relay",
           "stun_listen_addr": f"0.0.0.0:{port}", "automatically_add_embedded_derp_region": True})
+# the example config carries documentation addresses (198.51.100.1, 2001:db8::1) for the relay: remove them,
+# so the relay is reached through the server's name (whose address the DNS updater keeps current)
+s.pop("ipv4", None)
+s.pop("ipv6", None)
 d["urls"] = []          # no third-party relays
 d["paths"] = []
 dns = c.setdefault("dns", {})
@@ -108,8 +112,13 @@ EOF
 headscale configtest 2>&1 | tail -3 || true
 systemctl enable headscale >/dev/null 2>&1
 systemctl restart headscale
-sleep 3
-systemctl is-active headscale
+for _ in $(seq 20); do [ "$(systemctl is-active headscale)" = active ] && break; sleep 1; done
+if [ "$(systemctl is-active headscale)" != active ]; then
+    echo "Headscale does not start; its log:"
+    journalctl -u headscale -n 20 --no-pager
+    exit 1
+fi
+echo "headscale active"
 headscale users list -o json 2>/dev/null | grep -q '"name": *"nr"' || headscale users create nr
 
 step "This machine as a member (WireGuard on UDP $WG_PORT)"
