@@ -69,7 +69,13 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       Queued: κ₁ = 0 (`run_nodamp.sh`).*
       *κ₁ = 0 result (11 Dec): no cure either; the lapse collapses by t = 300 (σ = 0.02 and 0.1). With Cao & Hilditch's
       exact gauge and damping the failure remains, so the remaining suspect is dissipation strength (Daverio et al.
-      use σ = 1, which made CCZ4 pass in the specified gauge): queued with σ = 1, Z4c and CCZ4.**
+      use σ = 1, which made CCZ4 pass in the specified gauge): queued with σ = 1, Z4c and CCZ4.*
+      *σ = 1 result (11 Dec): the constraint blow-up is gone (H∞ ≈ 4–6e-4 to t = 1000, Z4c and CCZ4; with σ = 0.02 it
+      grew to 0.007/0.11/0.73), but the lapse still collapses uniformly (α → 0 by t ≈ 500–1000) with the constraints
+      small: a slicing effect of 1+log on this spacetime, not a failure of the evolution. Cao & Hilditch report "no
+      blow-up", which matches; whether their lapse collapses too needs their figures. The error measure (against the
+      harmonic-gauge solution) does not apply in the puncture gauge. Also: damped Z4c with σ = 1 in the SPECIFIED
+      gauge reaches t = 1000 at ρ = 2 with α in [0.97, 1.08], error 0.10 (Daverio et al.: Z4c-d crashes).**
 - [x] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
       *Done on the Verification page: agreement except the puncture-gauge A = 0.1 gauge wave (open problem).*
       References gathered (11 Dec):
@@ -262,6 +268,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 20:16: 1f with σ = 1: no constraint blow-up; uniform lapse collapse remains (slicing effect).
 - 11 Dec 2026, 20:08: nr-farm: priorities, dependencies, cancel, retry.
 - 11 Dec 2026, 19:52: 3y-3 nr-farm first version (push model; local end-to-end test).
 - 11 Dec 2026, 19:33: 1g CCZ4/Z4cc on the GPU, bit for bit with the CPU (GP3, RTX 4090 under Windows).
