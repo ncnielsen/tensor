@@ -1,0 +1,14 @@
+{
+  "_about": "Single source for the table of supported GPUs (rendered on the website's Package page). status: tested = the GP tests pass on this device (bit for bit against the CPU); expected = should work by the backend's requirements, not yet run; planned = backend in development; no = not supported, with the reason. Update 'tested' rows only from an actual run of `cargo test -p numerical-relativity-gpu`.",
+  "devices": [
+    {"vendor": "NVIDIA", "devices": "GeForce RTX 4090 (Ada, sm_89)", "backend": "CUDA", "os": "Ubuntu 26.04", "status": "tested", "note": "All GP tests, 11 Dec 2026; the study's production machine"},
+    {"vendor": "NVIDIA", "devices": "Other GeForce/RTX, Quadro/RTX A-series, compute capability 5.0 to 12.x (Maxwell to Blackwell)", "backend": "CUDA", "os": "Linux", "status": "expected", "note": "Needs a driver for CUDA 12.4 or later; kernels are compiled for the card at start-up"},
+    {"vendor": "NVIDIA", "devices": "Data-centre: V100, A100, H100, H200, B200", "backend": "CUDA", "os": "Linux", "status": "expected", "note": "Fast f64 (half the f32 rate or better): the best choice for large runs"},
+    {"vendor": "NVIDIA", "devices": "Any of the above", "backend": "CUDA", "os": "Windows", "status": "expected", "note": "Not tried; the crates are platform-independent"},
+    {"vendor": "AMD", "devices": "Radeon RX 9070 XT (RDNA4, gfx1201)", "backend": "HIP (ROCm)", "os": "Ubuntu 26.04", "status": "planned", "note": "Test machine available; first AMD test (ROCm from the Ubuntu archive)"},
+    {"vendor": "AMD", "devices": "Radeon RX 9000 and 7000 series, Radeon PRO W7000 (RDNA3/4)", "backend": "HIP (ROCm)", "os": "Linux", "status": "planned", "note": "Cards on ROCm's support list"},
+    {"vendor": "AMD", "devices": "Instinct MI200, MI300 (CDNA)", "backend": "HIP (ROCm)", "os": "Linux", "status": "planned", "note": "Fast f64; the GPUs of LUMI and Frontier"},
+    {"vendor": "Apple", "devices": "M-series", "backend": "none", "os": "macOS", "status": "no", "note": "Apple GPUs have no f64; the code runs on the processor"},
+    {"vendor": "Intel", "devices": "Arc, Data Center GPU Max", "backend": "none", "os": "", "status": "no", "note": "No backend; Arc lacks native f64"}
+  ]
+}

@@ -138,6 +138,16 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 3c. Refinement in nr-run run files; Ψ₄ extraction on a coarse level.
 - [ ] 3d. Adaptive refinement: regrid by a truncation-error or curvature criterion, box clustering.
 
+## 3x. AMD GPUs (HIP) — in progress (user decision 11 Dec: added next to CUDA, not replacing it)
+- [ ] 3x-a. Device layer in the GPU crate (allocate, copy, compile, launch, synchronise); CUDA behind it,
+      bit-for-bit unchanged (GP tests on iconia).
+- [ ] 3x-b. HIP implementation: runtime + hipRTC loaded at run time (the crate still builds without ROCm);
+      the same `.cu` kernels (no warp intrinsics, shared memory or atomics), `-ffp-contract=off` as fmad = false.
+- [ ] 3x-c. First AMD test: Radeon RX 9070 XT (gfx1201), Ubuntu 26.04, ROCm from the Ubuntu archive; a one-script
+      test (`gpu/test_on_amd.sh`). Fallback if hipRTC fails: kernels compiled ahead of time with hipcc.
+- [ ] 3x-d. Device table (`gpu/devices.json`, rendered on the Package page) updated from the run: done for the
+      table itself 11 Dec; rows move to "tested" only from an actual run.
+
 ## 4. Several GPUs — later
 - [ ] 4a. Domain decomposition of one level across GPUs in one machine (slabs with halos, as the
       out-of-core code already streams slabs); bit-for-bit equal to one GPU.
@@ -193,6 +203,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 15:59: AMD GPUs (3x) added to the roadmap; device table `gpu/devices.json` on the Package page.
 - 11 Dec 2026, 15:28: 1f: driver coefficient 1 does not cure the lapse collapse; κ₁ = 0 runs queued.
 - 11 Dec 2026, 15:04: iconia stopped (15:00, late) and powered off after copying the results. GPU checks of main on
   the free card: 13 pass, 1 ignored; GP3 bitwise for harmonic lapse and shift, Gamma driver coefficient 1, χ below
