@@ -1,0 +1,67 @@
+# Distributed computing on commodity hardware (design note, 11 Dec 2026)
+
+The broader plan on the website: numerical relativity on commodity hardware. This note fixes how
+machines in different homes cooperate. Roadmap section 3y.
+
+## Decisions (user, 11 Dec 2026)
+
+- Machines in different locations are connected by a **self-hosted Headscale** coordination server
+  with WireGuard tunnels (the open-source client pointed at our server; no third-party account).
+- Access between machines is **SSH with keys only** (no password login, no SSH through the VPN
+  software itself).
+- A design is agreed before implementation; this note is that design.
+
+## The constraint that shapes everything
+
+One run cannot usefully be split across the internet. The evolution exchanges ghost layers between
+neighbouring grid pieces at every Runge–Kutta stage: for a production grid (n = 339, 28 fields) about
+75 MB per face per stage, against 0.05–0.5 s of computation per stage on one RTX 4090. Over a
+100 Mbit/s home connection one exchange takes about 6 s. Splitting one run belongs inside a machine
+(several GPUs over PCIe), possibly on a fast LAN, never over the internet.
+
+What fits the internet are **many independent runs**: the studies are ladders of strengths,
+protocols and resolutions, dozens of separate runs.
+
+## Tier 1: the run farm (internet, heterogeneous) — first
+
+- **Unit of work:** one run file, with the code version (git commit) and its outputs.
+- **Coordinator** (`nr-farm`): the queue with priorities, dependencies (a run's linear partner first)
+  and estimated cost.
+- **Workers** (`nr-farm worker`): report capabilities (CUDA / HIP / CPU, memory, speed from a short
+  benchmark), pull a matching job, build the pinned commit, run it, upload results and provenance.
+- **Checkpoint migration:** a worker that has to stop hands its checkpoint back; another resumes it.
+- **Verification by duplicates:** now and then the same segment of a job runs on two different
+  workers and must give identical bits. Prerequisite: everything that feeds the evolved state uses a
+  portable maths library (the pure-Rust `libm` crate) instead of the platform's `sin`/`exp`, which
+  differ between operating systems (seen 11 Dec: Windows vs Linux).
+- **Etiquette per machine:** priority, cores (e.g. only the CPU half a game does not use), time
+  windows, pause when the owner needs the machine.
+- **Transport:** WireGuard tunnels from Headscale; jobs and results over SSH (keys only); results
+  stored by content hash.
+
+## Tier 2: one run on several devices (one machine or a LAN) — later
+
+Slab domain decomposition with halo exchange (roadmap 4a): several GPUs in one machine first, then a
+GPU + CPU mix in one machine with slab sizes from measured throughput, then a fast LAN if the numbers
+justify it.
+
+## Steps
+
+1. **Connectivity.** Headscale on a host every machine can reach (see "Open"); the client on the
+   laptop, the RTX 4090 machine (Ubuntu) and the RX 9070 XT test machine; SSH keys only. First use: the
+   AMD test run remotely.
+2. **Portable maths** in initial data, and a cross-machine bit-identity test (Linux / Windows,
+   NVIDIA / AMD, CPU).
+3. **`nr-farm` minimal:** coordinator, pull workers, run files as jobs, results upload; first real
+   test: the study's queue.
+4. Checkpoint migration, capability matching, etiquette rules.
+5. Verification by duplicates; a website section on verified commodity computing.
+6. Tier 2 (with roadmap 4a).
+
+## Open
+
+- **Where Headscale runs.** It must be reachable from both homes and from the laptop anywhere:
+  a small cloud server with a fixed address and a name under the project's domain, or a home machine
+  with a router port forward (needs a public IPv4 address, not carrier-grade NAT, and dynamic DNS).
+- Relay servers (when two machines cannot reach each other directly): Headscale's built-in relay on
+  the same host, so no third-party relay is needed.

@@ -162,6 +162,16 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 3x-d. Device table (`gpu/devices.json`, rendered on the Package page) updated from the run: done for the
       table itself 11 Dec; rows move to "tested" only from an actual run.
 
+## 3y. Distributed computing on commodity hardware — planned (user decision 11 Dec: Headscale, SSH keys only)
+Design: `02_design/distributed_compute.md`. Tier 1 (internet): a run farm of independent runs on heterogeneous
+machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Never one run across the internet.
+- [ ] 3y-1. Connectivity: self-hosted Headscale; laptop, RTX 4090 machine (Ubuntu), RX 9070 XT test machine; SSH keys only.
+- [ ] 3y-2. Portable maths (libm) in initial data; cross-machine bit-identity test.
+- [ ] 3y-3. `nr-farm` minimal: coordinator, pull workers, run files as jobs, results upload.
+- [ ] 3y-4. Checkpoint migration, capability matching, per-machine etiquette.
+- [ ] 3y-5. Verification by duplicate segments on different machines.
+- [ ] 3y-6. Tier 2: one run across devices in one machine / LAN (with 4a).
+
 ## 4. Several GPUs — later
 - [ ] 4a. Domain decomposition of one level across GPUs in one machine (slabs with halos, as the
       out-of-core code already streams slabs); bit-for-bit equal to one GPU.
@@ -222,6 +232,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 17:58: 3y distributed computing planned (design note; Headscale, SSH keys only).
 - 11 Dec 2026, 17:51: 1g CCZ4/Z4cc implemented on the CPU; agrees with Z4c to round-off where the Z4 constraints hold.
 - 11 Dec 2026, 17:41: 1g CCZ4 option planned (design note from the paper's LaTeX source); gauge-wave growth-rate scan started.
 - 11 Dec 2026, 17:03: 5b-2 full coupling (fluid stress-energy into Z4c); coupled TOV star in equilibrium.
