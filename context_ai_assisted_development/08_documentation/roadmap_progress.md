@@ -139,8 +139,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 3d. Adaptive refinement: regrid by a truncation-error or curvature criterion, box clustering.
 
 ## 3x. AMD GPUs (HIP) — in progress (user decision 11 Dec: added next to CUDA, not replacing it)
-- [ ] 3x-a. Device layer in the GPU crate (allocate, copy, compile, launch, synchronise); CUDA behind it,
+- [x] 3x-a. Device layer in the GPU crate (allocate, copy, compile, launch, synchronise); CUDA behind it,
       bit-for-bit unchanged (GP tests on iconia).
+      *Verified 11 Dec on the RTX 4090 under Windows 11 (main branch, gpu/test_on_windows.ps1): 13 pass, every
+      bit-for-bit comparison 0 values differ; GP8 image/Weyl tolerance cases as on Linux (pow in the linear code).*
 - [ ] 3x-b. HIP implementation: runtime + hipRTC loaded at run time (the crate still builds without ROCm);
       the same `.cu` kernels (no warp intrinsics, shared memory or atomics), `-ffp-contract=off` as fmad = false.
       *Written 11 Dec (`gpu/src/hip.rs`, `--features hip`; libloading for libamdhip64/libhiprtc): the subset of the
@@ -207,6 +209,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 16:44: CUDA on Windows 11 tested on iconia (all GP tests); device layer 3x-a verified; device table updated.
 - 11 Dec 2026, 16:14: 3x-b HIP backend written (compiles, untested on hardware); gpu/test_on_amd.sh; NR_REQUIRE_GPU.
 - 11 Dec 2026, 15:59: AMD GPUs (3x) added to the roadmap; device table `gpu/devices.json` on the Package page.
 - 11 Dec 2026, 15:28: 1f: driver coefficient 1 does not cure the lapse collapse; κ₁ = 0 runs queued.
