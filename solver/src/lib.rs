@@ -51,5 +51,6 @@ pub mod psi4;
 pub mod radiation;
 pub mod simulation;
 pub mod sphere;
+pub mod testbeds;
 pub mod z4c;
 pub mod z4c_grid;

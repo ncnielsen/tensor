@@ -27,10 +27,16 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       (H, M in L∞ and RMS over the whole box, 4th order on warped flat space: 3.85/3.92).
       A channel (nx×3×3) and a line (nx×1×1) equal the cube's line bit for bit, so the runner uses nx×1×1.
       Gate: 162 tests pass; a pump run (nonlinear + linear, Komar on) is byte-identical before/after.*
-- [ ] 1b. Benchmark runner (`nr-run bench <test>` or a `benchmarks` module): robust stability
-      (noise ±1e-10/ρ², dt = dx/2), linear wave (A = 1e-8, dt = dx/4), gauge wave
-      (A = 0.01, 0.1, harmonic slicing, dt = dx/4), shifted gauge wave, polarized Gowdy
-      (collapsing, expanding); CSV output of the requested norms per crossing time.
+- [x] 1b. Benchmark runner. *Done 11 Dec: `numerical_relativity::testbeds` and `nr-run testbed TEST
+      [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko σ] [--kappa1 κ] [--gauge specified|puncture]`:
+      robust stability, linear wave, gauge wave A = 0.01 / 0.1, as specified (exact data checked;
+      4th-order convergence on short runs, the linear wave down to round-off). `--gauge puncture`
+      reproduces the Cao & Hilditch (PRD 85, 124032, 2012) Z4c setup (1+log, Gamma driver η = 2;
+      our driver has ¾ where theirs has 1/α²). Not run, because not yet possible as specified:
+      shifted gauge wave (needs a harmonic shift), Gowdy (expanding needs a prescribed lapse).
+      First trial: gauge wave A = 0.1, specified gauge, crashes at t ≈ 30 (σ = 0) / 60–70
+      (σ = 0.1) at every ρ, i.e. a continuum growing mode, as Cao & Hilditch report for the
+      harmonic lapse; A = 0.01 runs cleanly to t = 200.*
 - [ ] 1c. Run all at ρ = 1, 2, 4 to T = 1000 (CPU; 1D channels are cheap); convergence factors.
 - [ ] 1d. Compare with the published results (qualitatively where only plots exist; cite the figure).
 - [ ] 1e. Guide chapter "Standard benchmarks", website roadmap pill, plan PDF, release notes.
@@ -51,5 +57,6 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 ## 5. More matter — later (scalar field built in, fluids, MHD)
 
 ## Log
+- 11 Dec 2026, 04:00: 1b done (testbed runner, nr-run testbed, puncture-gauge option).
 - 11 Dec 2026, 03:10: 1a done (rectangular periodic boxes, whole-box constraint monitor).
 - 11 Dec 2026: log started; specification of the AwA tests checked against the 2004 paper.
