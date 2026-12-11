@@ -212,7 +212,12 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *First version 11 Dec (`farm/`, binary `nr-farm`): push model over SSH (or local), job = commit + build +
       command + inputs, results = the job folder; per-worker slots, nice, CPU list, environment; add / status /
       dispatch / collect / run. End-to-end test with a local worker (inputs, environment, slots, failure, results).
-      Next: the GPU machine and the AMD machine as SSH workers once they are in the network; Windows workers.*
+      Next: the GPU machine and the AMD machine as SSH workers once they are in the network.
+      Windows workers done 11 Dec: PowerShell over SSH (encoded commands), transfers with Windows' tar, jobs started
+      through WMI (they outlive the SSH session), build and job at Idle priority with a CPU mask (inherited by what
+      they start). Tested on the GPU machine's Windows side: input, environment, Idle + mask 0x000F0000, a failing
+      job (exit 3), shipped code. Two fixes on the way: PowerShell loses Start-Process exit codes unless the handle
+      is read; progress messages on stderr.*
 - [ ] 3y-4. Checkpoint migration, capability matching, per-machine etiquette.
       *Part done 11 Dec: priorities, dependencies (`after`), cancel and retry in nr-farm; tested end to end. Capability
       matching by kind and per-machine etiquette (nice, CPU list, environment) are in the first version. Open:
@@ -280,6 +285,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 11 Dec 2026, 21:01: nr-farm Windows workers, tested on the GPU machine's Windows side.
 - 11 Dec 2026, 20:42: 3y-2 portable maths tried (checksums identical Linux/Windows) and dropped by user decision.
 - 11 Dec 2026, 20:30: 2e first head-on run (E_rad 9.1e-4 M at R = 10); common-horizon failure diagnosed (unstable flow for l ≳ 3).
 - 11 Dec 2026, 20:16: 1f with σ = 1: no constraint blow-up; uniform lapse collapse remains (slicing effect).

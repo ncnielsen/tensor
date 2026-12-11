@@ -157,7 +157,7 @@ fn on(w: &Worker, script: &str, stdin_extra: Option<&[u8]>) -> Result<String, St
     if w.windows {
         let alias = w.ssh.as_deref().ok_or("a Windows worker needs `ssh`")?;
         let out = Command::new("ssh")
-            .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", alias, "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand", &ps_encode(script)])
+            .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", alias, "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand", &ps_encode(&format!("$ProgressPreference = 'SilentlyContinue'\n{script}"))])
             .output()
             .map_err(|e| e.to_string())?;
         if !out.status.success() {
@@ -357,7 +357,7 @@ fn start_windows(w: &Worker, job: &Job, jdir: &str) -> Result<(), String> {
     let idle = w.nice.is_some();
     let mask = w.affinity.clone().unwrap_or_default();
     let polite = format!(
-        "function Run-Polite($file, $log) {{\n  $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',$file -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')\n  {prio}\n  {aff}\n  $p.WaitForExit()\n  return $p.ExitCode\n}}\n",
+        "function Run-Polite($file, $log) {{\n  $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',$file -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')\n  $null = $p.Handle  # without this the exit code is lost\n  {prio}\n  {aff}\n  $p.WaitForExit()\n  return $p.ExitCode\n}}\n",
         prio = if idle { "try { $p.PriorityClass = 'Idle' } catch {}" } else { "" },
         aff = if mask.is_empty() { String::new() } else { format!("try {{ $p.ProcessorAffinity = [IntPtr][int64]{mask} }} catch {{}}") },
     );
