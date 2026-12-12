@@ -9,6 +9,10 @@
 # the server's A record and its _acme-challenge record. Ports: TCP 3478 Headscale + relay over HTTPS,
 # UDP 3478 relay address discovery (STUN), UDP 3479 this machine's WireGuard. No third-party relay;
 # no MagicDNS (machines keep their own DNS). Rerunnable.
+# Minimum: TCP 3478 alone is enough. Peers then reach each other through the built-in relay over that
+# port (slower than direct WireGuard, fine for SSH and file transfer). Some home routers accept a port
+# range but do not forward it (seen 12 Dec 2026): test from outside (a phone hotspot) with
+#   curl -m 10 https://<server>:3478/key   -> "capability version must be set" means it works.
 set -euo pipefail
 NAME=vpn.numericalsolution.com
 PORT=3478
