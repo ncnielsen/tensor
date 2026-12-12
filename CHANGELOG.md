@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `nr-farm` published: a run farm that sends independent runs (code by commit from a git repository) to the
+  machines that are free over SSH and brings the results back; Linux and Windows workers, CPU lists and low
+  priority for shared machines, dependencies, priorities, cancel, retry and checkpoint migration. Guide chapter
+  "Running on several machines". The VPN scripts in `farm/vpn/` take the server name and contact as settings.
+
 ## [0.4.0] — 2026-12-12
 
 Neutron stars on the GPU: the perfect fluid in CUDA and HIP, alone or coupled to Z4c, equal to the processor bit

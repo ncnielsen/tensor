@@ -2,7 +2,7 @@
 # Join this machine (Ubuntu or Debian) to the distributed-computing network (roadmap 3y): the WireGuard
 # client pointed at our Headscale server, and SSH with keys only.
 #
-#   sudo bash join.sh JOIN_KEY [SSH_PUBLIC_KEY_FILE] [SERVER_LAN_ADDRESS]
+#   sudo NR_VPN_SERVER=https://vpn.example.org:3478 bash join.sh JOIN_KEY [SSH_PUBLIC_KEY_FILE] [SERVER_LAN_ADDRESS]
 #
 # SERVER_LAN_ADDRESS: only for a machine in the same home as the server. Home routers often do not
 # loop the public address back inside ("hairpin NAT"), so such a machine reaches the server by its home
@@ -12,7 +12,7 @@
 # SSH_PUBLIC_KEY_FILE (optional): a public key to allow for the invoking user (the coordinator's key).
 # The script turns off SSH password login if an SSH server is installed; it keeps the machine's DNS.
 set -euo pipefail
-SERVER=https://vpn.numericalsolution.com:3478
+SERVER=${NR_VPN_SERVER:?set NR_VPN_SERVER to the coordination server, e.g. https://vpn.example.org:3478}
 KEY=${1:?join key}
 PUB=${2:-}
 LAN=${3:-}

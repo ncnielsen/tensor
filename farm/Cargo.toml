@@ -1,15 +1,16 @@
 [package]
 name = "nr-farm"
-description = "Run farm for numerical-relativity studies: hands independent runs to the machines that are free, over SSH (push model), and brings the results back"
+description = "A run farm: hands independent runs (code from a git repository) to the machines that are free, over SSH, and brings the results back; Linux and Windows workers, checkpoint migration"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
-readme = "../README.md"
+readme = "README.md"
+keywords = ["simulation", "batch", "ssh", "cluster", "relativity"]
+categories = ["command-line-utilities", "science"]
 rust-version.workspace = true
-publish = false
 
 [[bin]]
 name = "nr-farm"

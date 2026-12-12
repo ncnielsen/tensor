@@ -9,6 +9,7 @@
 - [Using the library](library.md)
 - [Your own matter](matter.md)
 - [GPU and out-of-core](gpu.md)
+- [Running on several machines](farm.md)
 - [Units, conventions and names](conventions.md)
 - [Design](design.md)
 - [Standard benchmarks](benchmarks.md)

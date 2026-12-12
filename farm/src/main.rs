@@ -1,5 +1,5 @@
-//! nr-farm: the run farm of roadmap 3y (design note `02_design/distributed_compute.md`), minimal
-//! version. A coordinator (this program, on the development machine) hands independent jobs to
+//! nr-farm: a run farm for numerical-relativity studies (or any batch of independent runs built from a
+//! git repository). A coordinator (this program, on the development machine) hands independent jobs to
 //! workers and brings the results back. **Push model:** the coordinator does everything over SSH
 //! (keys only, inside the WireGuard network); workers hold no keys and never connect back.
 //!
@@ -269,7 +269,12 @@ fn add(dir: &Path, spec: &Path) -> Result<(), String> {
     if job.commit != "none" {
         let out = Command::new("git").args(["rev-parse", &job.commit]).output().map_err(|e| e.to_string())?;
         if !out.status.success() {
-            return Err(format!("unknown commit {}", job.commit));
+            let why = String::from_utf8_lossy(&out.stderr);
+            return Err(if why.contains("not a git repository") {
+                format!("job {}: run nr-farm add inside the git repository whose code the job builds (or set commit = \"none\")", job.name)
+            } else {
+                format!("unknown commit {}", job.commit)
+            });
         }
         job.commit = String::from_utf8_lossy(&out.stdout).trim().to_string();
     }

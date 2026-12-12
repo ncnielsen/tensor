@@ -3,7 +3,7 @@
 (roadmap 3y). Run as root by a systemd timer; uses an AWS key that may change only this record and
 its certificate-challenge record.
 
-    ddns.py ZONE_ID NAME        e.g. ddns.py Z0123... vpn.numericalsolution.com
+    ddns.py ZONE_ID NAME        e.g. ddns.py Z0123... vpn.example.org
 """
 import sys
 import urllib.request

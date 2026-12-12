@@ -1,10 +1,14 @@
 #!/bin/bash
 # The coordination server of the distributed-computing network (roadmap 3y, design note
 # context_ai_assisted_development/02_design/distributed_compute.md): Headscale with its built-in
-# relay, at home behind ONE forwarded port range 3478-3479 (TCP+UDP), and this machine joined to it.
+# relay, on a machine that is reachable on TCP port 3478 (at home: one port forward), and this machine
+# joined to it.
 #
-#   sudo bash farm/vpn/setup_server.sh ZONE_ID AWS_CREDENTIALS_FILE
+#   sudo NR_VPN_NAME=vpn.example.org NR_VPN_CONTACT=you@example.org bash farm/vpn/setup_server.sh ZONE_ID AWS_CREDENTIALS_FILE
 #
+# NR_VPN_NAME: the server's public DNS name (its A record is kept up to date); NR_VPN_CONTACT: the
+# e-mail address for Let's Encrypt. The DNS part uses Amazon Route 53; with another DNS provider, set
+# the record by hand and replace the certbot plugin.
 # ZONE_ID: the Route 53 hosted zone of the domain; AWS_CREDENTIALS_FILE: a key that may change only
 # the server's A record and its _acme-challenge record. Ports: TCP 3478 Headscale + relay over HTTPS,
 # UDP 3478 relay address discovery (STUN), UDP 3479 this machine's WireGuard. No third-party relay;
@@ -14,11 +18,11 @@
 # range but do not forward it (seen 12 Dec 2026): test from outside (a phone hotspot) with
 #   curl -m 10 https://<server>:3478/key   -> "capability version must be set" means it works.
 set -euo pipefail
-NAME=vpn.numericalsolution.com
+NAME=${NR_VPN_NAME:?set NR_VPN_NAME to the server's DNS name, e.g. vpn.example.org}
 PORT=3478
 WG_PORT=3479
 HS_VERSION=0.29.8
-CONTACT=ncn@numericalsolution.com
+CONTACT=${NR_VPN_CONTACT:?set NR_VPN_CONTACT to an e-mail address for Let's Encrypt}
 ZONE=${1:?zone id}
 CREDS=${2:?aws credentials file}
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
