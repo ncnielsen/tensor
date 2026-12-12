@@ -176,6 +176,7 @@ Example run files ship in the repo, including the exact files behind every publi
 - 11 Dec 2026: **0.1.0 published on crates.io** (five crates, tag v0.1.0). The branch is not yet merged into main (production on iconia still runs the old code).
 - 10 Dec 2026: API review answered: TOML, HDF5 in 0.2, user physics on the GPU in 0.1, Rust names with an Einstein Toolkit table, `nr-run` crate.
 - 11 Dec 2026: 0.2 scope: CCZ4 (and Z4cc) as options go into 0.2; the HIP/AMD backend stays out of 0.2 until tested on hardware; fluids in 0.3. Code of features not in a release sits behind non-default features.
+- 12 Dec 2026: 0.3 scope: fluids on the CPU on uniform grids (TOV equilibrium and F-mode frequency validated, run files, guide); HIP if tested on the RX 9070 XT by then; the fluid GPU port in 0.4; fluids with mesh refinement later.
 - 10 Dec 2026: D3, D4, D8 decided. **An API design pass comes before 0.1** (user decision): see `api_design.md`.
 - 10 Dec 2026: publishing prep, step 2 done. Stable default build (94 tests on stable 1.92). `legacy` crate split off (nightly: tensor-core + legacy, 102 tests). Workspace metadata and path-dependency versions added; results excluded from the simulation package. `cargo publish --dry-run`: solver and gpu package and verify; simulation fails because `gpu` is an existing, unrelated crate on crates.io. **Blocked on D3 (names).**
 - 10 Dec 2026: website repositioned; both repos made public (code history rewritten to remove private details first).

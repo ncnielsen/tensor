@@ -331,7 +331,14 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       0.2.0 when items 1, 2a–2e and run-file format 2 (centred boxes; one HDF5 file per run via `hdf5-pure`) are done (ask the user before publishing): CHANGELOG, guide,
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
+- [ ] 6b. 0.3.0, scope decided by the user 12 Dec: fluids on the CPU, uniform grids; HIP if the RX 9070 XT test passes by
+      then; fluids on the GPU in 0.4; fluids with mesh refinement later. Items: (1) TOV equilibrium convergence (h = 0.125
+      running); (2) the radial F-mode frequency against published values, Cowling and full GR; (3) the shock-tube value
+      confirmed against Martí & Müller; (4) fluids in run files and nr-run (matter kind "fluid", TOV data, EOS, HDF5
+      fields); (5) guide chapter "Fluids", website, changelog; (6) remove the unstable-fluids gate, tests, publish.
+      Estimate: about 3–4 days of loop work plus compute (the oscillation runs are the long pole).
 ## Log
+- 12 Dec 2026, 01:06: 0.3 scope decided (user): fluids on the CPU on uniform grids, HIP if tested; fluid GPU port in 0.4.
 - 12 Dec 2026, 01:00: benchmark matrix with the paper's settings complete (Z4c, CCZ4; ρ = 1, 2, 4; ρ = 4 via nr-farm on the
   GPU machine's CPU): all gauge waves pass with 4th-order convergence (weak ones over all 1000 crossings; strong ones
   with a slowly converging late-time part, the growing gauge mode); damped Z4c passes the strong gauge wave too (the
