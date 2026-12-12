@@ -356,6 +356,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
 - [ ] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
 - [ ] 7i. A Python interface: set up, run and analyse from Python and notebooks.
+- [ ] 7j. Hyperboloidal evolution (from the literature watch, adopted by the user 12 Dec; arXiv 2612.09955, 2612.12985):
+      slices that reach future null infinity, so waveforms need neither extrapolation nor a characteristic code; with
+      moving excision on hyperboloidal slices for long field evolutions around black holes. An alternative route to
+      2j/2m/2o.
 
 ## 6. A general run-file format
 - [~] 6x-a. HDF5 run output (`output::RunOutput`, `hdf5-pure` 0.48.0 pinned): series per observer, attributes,
@@ -459,6 +463,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 20:46: 7j hyperboloidal evolution added (user, from the first literature digest).
 - 12 Dec 2026, 20:19: roadmap extended (user): excision, characteristic matching, complex scalar and vector fields, modified gravity, tracers, and section 7 (DG, generalized harmonic, boundaries, elliptic solver, task-based parallelism, refinement criteria, cosmology, 3D output, Python).
 - 12 Dec 2026, 19:31: roadmap extended (user): several box chains, waveforms, horizon spin, spectral binary data, CCE, fluid numerics, EOS, fluids with refinement, BNS data import, neutrino transport; 3b, 3c ticked.
 - 12 Dec 2026, 17:09: 0.5 (B): moving boxes in run files (follow), bit for bit on the GPU (GR3).

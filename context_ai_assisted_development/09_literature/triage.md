@@ -2,7 +2,7 @@
 
 ## Digest 2026-12-12 (26 papers)
 
-Adopt (proposed to the maintainer, not yet on the roadmap):
+Adopt (both accepted by the maintainer 12 Dec: roadmap 7j):
 - **2612.09955 Hyperboloidal evolution of binary black holes** — evolve on hyperboloidal slices that reach future
   null infinity, so waveforms need neither extrapolation nor a characteristic code. Would change 2j/2m/2o:
   hyperboloidal compactification as an option for the outer region. Large; a strong alternative to CCE.
