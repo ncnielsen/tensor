@@ -333,7 +333,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       Format-1 output byte-identical. Not yet: GPU, the pumping study as a format-2 kind (6x-d).
       *Checkpoints added 11 Dec (6x-e): whole state incl. observers and output; stop+resume equals a straight run
       bit for bit; other run files refused; removed after completion.*
-- [ ] 6c. 0.4.0, the fluid on the GPU (user decision 12 Dec; chosen first among the open items). Items: (1) kernels and
+- [x] 6c. **Released 12 Dec 2026, 14:07: 0.4.0 on crates.io (five crates), tag v0.4.0; 197 tests pass.** 0.4.0, the fluid on the GPU (user decision 12 Dec; chosen first among the open items). Items: (1) kernels and
       bit-for-bit tests against the processor; (2) AMD (HIP) check; (3) GPU example and speed; (4) guide, website,
       changelog; (5) open question for the user: GPU runs from run files (nr-run has no GPU path yet); (6) publish.
       *(1) done 12 Dec: `gpu/src/fluid.cu` + `fluid.rs`: GpuFluid (fixed spacetime) and GpuFluidZ4c (coupled through the
@@ -399,6 +399,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 14:07: RELEASE 0.4.0 published (the fluid on the GPU, CUDA and HIP, device = "gpu" for stars, MI300X tested), tag v0.4.0.
 - 12 Dec 2026, 13:52: 0.4 items 2 and 5: MI300X bit for bit (3z-b done); run files with device = "gpu" for stars (GF3).
 - 12 Dec 2026, 13:26: 0.4 items 1 and 3: the fluid on the GPU, bit for bit (GF1, GF2; example output identical), ~40× the laptop.
 - 12 Dec 2026, 12:53: bookkeeping: 2h, 3x-d, 3y-1, 5b closed (done earlier).
