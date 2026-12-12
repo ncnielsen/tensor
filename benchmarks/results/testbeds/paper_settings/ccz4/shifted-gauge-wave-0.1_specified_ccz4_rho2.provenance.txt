@@ -1,0 +1,5 @@
+nr-run 0.1.0 (git bc31adc08b0f-modified)
+testbed shifted-gauge-wave-0.1
+rho 2 (nx = 100, dx = 1/100), dt = 0.25 dx, ko 1, kappa1 1, gauge specified, scheme Ccz4
+t_end 1000, output every 10
+result: completed to t = 1000, 1844 s

@@ -1,0 +1,5 @@
+nr-run 0.1.0 (git unknown)
+testbed gauge-wave-0.1
+rho 4 (nx = 200, dx = 1/200), dt = 0.25 dx, ko 1, kappa1 1, gauge specified, scheme Z4c
+t_end 1000, output every 10
+result: completed to t = 1000, 1038 s

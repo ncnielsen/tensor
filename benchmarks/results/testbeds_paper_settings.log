@@ -1,0 +1,17 @@
+== gauge-wave-0.01_specified_rho1: completed to t = 1000 in 247 s
+== shifted-gauge-wave-0.1_specified_rho1: completed to t = 1000 in 312 s
+== gowdy-expanding_specified_rho1: crashed (non-finite state) at t = 20 in 5 s
+== shifted-gauge-wave-0.01_specified_rho1: completed to t = 1000 in 340 s
+== gauge-wave-0.01_specified_ccz4_rho1: completed to t = 1000 in 279 s
+== shifted-gauge-wave-0.1_specified_ccz4_rho1: completed to t = 1000 in 376 s
+== shifted-gauge-wave-0.01_specified_ccz4_rho1: completed to t = 1000 in 373 s
+== gowdy-expanding_specified_ccz4_rho1: crashed (non-finite state) at t = 20 in 10 s
+== gauge-wave-0.01_specified_rho2: completed to t = 1000 in 1240 s
+== shifted-gauge-wave-0.1_specified_rho2: completed to t = 1000 in 1546 s
+== gowdy-expanding_specified_rho2: crashed (non-finite state) at t = 20 in 39 s
+== shifted-gauge-wave-0.01_specified_rho2: completed to t = 1000 in 1900 s
+== gauge-wave-0.01_specified_ccz4_rho2: completed to t = 1000 in 1606 s
+== shifted-gauge-wave-0.1_specified_ccz4_rho2: completed to t = 1000 in 1844 s
+== shifted-gauge-wave-0.01_specified_ccz4_rho2: completed to t = 1000 in 1855 s
+== gowdy-expanding_specified_ccz4_rho2: crashed (non-finite state) at t = 20 in 22 s
+paper-settings rho = 2 rest finished

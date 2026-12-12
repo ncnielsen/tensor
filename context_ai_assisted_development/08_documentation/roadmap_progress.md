@@ -51,7 +51,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       depend on ρ (A = 0.01: 450/400/500; A = 0.1: 20/30/20); puncture gauge A = 0.01 passes; puncture gauge
       A = 0.1 diverges, worse at higher ρ (H∞ 0.007/0.11/0.73): numerical, open. Shifted gauge wave and Gowdy
       runs follow.*
-- [ ] 1f. Open problem: puncture-gauge gauge wave A = 0.1 diverges, worse at higher ρ. Plan: short scans at
+- [x] 1f. Open problem: puncture-gauge gauge wave A = 0.1 diverges, worse at higher ρ. Plan: short scans at
       ρ = 1, 2 varying dissipation (0.02 → 0.1), κ1 (0.02 → 0), and a Gamma-driver coefficient option (¾ vs
       1, as Cao & Hilditch: their μ_S α² Γ̃ with μ_S = 1/α²); look for the high-frequency signature (grid-scale growth) in the profiles.
       *Related (11 Dec): the expanding Gowdy run shows the same pattern: the relative error grows exponentially
@@ -89,9 +89,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
         σ = 1: only damped CCZ4 reaches T = 1000; Z4c (damped and undamped) crashes earlier, later than
         BSSN; no crash times given (Figs. 14–17). Robust stability only to T = 10. Gowdy expanding
         crashes at T ≈ 30 for every scheme; contracting reaches T = 1000.
-- [ ] 1e. Guide chapter "Standard benchmarks", website roadmap pill, plan PDF, release notes.
+- [x] 1e. Guide chapter "Standard benchmarks", website roadmap pill, plan PDF, release notes.
 
-- [ ] 1g. CCZ4 (and Z4cc) as an option next to Z4c (user request 11 Dec): the only scheme that passes the
+- [x] 1g. CCZ4 (and Z4cc) as an option next to Z4c (user request 11 Dec): the only scheme that passes the
       specified-gauge gauge wave in Daverio et al. 2018. Design: `02_design/ccz4_option.md`.
       *Implemented 11 Dec (CPU): `Scheme` {Z4c (default), Ccz4, Z4cc} in `Z4cParams`; `z4_sc_rhs` from the paper's
       (s, c) system written independently (own R̂_ij); damping as Alic et al. (the paper's Θ equation has −κΘ, the
@@ -332,6 +332,12 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
 ## Log
+- 12 Dec 2026, 01:00: benchmark matrix with the paper's settings complete (Z4c, CCZ4; ρ = 1, 2, 4; ρ = 4 via nr-farm on the
+  GPU machine's CPU): all gauge waves pass with 4th-order convergence (weak ones over all 1000 crossings; strong ones
+  with a slowly converging late-time part, the growing gauge mode); damped Z4c passes the strong gauge wave too (the
+  paper: crashes); expanding Gowdy fails at t = 20 (literature: ~30 for all schemes). 1e, 1f, 1g ticked: 1f resolved
+  as weak dissipation (constraint growth gone with σ = 1) plus a slicing effect (uniform lapse collapse with small
+  constraints under 1+log, consistent with Cao & Hilditch's "no blow-up").
 - 11 Dec 2026, 23:49: 3w planned (user): overlap the initial-data solve with the GPU evolution, then CTT on the GPU.
 - 11 Dec 2026, 23:17: coupled TOV at h = 0.25: drift 3.2% → 1.8% (order ≈ 0.8, surface-limited).
 - 11 Dec 2026, 23:15: 3y-4 done: nr-farm migrate (checkpoint migration, tested); cancel stops the whole process group. Publication dry run of all release crates passes.

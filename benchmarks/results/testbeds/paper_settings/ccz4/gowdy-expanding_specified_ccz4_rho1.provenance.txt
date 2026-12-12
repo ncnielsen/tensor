@@ -1,0 +1,5 @@
+nr-run 0.1.0 (git 77fde7128ebe-modified)
+testbed gowdy-expanding
+rho 1 (nx = 50, dx = 1/50), dt = 0.25 dx, ko 0.05, kappa1 1, gauge specified, scheme Ccz4
+t_end 1000, output every 10
+result: crashed (non-finite state) at t = 20, 10 s
