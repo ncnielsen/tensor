@@ -21,6 +21,10 @@ toml = "0.8"
 [dev-dependencies]
 mimalloc = "0.1"
 
+[[example]]
+name = "tov_oscillation"
+required-features = ["unstable-fluids"]
+
 [features]
 # work in progress for release 0.3, not part of 0.2: the relativistic perfect fluid (modules fluid, fluid3d)
 unstable-fluids = []
