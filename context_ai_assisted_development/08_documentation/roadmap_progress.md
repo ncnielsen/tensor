@@ -353,6 +353,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       machines), README, guide chapter "Running on several machines", tests; 3y-5 (verification by duplicates) with 0.6.
       *(F) done 12 Dec: own README, publish on, VPN scripts take NR_VPN_NAME / NR_VPN_CONTACT / NR_VPN_SERVER, clearer error
       outside a git repository, guide chapter; tests pass; packages cleanly. At release: publish without `--exclude nr-farm`.*
+      *(A) done 12 Dec: `gpu/src/refine.cu` + `refine.rs`, GpuRefined: levels on one stream sharing the compiled Z4c kernels;
+      band fill with the host's own stencil weights, injection, RK4 in the processor's order; moves through the processor
+      objects. GR1 (3 levels, NewRad, moved 3×, resumed): 0 of 1.6 M values differ. Two punctures, n = 65, 4 levels:
+      0.58 s per coarse step on the RTX 4090 against 28.8 s on the laptop's 8 threads (24.0 s on 16 threads of the GPU
+      machine): 40–50×, 0 values differ (example refined_speed).*
 - [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
@@ -408,6 +413,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 16:41: 0.5 (A): mesh refinement on the GPU, bit for bit (GR1), 40-50x the processor for two punctures.
 - 12 Dec 2026, 16:13: GPU survey on RunPod (user): 18 more cards, V100 to B200, all 16 tests bit for bit on each; 24 models in total; about $10.
 - 12 Dec 2026, 15:52: 0.5 scope decided (user): GPU mesh refinement, moving boxes in run files, device = gpu for all runs, horizon finder fix; 0.6 the binary.
 - 12 Dec 2026, 14:07: RELEASE 0.4.0 published (the fluid on the GPU, CUDA and HIP, device = "gpu" for stars, MI300X tested), tag v0.4.0.
