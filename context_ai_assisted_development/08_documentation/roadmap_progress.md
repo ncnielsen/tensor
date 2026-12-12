@@ -344,6 +344,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       shared with production) against 431 / 128 ms on the laptop's 8 threads: about 40×.*
       *(2) done 12 Dec: MI300X (rented) passes GF1–GF3 bit for bit. (5) done 12 Dec (user: in 0.4): `[evolution] device = "gpu"`
       for stars; nr-run supplies the stepper; GF3 run-file output equal to the processor's, also resumed (RTX 4090, MI300X).*
+- [ ] 6d. 0.5.0 "black holes on the GPU", scope decided by the user 12 Dec: (A) mesh refinement on the GPU (3b):
+      prolongation/restriction, buffer zones, per-level time stepping in kernels, bit for bit against the processor;
+      (B) boxes that follow the punctures in run files (3c); (C) `device = "gpu"` for every run kind (black holes,
+      benchmarks), not only stars; (E) the horizon finder near the critical separation (common horizon found as soon
+      as it exists). Then 0.6: the orbiting binary (2g) as the showcase. Estimate about 6 days of work.
 - [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
@@ -399,6 +404,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 15:52: 0.5 scope decided (user): GPU mesh refinement, moving boxes in run files, device = gpu for all runs, horizon finder fix; 0.6 the binary.
 - 12 Dec 2026, 14:07: RELEASE 0.4.0 published (the fluid on the GPU, CUDA and HIP, device = "gpu" for stars, MI300X tested), tag v0.4.0.
 - 12 Dec 2026, 13:52: 0.4 items 2 and 5: MI300X bit for bit (3z-b done); run files with device = "gpu" for stars (GF3).
 - 12 Dec 2026, 13:26: 0.4 items 1 and 3: the fluid on the GPU, bit for bit (GF1, GF2; example output identical), ~40× the laptop.
