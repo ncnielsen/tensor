@@ -186,6 +186,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
       independent of the evolution grid).
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
+- [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
+      punctures (needed with formulations that do not tolerate the puncture).
+- [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
+      out to null infinity.
 - [ ] 2g. Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
       ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
 - [x] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF. *Closed 12 Dec: chapter "Black holes and
@@ -333,6 +337,25 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
 - [ ] 5g. Binary neutron-star initial data: import of standard solver outputs (e.g. FUKA, LORENE).
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
+- [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
+      as built-in matter models on the processor and the GPU.
+- [ ] 5j. Massive vector fields (Proca), e.g. for superradiance and vector boson stars.
+- [ ] 5k. Modified gravity: scalar–Gauss–Bonnet type theories in a well-posed formulation, for tests of general
+      relativity with mergers.
+- [ ] 5l. Tracer particles advected with the fluid (ejecta, mixing), their histories as output.
+
+## 7. Methods and infrastructure — later (gaps found 12 Dec 2026)
+- [ ] 7a. Discontinuous Galerkin discretisation (exponential convergence for smooth fields) with a finite-volume
+      fallback where shocks form; long, accurate waveforms.
+- [ ] 7b. Generalized harmonic formulation as an option next to Z4c and CCZ4.
+- [ ] 7c. Constraint-preserving, absorbing outer boundary conditions (Z4c and generalized harmonic).
+- [ ] 7d. A general elliptic solver for initial data (extended conformal thin sandwich): spinning black holes,
+      boson stars, superposed objects, beyond the special cases.
+- [ ] 7e. Task-based parallelism for many nodes (asynchronous, with load balancing), building on 4a/4b.
+- [ ] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
+- [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
+- [ ] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
+- [ ] 7i. A Python interface: set up, run and analyse from Python and notebooks.
 
 ## 6. A general run-file format
 - [~] 6x-a. HDF5 run output (`output::RunOutput`, `hdf5-pure` 0.48.0 pinned): series per observer, attributes,
@@ -436,6 +459,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 20:19: roadmap extended (user): excision, characteristic matching, complex scalar and vector fields, modified gravity, tracers, and section 7 (DG, generalized harmonic, boundaries, elliptic solver, task-based parallelism, refinement criteria, cosmology, 3D output, Python).
 - 12 Dec 2026, 19:31: roadmap extended (user): several box chains, waveforms, horizon spin, spectral binary data, CCE, fluid numerics, EOS, fluids with refinement, BNS data import, neutrino transport; 3b, 3c ticked.
 - 12 Dec 2026, 17:09: 0.5 (B): moving boxes in run files (follow), bit for bit on the GPU (GR3).
 - 12 Dec 2026, 16:46: 0.5 (C): device = "gpu" for black-hole and flat run files, bit for bit with every observer (GR2).
