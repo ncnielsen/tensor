@@ -348,7 +348,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       0.2.0 when items 1, 2a–2e and run-file format 2 (centred boxes; one HDF5 file per run via `hdf5-pure`) are done (ask the user before publishing): CHANGELOG, guide,
       crates.io, website, Zenodo DOI (once the user has enabled Zenodo).
 
-- [ ] 6b. 0.3.0, scope decided by the user 12 Dec: fluids on the CPU, uniform grids; HIP if the RX 9070 XT test passes by
+- [x] 6b. **Released 12 Dec 2026, 12:51: 0.3.0 on crates.io (five crates), tag v0.3.0; includes the HIP backend (RX 9070 XT passed).** 0.3.0, scope decided by the user 12 Dec: fluids on the CPU, uniform grids; HIP if the RX 9070 XT test passes by
       then; fluids on the GPU in 0.4; fluids with mesh refinement later. Items: (1) TOV equilibrium convergence (h = 0.125
       running); (2) the radial F-mode frequency against published values, Cowling and full GR; (3) the shock-tube value
       confirmed against Martí & Müller; (4) fluids in run files and nr-run (matter kind "fluid", TOV data, EOS, HDF5
@@ -385,6 +385,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 12:51: RELEASE 0.3.0 published (neutron stars, AMD GPUs, Blackwell fix, A100/H100/RTX 5090/RX 9070 XT tested), tag v0.3.0.
 - 12 Dec 2026, 12:36: 3x-b/3x-c done: HIP backend passes all GP tests bit for bit on the RX 9070 XT after a stack fix (inlining); HIP goes into 0.3 (user's condition met).
 - 12 Dec 2026, 12:11: 0.3 CCZ4 cross-check: the star with CCZ4 agrees with Z4c (F 1.439 vs 1.457 kHz); 0.3 ready to publish.
 - 12 Dec 2026, 09:48: RELEASE 0.2.2 (user): all five crates, README links absolute; tag v0.2.2 on branch release-0.2.2; main at 0.2.2.
