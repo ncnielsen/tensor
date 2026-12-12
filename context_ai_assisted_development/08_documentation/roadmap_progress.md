@@ -351,6 +351,8 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       as it exists). Then 0.6: the orbiting binary (2g) as the showcase. Estimate about 6 days of work.
       (F) added by the user 12 Dec: `nr-farm` published with 0.5: reviewed for general use (no assumptions about our
       machines), README, guide chapter "Running on several machines", tests; 3y-5 (verification by duplicates) with 0.6.
+      *(F) done 12 Dec: own README, publish on, VPN scripts take NR_VPN_NAME / NR_VPN_CONTACT / NR_VPN_SERVER, clearer error
+      outside a git repository, guide chapter; tests pass; packages cleanly. At release: publish without `--exclude nr-farm`.*
 - [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
