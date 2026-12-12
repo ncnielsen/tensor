@@ -12,4 +12,4 @@ and its methods. Everyone taking part is asked to:
 
 Posts that break these rules may be edited, hidden or removed, and repeated breaches lead to exclusion.
 Report problems to the maintainer through the contact page of
-[numericalsolution.com](https://numericalsolution.com/about.html) or a private message on GitHub.
+[numericalsolution.com](https://numericalsolution.com/about.html#contact) or a private message on GitHub.

@@ -240,7 +240,9 @@ impl CkRead<'_> {
         Ok(self.take(n)?.to_vec())
     }
 }
-const CK_MAGIC: &[u8; 8] = b"NRCKPT02";
+const CK_MAGIC: &[u8; 8] = b"NRCKPT03";
+/// The previous format (without the horizon surfaces), still read.
+const CK_MAGIC_02: &[u8; 8] = b"NRCKPT02";
 
 /// The mutable state of a run between steps.
 struct RunState {
@@ -249,6 +251,8 @@ struct RunState {
     guesses: Vec<f64>,
     next: Vec<f64>,
     flux_states: Vec<Option<(Vec<f64>, f64)>>,
+    /// Per observer: the last common horizon found (its Y_lm coefficients), the next search's start.
+    horizon_coefs: Vec<Option<Vec<f64>>>,
 }
 
 fn save_checkpoint(path: &Path, identity: &str, r: &Refined, st: &RunState, out: &RunOutput) -> Result<(), String> {
@@ -283,6 +287,15 @@ fn save_checkpoint(path: &Path, identity: &str, r: &Refined, st: &RunState, out:
             None => c.u64(0),
         }
     }
+    for h in &st.horizon_coefs {
+        match h {
+            Some(v) => {
+                c.u64(1);
+                c.f64s(v);
+            }
+            None => c.u64(0),
+        }
+    }
     c.bytes(&out.to_bytes()?);
     let tmp = path.with_extension("ckpt.tmp");
     std::fs::write(&tmp, &c.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
@@ -295,7 +308,9 @@ fn save_checkpoint(path: &Path, identity: &str, r: &Refined, st: &RunState, out:
 fn load_checkpoint(path: &Path, identity: &str, r: &mut Refined, n_obs: usize) -> Result<Option<(RunState, RunOutput)>, String> {
     let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
     let mut c = CkRead(&bytes, 0);
-    if c.take(8)? != CK_MAGIC {
+    let magic = c.take(8)?;
+    let v3 = magic == CK_MAGIC;
+    if !v3 && magic != CK_MAGIC_02 {
         return Err(format!("{}: not a format-2 checkpoint", path.display()));
     }
     if c.bytes()? != identity.as_bytes() {
@@ -325,8 +340,14 @@ fn load_checkpoint(path: &Path, identity: &str, r: &mut Refined, n_obs: usize) -
     for _ in 0..n_obs {
         flux_states.push(if c.u64()? == 1 { Some((c.f64s()?, c.f64s()?[0])) } else { None });
     }
+    let mut horizon_coefs = vec![None; n_obs];
+    if v3 {
+        for h in horizon_coefs.iter_mut() {
+            *h = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
+        }
+    }
     let out = RunOutput::from_bytes(c.bytes()?)?;
-    Ok(Some((RunState { step, tracked, guesses, next, flux_states }, out)))
+    Ok(Some((RunState { step, tracked, guesses, next, flux_states, horizon_coefs }, out)))
 }
 
 /// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
@@ -353,6 +374,10 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         _ => Vec::new(),
     };
     let mut tracked = punctures.clone();
+    let total_mass: f64 = match &rf.initial_data {
+        InitialDataSpec::Punctures(ps) => ps.iter().map(|p| p.mass).sum(),
+        _ => 0.0,
+    };
     let mut out = RunOutput::new();
     for (k, v) in attrs {
         out.set_attr(k, v);
@@ -379,6 +404,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     // per-observer state
     let fine = r.levels.len() - 1;
     let mut guesses: Vec<f64> = rf.observe.iter().map(|o| key_f64(o, "r0", 1.0)).collect();
+    let mut horizon_coefs: Vec<Option<Vec<f64>>> = vec![None; rf.observe.len()];
     let mut fluxes: Vec<Option<(crate::sphere::SphereQuadrature, crate::psi4::Psi4Flux, f64)>> = rf
         .observe
         .iter()
@@ -398,6 +424,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         first = st.step;
         tracked = st.tracked;
         guesses = st.guesses;
+        horizon_coefs = st.horizon_coefs;
         next = st.next;
         for (f, saved_f) in fluxes.iter_mut().zip(st.flux_states) {
             if let (Some(f), Some((v, e))) = (f.as_mut(), saved_f) {
@@ -443,6 +470,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 step: s,
                 tracked: tracked.clone(),
                 guesses: guesses.clone(),
+                horizon_coefs: horizon_coefs.clone(),
                 next: next.clone(),
                 flux_states: fluxes.iter().map(|f| f.as_ref().map(|f| (f.1.checkpoint_state(), f.2))).collect(),
             };
@@ -486,7 +514,22 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     };
                     let local = [centre[0] - o_l[0], centre[1] - o_l[1], centre[2] - o_l[2]];
                     let hs = HorizonSettings { l_max: key_usize(o, "l_max", 6), n_theta: 2 * key_usize(o, "l_max", 6) + 2, tol: 1e-7, ..Default::default() };
-                    match find_horizon(&r.levels[l], local, guesses[i] * 1.3, &hs) {
+                    // the common horizon of several punctures (no `puncture` key): from the last surface
+                    // found, else from ellipsoids along the punctures' axis (find_common_horizon)
+                    let common = !o.keys.contains_key("puncture") && tracked.len() >= 2;
+                    let found = if common {
+                        let warm = horizon_coefs[i].clone().filter(|c| c.len() == (hs.l_max + 1) * (hs.l_max + 1)).and_then(|c| crate::horizon::find_horizon_from(&r.levels[l], local, c, &hs));
+                        warm.or_else(|| {
+                            let pl: Vec<[f64; 3]> = tracked.iter().map(|p| [p[0] - o_l[0], p[1] - o_l[1], p[2] - o_l[2]]).collect();
+                            crate::horizon::find_common_horizon(&r.levels[l], local, &pl, total_mass, &hs)
+                        })
+                    } else {
+                        find_horizon(&r.levels[l], local, guesses[i] * 1.3, &hs)
+                    };
+                    if common {
+                        horizon_coefs[i] = found.as_ref().map(|h| h.coefficients.clone());
+                    }
+                    match found {
                         Some(h) => {
                             guesses[i] = h.mean_radius;
                             vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion]

@@ -330,6 +330,72 @@ pub fn find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings)
     Some(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion: max_theta, iterations })
 }
 
+fn quadrature_nodes(n_theta: usize) -> Vec<(f64, f64, f64)> {
+    let (mu, w) = gauss_legendre(n_theta);
+    let n_phi = 2 * n_theta;
+    let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
+    mu.iter().zip(&w).flat_map(|(&ct, &wk)| (0..n_phi).map(move |j| (ct.acos(), j as f64 * dphi, wk * dphi))).collect()
+}
+
+/// The spherical-harmonic coefficients (real Y_lm up to `l_max`) of the ellipsoid of revolution about
+/// `axis` (a unit vector) with half-length `a` along it and `b` across, centred on the expansion centre.
+/// A starting surface for a common horizon, which is elongated along the line through the punctures.
+pub fn ellipsoid_coefficients(axis: [f64; 3], a: f64, b: f64, l_max: usize, n_theta: usize) -> Vec<f64> {
+    let nodes = quadrature_nodes(n_theta);
+    let mut coef = vec![0.0; (l_max + 1) * (l_max + 1)];
+    for &(th, ph, w) in &nodes {
+        let n = [th.sin() * ph.cos(), th.sin() * ph.sin(), th.cos()];
+        let c = n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2];
+        let r = 1.0 / ((c / a).powi(2) + (1.0 - c * c).max(0.0) / (b * b)).sqrt();
+        let mut i = 0;
+        for l in 0..=l_max {
+            for m in -(l as i64)..=(l as i64) {
+                coef[i] += w * r * real_ylm(l, m, th, ph);
+                i += 1;
+            }
+        }
+    }
+    coef
+}
+
+/// Newton's method from the surface `coef` (real Y_lm coefficients up to `s.l_max`), without the flow
+/// stage of [`find_horizon`].
+pub fn find_horizon_from(g: &Z4cGrid, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings) -> Option<Horizon> {
+    let nodes = quadrature_nodes(s.n_theta);
+    let (coef, max_theta, iterations) = newton_horizon(g, centre, coef, s, &nodes)?;
+    let (a, mean_radius) = area(g, centre, &coef, s.l_max, s.n_theta)?;
+    Some(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion: max_theta, iterations })
+}
+
+/// The common horizon of several punctures (`punctures` in the grid's local coordinates, `mass` their
+/// total mass): Newton's method from ellipsoids elongated along the line through the two punctures
+/// farthest apart, then the sphere of [`find_horizon`]. Near the critical separation the common horizon
+/// is a strongly pinched peanut, which Newton does not reach from a sphere (for two equal Brill–Lindquist
+/// holes at separation 0.7 M its waist is a quarter of its length); from an ellipsoid with half-length
+/// about half the separation plus M/4 it converges in a few iterations.
+pub fn find_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]], mass: f64, s: &HorizonSettings) -> Option<Horizon> {
+    let rel: Vec<[f64; 3]> = punctures.iter().map(|p| [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]]).collect();
+    let (mut best, mut axis) = (0.0, [0.0, 0.0, 1.0]);
+    for i in 0..rel.len() {
+        for j in i + 1..rel.len() {
+            let d = [rel[i][0] - rel[j][0], rel[i][1] - rel[j][1], rel[i][2] - rel[j][2]];
+            let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+            if len > best {
+                best = len;
+                axis = [d[0] / len, d[1] / len, d[2] / len];
+            }
+        }
+    }
+    let ext = rel.iter().map(|p| (p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2]).abs()).fold(0.0, f64::max);
+    for (da, b) in [(0.25, 0.25), (0.35, 0.4), (0.2, 0.15)] {
+        let coef = ellipsoid_coefficients(axis, ext + da * mass, b * mass, s.l_max, s.n_theta);
+        if let Some(h) = find_horizon_from(g, centre, coef, s) {
+            return Some(h);
+        }
+    }
+    find_horizon(g, centre, ext + 0.3 * mass, s)
+}
+
 /// The flow stage of [`find_horizon`].
 fn find_horizon_flow(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Option<Horizon> {
     assert!(s.n_theta > s.l_max);
@@ -451,22 +517,28 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "diagnostic, about a minute"]
+    #[ignore = "validation, a few minutes"]
     fn brill_lindquist_common_horizon() {
         use crate::punctures::{brill_lindquist, InitialLapse, Puncture};
         let (n, h) = (97, 0.03);
         let off = 0.5 * h; // keep the punctures off grid points
-        // independent axisymmetric solutions (exact ψ, Legendre surface, Newton): separation 0.5:
-        // r(pole) 0.5764, r(equator) 0.4452; 0.7: 0.5663, 0.1482; 0.76: 0.6189, 0.2213; none above
-        // ≈ 0.765 (= 1.532 in units of one hole's mass, as in the literature)
-        for half_sep in [0.25, 0.35, 0.38] {
+        // independent axisymmetric solutions (benchmarks/tools/bl_common_horizon.py: exact ψ, even
+        // Legendre terms up to l = 8 as here, Newton) for r(pole), r(equator); none above ≈ 0.765
+        // (= 1.532 in units of one hole's mass, as in the literature)
+        let reference = [(0.25, 0.5764, 0.4452), (0.35, 0.5663, 0.1482), (0.38, 0.6189, 0.2213)];
+        for (half_sep, pole, equator) in reference {
             let mut g = Z4cGrid::new(n, h, crate::z4c_grid::Z4cBoundary::Sommerfeld);
-            g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 0.5, position: [off, off, half_sep + off] }, Puncture { mass: 0.5, position: [off, off, -half_sep + off] }], InitialLapse::PreCollapsed));
-            let s = HorizonSettings { l_max: 10, n_theta: 24, tol: 1e-7, step: 0.25, l_damp: 6.0, max_iter: 300, ..Default::default() };
-            let hz = find_horizon(&g, [off, off, off], 0.45, &s);
-            println!("separation {}: {:?}", 2.0 * half_sep, hz.as_ref().map(|h| (h.irreducible_mass, shape(&h.coefficients, h.l_max, 0.0, 0.0), shape(&h.coefficients, h.l_max, std::f64::consts::FRAC_PI_2, 0.0), h.iterations)));
+            let p = [[off, off, half_sep + off], [off, off, -half_sep + off]];
+            g.fill_from_adm(brill_lindquist(p.iter().map(|&position| Puncture { mass: 0.5, position }).collect(), InitialLapse::PreCollapsed));
+            let s = HorizonSettings { l_max: 8, n_theta: 20, tol: 1e-7, ..Default::default() };
+            let t0 = std::time::Instant::now();
+            let hz = find_common_horizon(&g, [off, off, off], &p, 1.0, &s).expect("common horizon");
+            let (rp, re) = (shape(&hz.coefficients, hz.l_max, 0.0, 0.0), shape(&hz.coefficients, hz.l_max, std::f64::consts::FRAC_PI_2, 0.0));
+            println!("separation {}: M_irr {:.4}, r(pole) {rp:.4} (independent {pole}), r(equator) {re:.4} ({equator}), {} Newton iterations, {:.0} s", 2.0 * half_sep, hz.irreducible_mass, hz.iterations, t0.elapsed().as_secs_f64());
+            assert!((rp - pole).abs() < 2e-3 && (re - equator).abs() < 2e-3, "separation {}: {rp} {re}", 2.0 * half_sep);
         }
     }
+
 
 
     #[test]
