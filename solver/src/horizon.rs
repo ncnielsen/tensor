@@ -268,8 +268,14 @@ fn newton_horizon(g: &Z4cGrid, centre: [f64; 3], mut coef: Vec<f64>, s: &Horizon
     let norm = |p: &[f64]| p.iter().map(|v| v * v).sum::<f64>().sqrt() / (4.0 * std::f64::consts::PI).sqrt();
     let debug = std::env::var_os("NR_HORIZON_DEBUG").is_some();
     let (mut p, mut max) = projections(g, centre, &coef, s.l_max, nodes)?;
+    let first = norm(&p);
     for it in 1..=40 {
         let res = norm(&p);
+        // a converging iteration is far below half its start after 10 steps; one that is not has
+        // stalled (e.g. near the punctures, or no horizon exists yet): give up early
+        if it > 10 && res > 0.5 * first {
+            return None;
+        }
         if debug {
             eprintln!("newton it {it}: mean r {:.6}, resolved Θ {res:.3e}", coef[0] / (4.0 * std::f64::consts::PI).sqrt());
         }
@@ -369,7 +375,8 @@ pub fn find_horizon_from(g: &Z4cGrid, centre: [f64; 3], coef: Vec<f64>, s: &Hori
 
 /// The common horizon of several punctures (`punctures` in the grid's local coordinates, `mass` their
 /// total mass): Newton's method from ellipsoids elongated along the line through the two punctures
-/// farthest apart, then the sphere of [`find_horizon`]. Near the critical separation the common horizon
+/// farthest apart (no sphere: before a common horizon forms, the flow from a sphere would only cost
+/// time). Near the critical separation the common horizon
 /// is a strongly pinched peanut, which Newton does not reach from a sphere (for two equal Brill–Lindquist
 /// holes at separation 0.7 M its waist is a quarter of its length); from an ellipsoid with half-length
 /// about half the separation plus M/4 it converges in a few iterations.
@@ -393,7 +400,7 @@ pub fn find_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]]
             return Some(h);
         }
     }
-    find_horizon(g, centre, ext + 0.3 * mass, s)
+    None
 }
 
 /// The flow stage of [`find_horizon`].

@@ -22,7 +22,6 @@ device = "gpu"
 [[observe]]
 kind = "horizon"
 every = 0.5
-level = 3
 r0 = 0.9
 l_max = 8
 [[observe]]
