@@ -1,0 +1,5 @@
+nr-run 0.2.2 (git unknown)
+testbed gowdy-collapsing
+rho 2 (nx = 100, dx = 1/100), dt = 0.25 dx, ko 0.05, kappa1 1, gauge specified, scheme Ccz4
+t_end 1000, output every 10
+result: completed to t = 1000, 210 s
