@@ -177,6 +177,15 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       cubics), `follow` moves a level and its finer ones toward a point keeping them nested, `track`
       advances a puncture along −β. Concentric results unchanged (1.59e-4 → 6.52e-6 again); a fine box moved
       by 0.5 mid-run agrees with a uniform fine grid, 6.9e-4 → 1.1e-5 (order 5.9).*
+- [ ] 2i. Several independently moving box chains (one per black hole, merged into one when they overlap), on the
+      processor and the GPU: the refinement a binary needs.
+- [ ] 2j. Waveforms: all Ψ₄ (l, m) modes, extraction at several radii and extrapolation to infinity, the strain h from
+      Ψ₄ (fixed-frequency integration); comparison with a catalogue waveform.
+- [ ] 2k. Horizon diagnostics: spin (quasi-local angular momentum with an approximate Killing vector), the horizon's
+      mass and spin multipoles, the final black hole's mass and spin against the radiated energy and momentum.
+- [ ] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
+      independent of the evolution grid).
+- [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
 - [ ] 2g. Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
       ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
 - [x] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF. *Closed 12 Dec: chapter "Black holes and
@@ -191,9 +200,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       interface. `Z4cGrid::set_prescribed_boundary`. Tests: prolongation exact for cubics; a lapse pulse
       crossing the interface agrees with a uniform fine grid, difference 1.6e-4 → 6.5e-6 (order 4.6).
       Prolongation is 4th-order Lagrange, not the planned 5th; fine so far.*
-- [ ] 3b. GPU and out-of-core for refined grids: prolongation/restriction kernels, levels resident on
+- [x] 3b. *Done 12 Dec for 0.5 (GpuRefined, bit for bit, 40–50×; out-of-core for refined levels not done: levels in GPU memory).* GPU and out-of-core for refined grids: prolongation/restriction kernels, levels resident on
       the card; bit-for-bit equal to the CPU refinement (as for the uniform grid).
-- [ ] 3c. Refinement in nr-run run files; Ψ₄ extraction on a coarse level.
+- [x] 3c. *Done (format 2 since 0.2; boxes that follow punctures added 12 Dec for 0.5).* Refinement in nr-run run files; Ψ₄ extraction on a coarse level.
 - [ ] 3d. Adaptive refinement: regrid by a truncation-error or curvature criterion, box clustering.
 
 ## 3x. AMD GPUs (HIP) — in progress (user decision 11 Dec: added next to CUDA, not replacing it)
@@ -318,6 +327,12 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *Design approved 11 Dec (api_design §11): `ConservativeMatter`, PLM+MC and HLLE first, Γ-law/polytrope,
       release 0.3. Tests: shock tubes, TOV in Cowling, TOV with full GR.*
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
+- [ ] 5d. Higher-order fluid numerics: PPM and WENO reconstruction, the HLLC Riemann solver, positivity preservation.
+- [ ] 5e. Equations of state: piecewise polytropes and tabulated nuclear equations of state (temperature, electron
+      fraction), with the primitive recovery they need.
+- [ ] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
+- [ ] 5g. Binary neutron-star initial data: import of standard solver outputs (e.g. FUKA, LORENE).
+- [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
 
 ## 6. A general run-file format
 - [~] 6x-a. HDF5 run output (`output::RunOutput`, `hdf5-pure` 0.48.0 pinned): series per observer, attributes,
@@ -421,6 +436,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 19:31: roadmap extended (user): several box chains, waveforms, horizon spin, spectral binary data, CCE, fluid numerics, EOS, fluids with refinement, BNS data import, neutrino transport; 3b, 3c ticked.
 - 12 Dec 2026, 17:09: 0.5 (B): moving boxes in run files (follow), bit for bit on the GPU (GR3).
 - 12 Dec 2026, 16:46: 0.5 (C): device = "gpu" for black-hole and flat run files, bit for bit with every observer (GR2).
 - 12 Dec 2026, 16:41: 0.5 (A): mesh refinement on the GPU, bit for bit (GR1), 40-50x the processor for two punctures.
