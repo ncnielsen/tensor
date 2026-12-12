@@ -142,7 +142,13 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       max|Θ| is reported as the accuracy). Schwarzschild m = 1: M_irr 0.999488 → 0.999967 (h = 0.1 → 0.05,
       4th order), radius 0.4998 vs 0.5. Θ checked against the exact isotropic profile. Round-off floor
       of the resolved residual ≈ 2e-8 (finite differences of the surface).*
-- [ ] 2e. Head-on Brill–Lindquist collision: merger, common horizon, waveform vs published.
+- [x] 2e. Head-on Brill–Lindquist collision: merger, common horizon, waveform vs published.
+      *Done 12 Dec (rerun with the horizon fixes, n = 65, 4 levels, separation 2, to t = 60, via nr-farm on the GPU
+      machine's CPU): common horizon found from t = 6.0 (M_irr 0.956, 0.982 at t = 7, 0.998 at t = 10), individual
+      horizons until t ≈ 10 (M_irr 0.562–0.566, punctures from z = 1.03 to 0.19); final M_irr 0.9987 at t ≈ 15–20 against
+      1 − E_rad = 0.9991; E_rad = 9.08e-4 M at R = 10 (within the published range, Anninos et al. 1995); Ψ₄₂₀ peak at
+      t = 20. Known limitation: after t ≈ 20 M_irr drifts down (0.9937 at t = 60), as in the single-hole runs (outer
+      boundary suspected; larger-box test open).*
       *First run 11 Dec (n = 65, 4 levels, h = 0.5 … 0.0625, separation 2, to t = 60; on the GPU machine's CPU under
       Windows, 3.5 h): stable to the end; individual horizons lost near t = 6; |ψ₄₂₀|·R peaks at t = 20 (retarded
       t ≈ 10); E_rad = 9.1e-4 M at R = 10 (not extrapolated, one resolution), within the published range for
@@ -242,7 +248,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [x] 3y-2. ~~Portable maths~~: dropped by user decision (11 Dec). Tried: a `libm`-based trait gave identical
       initial-data checksums on Linux and Windows (without it they differ in the last bits); reverted because
       the renamed calls cost readability. Cross-platform runs agree to round-off; same-platform runs bit for bit.
-- [ ] 3y-3. `nr-farm` minimal: coordinator, workers, jobs, results back.
+- [x] 3y-3. `nr-farm` minimal: coordinator, workers, jobs, results back. *In use from 11 Dec night: the ρ = 4 benchmark runs, the head-on rerun and the fluid runs on the GPU machine's processor.*
       *First version 11 Dec (`farm/`, binary `nr-farm`): push model over SSH (or local), job = commit + build +
       command + inputs, results = the job folder; per-worker slots, nice, CPU list, environment; add / status /
       dispatch / collect / run. End-to-end test with a local worker (inputs, environment, slots, failure, results).
@@ -316,7 +322,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
-- [ ] 6x. `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
+- [x] 6x. (closed 12 Dec: superseded by format 2, 6x-b/6x-c) `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
       general run file (grid or refinement levels, initial data: analytic, Brill–Lindquist, Bowen–York,
       matter; gauge; observers: constraints, ADM, Ψ₄ spheres, horizons; checkpoints), with the pump as one
       initial-data/source kind provided by the study crate. Keeps format 1 files working.
@@ -353,6 +359,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       2.706, −5.1%), H1 = 4.271 kHz; central density drifts +3.7% over the run, rest mass −0.1%. Low frequencies are
       expected at this resolution (16 points across the radius); h = 0.25 decides the convergence.*
 ## Log
+- 12 Dec 2026, 02:40: 2e done (head-on: common horizon from t = 6, final M_irr 0.9987, E_rad 9.08e-4 M); 3y-3 ticked; 6x closed.
 - 12 Dec 2026, 01:56: F-mode, Cowling h = 0.5: 2.567 kHz (reference 2.706); h = 0.25 pending.
 - 12 Dec 2026, 01:25: 0.3 item 4: TOV stars in run files (kind tov, cowling, fluid observer, checkpoints).
 - 12 Dec 2026, 01:19: 0.3 item 2: TOV oscillation runs queued; targets 2.706 kHz (Cowling), 1.458 kHz (full GR).
