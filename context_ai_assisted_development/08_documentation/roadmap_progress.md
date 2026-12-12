@@ -199,13 +199,16 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       bit-for-bit unchanged (GP tests on iconia).
       *Verified 11 Dec on the RTX 4090 under Windows 11 (main branch, gpu/test_on_windows.ps1): 13 pass, every
       bit-for-bit comparison 0 values differ; GP8 image/Weyl tolerance cases as on Linux (pow in the linear code).*
-- [ ] 3x-b. HIP implementation: runtime + hipRTC loaded at run time (the crate still builds without ROCm);
+- [x] 3x-b. HIP implementation: runtime + hipRTC loaded at run time (the crate still builds without ROCm);
       the same `.cu` kernels (no warp intrinsics, shared memory or atomics), `-ffp-contract=off` as fmad = false.
       *Written 11 Dec (`gpu/src/hip.rs`, `--features hip`; libloading for libamdhip64/libhiprtc): the subset of the
       CUDA API the crate uses, under the same names, so lib.rs is unchanged. All streams are one HIP stream
       (ordering trivially correct; the out-of-core overlap is given up for now); host copies complete before
       returning. Compiles; with NR_REQUIRE_GPU=1 a missing device is an error, not a skip. Not yet run on AMD.*
-- [ ] 3x-c. First AMD test: Radeon RX 9070 XT (gfx1201), Ubuntu 26.04, ROCm from the Ubuntu archive; a one-script
+- [x] 3x-c. *Done 12 Dec (RX 9070 XT at the second site, via the VPN): first run 11/13 — the low-storage RK stage
+      differed (a non-inlined device function overflowed AMD's default stack silently); inlined (fd5a406), then 13/13 bit
+      for bit; Z4c rhs 22.2 ns per point. CUDA re-tested unchanged. Log: benchmarks/results/gpu_devices/rx9070xt_20261212.txt.*
+      First AMD test: Radeon RX 9070 XT (gfx1201), Ubuntu 26.04, ROCm from the Ubuntu archive; a one-script
       test (`gpu/test_on_amd.sh`). Fallback if hipRTC fails: kernels compiled ahead of time with hipcc.
 - [ ] 3x-d. Device table (`gpu/devices.json`, rendered on the Package page) updated from the run: done for the
       table itself 11 Dec; rows move to "tested" only from an actual run.
@@ -382,6 +385,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 12:36: 3x-b/3x-c done: HIP backend passes all GP tests bit for bit on the RX 9070 XT after a stack fix (inlining); HIP goes into 0.3 (user's condition met).
 - 12 Dec 2026, 12:11: 0.3 CCZ4 cross-check: the star with CCZ4 agrees with Z4c (F 1.439 vs 1.457 kHz); 0.3 ready to publish.
 - 12 Dec 2026, 09:48: RELEASE 0.2.2 (user): all five crates, README links absolute; tag v0.2.2 on branch release-0.2.2; main at 0.2.2.
 - 12 Dec 2026, 09:24: RELEASE 0.2.1 (user): numerical-relativity-gpu only, the NVRTC architecture fallback for RTX 50-series; tag v0.2.1 on branch release-0.2.1.

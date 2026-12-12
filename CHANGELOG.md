@@ -31,11 +31,15 @@ All notable changes are recorded here. The format follows
   80 GB, RTX 5090. Z4c right-hand side, n = 149: 8.8, 4.6 and 9.4 ns per point. New script
   `gpu/test_on_cuda.sh` for Linux machines with an NVIDIA driver (fetches NVRTC if missing).
 
-### On `main` but not part of 0.2 (behind non-default features)
-- `unstable-fluids` (numerical-relativity): a relativistic perfect fluid, 1D (`fluid`) and on a curved
-  slice coupled to Z4c with TOV stars (`fluid3d`). Planned for 0.3.
-- `hip` (numerical-relativity-gpu): an AMD backend (HIP/ROCm) for the same kernels; not yet run on AMD
-  hardware (`gpu/test_on_amd.sh`).
+### Added: AMD GPUs
+- The HIP backend (`numerical-relativity-gpu`, feature `hip`): the same kernels on AMD cards through ROCm, the
+  runtime and hipRTC loaded at run time (the crate still builds without ROCm). Tested on a Radeon RX 9070 XT
+  (RDNA4, Ubuntu 26.04, ROCm 7.1 from the Ubuntu archive): all GP tests bit for bit against the processor.
+  Script `gpu/test_on_amd.sh`.
+
+### Fixed (GPU)
+- HIP: the low-storage Runge–Kutta stage was corrupted on AMD because a non-inlined device function overflowed
+  the default stack without an error; the function is inlined now (CUDA results unchanged, re-tested).
 
 ## [0.2.2] — 2026-12-12
 

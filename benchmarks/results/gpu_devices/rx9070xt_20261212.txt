@@ -1,0 +1,101 @@
+# gpu/test_on_amd.sh on an AMD Radeon RX 9070 XT (RDNA4, gfx1201), 12 Dec 2026, commit fd5a406; Ubuntu 26.04.1 from a USB SSD,
+# Ryzen 7 9800X3D; ROCm package / kernel: 7.1.0-0ubuntu6 7.0.0-30-generic ; HIP_VISIBLE_DEVICES=0 (the processor's own graphics excluded).
+# First run (commit a5ff057): 11 of 13 passed; the low-storage RK stage differed (GP9a 0.196, GP13c 0.146): a non-inlined
+# device function overflowed the default stack silently. Fixed in fd5a406 (inlined); this log is the run after the fix.
+# Build and install lines omitted.
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+7.0.0-30-generic
+03:00.0 VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Navi 48 [Radeon RX 9070/9070 XT/9070 GRE] (rev c0)
+12:00.0 VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Granite Ridge [Radeon Graphics] (rev cb)
+target architecture: gfx1201
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+30 | readme = "README.md"
+18 | cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
+running 14 tests
+test linear_tests::gpu_linear_lsrk_matches_cpu ... GP10 LSRK (None), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP10 LSRK (Some(4.0)), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP10 low-storage vs RK4 mode: Z4c image equal true, Weyl equal true (58956 non-zero), spheres equal true
+ok
+test linear_tests::gpu_linear_matches_cpu ... GP8 rhs (None): 0 of 511758 values differ, max |Δ| = 0.0e0 (scale 2.7e-2)
+GP8 RK4 (None), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP8 rhs (Some(4.0)): 0 of 511758 values differ, max |Δ| = 0.0e0 (scale 2.7e-2)
+GP8 RK4 (Some(4.0)), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP8 Z4c image: 881 of 433026 values differ, max |Δ| = 9.9e-16 (scale 1.0e0)
+GP8 Weyl: 2516 of 236196 values differ, max |Δ| = 1.2e-14 (scale 1.2e-2)
+ok
+test linear_tests::gpu_linear_out_of_core_equals_in_core ... GP11 linear out-of-core, slab 4 (6 slabs), 3 steps: state 0 of 511758 differ, image 0 of 433026 differ, Weyl 0 of 236196 differ (58956 non-zero)
+GP11 linear out-of-core, slab 5 (5 slabs), 3 steps: state 0 of 511758 differ, image 0 of 433026 differ, Weyl 0 of 236196 differ (58956 non-zero)
+GP11 linear out-of-core, slab 7 (4 slabs), 3 steps: state 0 of 511758 differ, image 0 of 433026 differ, Weyl 0 of 236196 differ (58956 non-zero)
+GP11 linear out-of-core, slab 27 (1 slabs), 3 steps: state 0 of 511758 differ, image 0 of 433026 differ, Weyl 0 of 236196 differ (58956 non-zero)
+ok
+test tests::gpu_wave_matches_cpu ... GP1 GPU vs CPU wave, n = 40, 40 RK4 steps: max |Δ| = 0.00e0 (scale 8.18)
+ok
+test tests::gpu_wave_throughput ... GP2 GPU wave, n = 256 (16 M points): 47.10 ms per RK4 step, 0.70 ns per point per RHS
+ok
+test z4c_tests::gpu_einstein_maxwell_band_matches_cpu ... GP5 Einstein–Maxwell + band (radpower None), n = 25: max |Δ| = 0.00e0 (scale 1.20e0, EM rhs 5.30e-1), 0 of 437500 values differ
+GP5 Einstein–Maxwell + band (radpower Some(4.0)), n = 25: max |Δ| = 0.00e0 (scale 1.21e0, EM rhs 5.30e-1), 0 of 437500 values differ
+ok
+test z4c_tests::gpu_lsrk_matches_reference_and_rk4 ... GP9a LSRK GPU vs CPU reference, 6 steps: max |Δ| = 0.00e0 (scale 1.18e0)
+GP9b |LSRK − RK4| at t = 1.2: dt = 0.075, 0.0375, 0.01875 → 6.65e-4, 5.10e-5, 3.48e-6 (ratios 13.0, 14.7)
+GP9c Weyl in the work array: 0 of 187500 values differ (40500 non-zero); sphere samples equal: true
+ok
+test z4c_tests::gpu_out_of_core_equals_in_core ... GP10 out-of-core, slab 4 (6 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+GP10 out-of-core, slab 5 (5 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+GP10 out-of-core, slab 7 (4 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+GP10 out-of-core, slab 25 (1 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+ok
+test z4c_tests::gpu_out_of_core_throughput ... ignored
+test z4c_tests::gpu_rk4_matches_cpu ... GP6 RK4, Einstein–Maxwell + NewRad, n = 25, 10 steps: max |Δ| = 0.00e0, 0 of 437500 values differ
+ok
+test z4c_tests::gpu_user_matter_scalar_field ... GP13a verify_matter (scalar field, user code): max |CPU − GPU| = 0.00e0 (scale 1.21e0)
+GP13a verify_matter with CCZ4 (scalar field): max |CPU − GPU| = 0.00e0 (scale 1.21e0)
+GP13b user matter, GPU in-core vs out-of-core, 4 LSRK steps: 0 of 421875 values differ
+GP13c user matter, GPU vs CPU after 4 steps: max |Δ| = 0.00e0 (scale 1.19e0)
+ok
+test z4c_tests::gpu_weyl_and_sphere_match_cpu ... GP7 Weyl fields, n = 25: max |Δ| = 0.00e0, 0 of 187500 values differ (40500 non-zero); sphere R = 2, 128 nodes: 0 interpolated values differ
+ok
+test z4c_tests::gpu_z4c_rhs_matches_cpu ... GP3 Z4c rhs (1+log, Gamma-driver), n = 25: max |Δ| = 0.00e0 (scale 2.58e-1), 0 values differ
+GP3 Z4c rhs (harmonic, frozen shift), n = 25: max |Δ| = 0.00e0 (scale 2.58e-1), 0 values differ
+GP3 Z4c rhs (frozen lapse), n = 25: max |Δ| = 0.00e0 (scale 2.58e-1), 0 values differ
+GP3 Z4c rhs (harmonic lapse and shift), n = 25: max |Δ| = 0.00e0 (scale 3.18e-1), 0 values differ
+GP3 Z4c rhs (Gamma driver, coefficient 1), n = 25: max |Δ| = 0.00e0 (scale 2.91e-1), 0 values differ
+GP3 Z4c rhs (CCZ4, damped), n = 25: max |Δ| = 0.00e0 (scale 2.59e-1), 0 values differ
+GP3 Z4c rhs (Z4cc, harmonic lapse and shift), n = 25: max |Δ| = 0.00e0 (scale 3.18e-1), 0 values differ
+GP3 Z4c rhs (χ below the floor at some points), n = 25: max |Δ| = 0.00e0 (scale 7.62e3), 0 values differ
+ok
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 64.8 ms per rhs, 22.2 ns per point
+ok
+test result: ok. 13 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 320.90s
+Warning: Resource leak detected by SharedSignalPool, 71347 Signals leaked.
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+cargo test exit status 0 after 327 s
+GP10 LSRK (Some(4.0)), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP10 low-storage vs RK4 mode: Z4c image equal true, Weyl equal true (58956 non-zero), spheres equal true
+GP8 RK4 (None), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP8 rhs (Some(4.0)): 0 of 511758 values differ, max |Δ| = 0.0e0 (scale 2.7e-2)
+GP8 RK4 (Some(4.0)), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP8 Z4c image: 881 of 433026 values differ, max |Δ| = 9.9e-16 (scale 1.0e0)
+GP8 Weyl: 2516 of 236196 values differ, max |Δ| = 1.2e-14 (scale 1.2e-2)
+GP11 linear out-of-core, slab 5 (5 slabs), 3 steps: state 0 of 511758 differ, image 0 of 433026 differ, Weyl 0 of 236196 differ (58956 non-zero)
+GP11 linear out-of-core, slab 7 (4 slabs), 3 steps: state 0 of 511758 differ, image 0 of 433026 differ, Weyl 0 of 236196 differ (58956 non-zero)
+GP11 linear out-of-core, slab 27 (1 slabs), 3 steps: state 0 of 511758 differ, image 0 of 433026 differ, Weyl 0 of 236196 differ (58956 non-zero)
+GP5 Einstein–Maxwell + band (radpower Some(4.0)), n = 25: max |Δ| = 0.00e0 (scale 1.21e0, EM rhs 5.30e-1), 0 of 437500 values differ
+GP9b |LSRK − RK4| at t = 1.2: dt = 0.075, 0.0375, 0.01875 → 6.65e-4, 5.10e-5, 3.48e-6 (ratios 13.0, 14.7)
+GP9c Weyl in the work array: 0 of 187500 values differ (40500 non-zero); sphere samples equal: true
+GP10 out-of-core, slab 5 (5 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+GP10 out-of-core, slab 7 (4 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+GP10 out-of-core, slab 25 (1 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+GP13a verify_matter with CCZ4 (scalar field): max |CPU − GPU| = 0.00e0 (scale 1.21e0)
+GP13b user matter, GPU in-core vs out-of-core, 4 LSRK steps: 0 of 421875 values differ
+GP13c user matter, GPU vs CPU after 4 steps: max |Δ| = 0.00e0 (scale 1.19e0)
+GP3 Z4c rhs (harmonic, frozen shift), n = 25: max |Δ| = 0.00e0 (scale 2.58e-1), 0 values differ
+GP3 Z4c rhs (frozen lapse), n = 25: max |Δ| = 0.00e0 (scale 2.58e-1), 0 values differ
+GP3 Z4c rhs (harmonic lapse and shift), n = 25: max |Δ| = 0.00e0 (scale 3.18e-1), 0 values differ
+GP3 Z4c rhs (Gamma driver, coefficient 1), n = 25: max |Δ| = 0.00e0 (scale 2.91e-1), 0 values differ
+GP3 Z4c rhs (CCZ4, damped), n = 25: max |Δ| = 0.00e0 (scale 2.59e-1), 0 values differ
+GP3 Z4c rhs (Z4cc, harmonic lapse and shift), n = 25: max |Δ| = 0.00e0 (scale 3.18e-1), 0 values differ
+GP3 Z4c rhs (χ below the floor at some points), n = 25: max |Δ| = 0.00e0 (scale 7.62e3), 0 values differ
+test result: ok. 13 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 320.90s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Log: gpu/amd_test_20261212_1228.log (please send this file)
