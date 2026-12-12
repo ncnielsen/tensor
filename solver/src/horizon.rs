@@ -336,6 +336,12 @@ pub fn find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings)
     Some(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion: max_theta, iterations })
 }
 
+/// Largest |Θ| at the quadrature nodes for a surface found by Newton's method to count as a horizon.
+/// Correct surfaces with l ≤ 8 reach 0.34 for the most pinched common horizon (two Brill–Lindquist holes
+/// at separation 0.7 M, grid spacing 0.03) and 1.6e-4 for a round one; a spurious surface accepted in a
+/// head-on evolution had 1.87.
+pub const MAX_EXPANSION: f64 = 1.0;
+
 fn quadrature_nodes(n_theta: usize) -> Vec<(f64, f64, f64)> {
     let (mu, w) = gauss_legendre(n_theta);
     let n_phi = 2 * n_theta;
@@ -369,6 +375,11 @@ pub fn ellipsoid_coefficients(axis: [f64; 3], a: f64, b: f64, l_max: usize, n_th
 pub fn find_horizon_from(g: &Z4cGrid, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings) -> Option<Horizon> {
     let nodes = quadrature_nodes(s.n_theta);
     let (coef, max_theta, iterations) = newton_horizon(g, centre, coef, s, &nodes)?;
+    // the resolved residual can converge on a surface the expansion does not vanish on (under-resolved,
+    // e.g. a pinched surface on a coarse grid): that is no horizon
+    if max_theta > MAX_EXPANSION {
+        return None;
+    }
     let (a, mean_radius) = area(g, centre, &coef, s.l_max, s.n_theta)?;
     Some(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion: max_theta, iterations })
 }
@@ -394,7 +405,9 @@ pub fn find_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]]
         }
     }
     let ext = rel.iter().map(|p| (p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2]).abs()).fold(0.0, f64::max);
-    for (da, b) in [(0.25, 0.25), (0.35, 0.4), (0.2, 0.15)] {
+    // initial-data sizes first (a quarter of the mass beyond the punctures), then the larger coordinate
+    // sizes of an evolution in the moving-puncture gauge (horizon radius ≈ M)
+    for (da, b) in [(0.25, 0.25), (0.35, 0.4), (0.2, 0.15), (0.7, 0.8), (1.0, 1.1)] {
         let coef = ellipsoid_coefficients(axis, ext + da * mass, b * mass, s.l_max, s.n_theta);
         if let Some(h) = find_horizon_from(g, centre, coef, s) {
             return Some(h);
@@ -541,7 +554,7 @@ mod tests {
             let t0 = std::time::Instant::now();
             let hz = find_common_horizon(&g, [off, off, off], &p, 1.0, &s).expect("common horizon");
             let (rp, re) = (shape(&hz.coefficients, hz.l_max, 0.0, 0.0), shape(&hz.coefficients, hz.l_max, std::f64::consts::FRAC_PI_2, 0.0));
-            println!("separation {}: M_irr {:.4}, r(pole) {rp:.4} (independent {pole}), r(equator) {re:.4} ({equator}), {} Newton iterations, {:.0} s", 2.0 * half_sep, hz.irreducible_mass, hz.iterations, t0.elapsed().as_secs_f64());
+            println!("separation {}: M_irr {:.4}, r(pole) {rp:.4} (independent {pole}), r(equator) {re:.4} ({equator}), max|Θ| {:.3e}, {} Newton iterations, {:.0} s", 2.0 * half_sep, hz.irreducible_mass, hz.max_expansion, hz.iterations, t0.elapsed().as_secs_f64());
             assert!((rp - pole).abs() < 2e-3 && (re - equator).abs() < 2e-3, "separation {}: {rp} {re}", 2.0 * half_sep);
         }
     }
