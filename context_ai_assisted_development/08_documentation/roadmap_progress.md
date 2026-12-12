@@ -340,7 +340,12 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *Item 3 done 12 Dec: an exact SRHD Riemann solver (benchmarks/tools/srhd_riemann_exact.py) gives for Martí & Müller's
       problem 1: v* = 0.7139903, shock speed 0.8283727, p* = 1.447686, shell density 5.0706 (the literature's 0.714 / 0.828);
       the 1D test now asserts against it (peak 0.719 at the coarse test grid, 0.7% overshoot at the shell edge).*
+      *Item 2 started 12 Dec: `tov_oscillation` example and `benchmarks/tools/tov_frequency.py`; runs queued on the farm
+      (Cowling h = 0.5 to t = 1000, h = 0.25 to t = 600; Z4c h = 0.5 to t = 1000). Targets for this star (K = 100, Γ = 2,
+      ρ_c = 1.28e-3), as cited in arXiv:1011.3010 sec. 3: F-mode 2.706 kHz in Cowling and 1.458 kHz in full GR (mode
+      calculations); that paper's 3D measurements 2.684(40) and 1.440(50) kHz.*
 ## Log
+- 12 Dec 2026, 01:19: 0.3 item 2: TOV oscillation runs queued; targets 2.706 kHz (Cowling), 1.458 kHz (full GR).
 - 12 Dec 2026, 01:07: 0.3 item 3: shock tube confirmed against an exact Riemann solver (v* = 0.71399).
 - 12 Dec 2026, 01:06: 0.3 scope decided (user): fluids on the CPU on uniform grids, HIP if tested; fluid GPU port in 0.4.
 - 12 Dec 2026, 01:00: benchmark matrix with the paper's settings complete (Z4c, CCZ4; ρ = 1, 2, 4; ρ = 4 via nr-farm on the
