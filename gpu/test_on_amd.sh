@@ -1,6 +1,7 @@
 #!/bin/bash
 # The AMD GPU test (roadmap 3x-c): build the GPU crate with the HIP backend and run its tests, every
-# result compared with the processor's. For Ubuntu 26.04 with a ROCm-supported Radeon or Instinct card.
+# result compared with the processor's. For Ubuntu 26.04 with a ROCm-supported Radeon or Instinct card,
+# and for rented Instinct machines with ROCm in /opt/rocm (roadmap 3z-b; as root in a container too).
 #
 #   git clone https://github.com/ncnielsen/tensor.git && cd tensor && gpu/test_on_amd.sh
 #
@@ -24,21 +25,28 @@ grep PRETTY_NAME /etc/os-release
 uname -r
 lspci | grep -i -E "vga|display|3d" || echo "lspci: no display controller listed"
 
+SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+
 step "ROCm (HIP runtime and hipRTC)"
-if ! ldconfig -p | grep -q libamdhip64 || ! ldconfig -p | grep -q libhiprtc; then
-    sudo apt-get update
+# rented Instinct machines usually come with ROCm in /opt/rocm, outside the linker's cache
+for r in /opt/rocm/lib /opt/rocm/lib64; do [ -d "$r" ] && export LD_LIBRARY_PATH="$r:${LD_LIBRARY_PATH:-}" && export PATH="/opt/rocm/bin:$PATH"; done
+have() { ldconfig -p | grep -q "$1" || ls /opt/rocm/lib*/"$1"* >/dev/null 2>&1; }
+if ! have libamdhip64 || ! have libhiprtc; then
+    $SUDO apt-get update
     # the ROCm meta package of the Ubuntu archive (26.04 and later); rocminfo for the checks below
-    sudo apt-get install -y rocm rocminfo || {
+    $SUDO apt-get install -y rocm rocminfo || {
         echo "Could not install the 'rocm' package. What the archive offers:"
         apt-cache search --names-only "rocm|hip" | head -40
         exit 1
     }
 fi
-ldconfig -p | grep -E "libamdhip64|libhiprtc" || { echo "HIP runtime or hipRTC library still not found"; exit 1; }
+have libamdhip64 && have libhiprtc || { echo "HIP runtime or hipRTC library still not found"; exit 1; }
 
 step "Access to the GPU (groups render and video)"
-if ! id -nG | grep -qw render || ! id -nG | grep -qw video; then
-    sudo usermod -aG render,video "$USER"
+if [ -z "$SUDO" ]; then
+    echo "running as root (a container): access given"
+elif ! id -nG | grep -qw render || ! id -nG | grep -qw video; then
+    $SUDO usermod -aG render,video "$USER"
     echo "Added $USER to the groups render and video. Log out and in (or reboot), then run this script again."
     exit 0
 fi
@@ -52,13 +60,13 @@ echo "target architecture: ${NR_HIP_ARCH:-default of the current device}"
 step "Rust"
 if ! command -v cargo >/dev/null; then
     [ -f "$HOME/.cargo/env" ] || {
-        sudo apt-get install -y build-essential curl
+        $SUDO apt-get install -y build-essential curl
         curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
     }
     . "$HOME/.cargo/env"
 fi
 cargo --version
-command -v cc >/dev/null || sudo apt-get install -y build-essential
+command -v cc >/dev/null || $SUDO apt-get install -y build-essential
 
 step "Build and test with the HIP backend (a missing GPU is an error, not a skip)"
 start=$(date +%s)

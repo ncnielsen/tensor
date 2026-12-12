@@ -8,3 +8,5 @@
 
 # AMD test logs (gpu/test_on_amd.sh)
 gpu/amd_test_*.log
+gpu/cuda_test_*.log
+gpu/.nvrtc/

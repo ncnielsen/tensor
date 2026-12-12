@@ -221,6 +221,8 @@ Both in the code on `main`; the running production series stays on its frozen co
 
 ## 3z. Data-centre GPUs, rented (user request 11 Dec 2026)
 Test the GPU backends on data-centre cards by renting cloud instances by the hour, instead of owning them.
+*Plan decided by the user 12 Dec: RunPod for NVIDIA and AMD Instinct on Linux, Azure only for Windows, no AWS;
+steps 0–4 in `02_design/cloud_gpu_tests.md`. `gpu/test_on_cuda.sh` added (checked on the GPU machine).*
 - [ ] 3z-a. NVIDIA (A100 or H100): the GP tests (bit for bit against the CPU) and a speed measurement (GP2/GP4 style:
       ns per point per right-hand side; f64 is about 30× faster than on the RTX 4090). Moves rows of `gpu/devices.json`
       from "expected" to "tested".
