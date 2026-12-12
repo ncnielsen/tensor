@@ -268,8 +268,9 @@ mod tests {
         let vmax = f.q.iter().map(|q| q.v).fold(f64::NEG_INFINITY, f64::max);
         println!("shock tube t = 0.4: max ρ {rmax:.3}, flow velocity behind the shock {vmax:.3}");
         assert!(f.q.iter().all(|q| q.rho > 0.0 && q.p > 0.0 && q.v.abs() < 1.0));
-        // the exact solution's shell moves at v = 0.714 (Martí & Müller, problem 1; value to be
-        // confirmed against the paper); the thin dense shell itself is smeared at this resolution
-        assert!((vmax - 0.714).abs() < 0.02, "shell velocity {vmax}");
+        // the exact solution (benchmarks/tools/srhd_riemann_exact.py): shell velocity 0.7139903, shock
+        // speed 0.8283727, p* = 1.447686; the peak velocity overshoots the plateau slightly at this
+        // resolution, and the thin dense shell is smeared
+        assert!((vmax - 0.7139903).abs() < 0.01, "shell velocity {vmax}");
     }
 }

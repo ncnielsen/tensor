@@ -337,7 +337,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       confirmed against Martí & Müller; (4) fluids in run files and nr-run (matter kind "fluid", TOV data, EOS, HDF5
       fields); (5) guide chapter "Fluids", website, changelog; (6) remove the unstable-fluids gate, tests, publish.
       Estimate: about 3–4 days of loop work plus compute (the oscillation runs are the long pole).
+      *Item 3 done 12 Dec: an exact SRHD Riemann solver (benchmarks/tools/srhd_riemann_exact.py) gives for Martí & Müller's
+      problem 1: v* = 0.7139903, shock speed 0.8283727, p* = 1.447686, shell density 5.0706 (the literature's 0.714 / 0.828);
+      the 1D test now asserts against it (peak 0.719 at the coarse test grid, 0.7% overshoot at the shell edge).*
 ## Log
+- 12 Dec 2026, 01:07: 0.3 item 3: shock tube confirmed against an exact Riemann solver (v* = 0.71399).
 - 12 Dec 2026, 01:06: 0.3 scope decided (user): fluids on the CPU on uniform grids, HIP if tested; fluid GPU port in 0.4.
 - 12 Dec 2026, 01:00: benchmark matrix with the paper's settings complete (Z4c, CCZ4; ρ = 1, 2, 4; ρ = 4 via nr-farm on the
   GPU machine's CPU): all gauge waves pass with 4th-order convergence (weak ones over all 1000 crossings; strong ones
