@@ -31,6 +31,7 @@ right-hand side at n = 149 (ns per point).
 | RTX A5000 | Ampere (8.6) | 550.144.03 | 24 GB | 19/19, bit for bit (incl. GR1–GR3) | 0.75 | 39.0 | 1670 s |
 | GeForce RTX 5080 | Blackwell (12.0) | 580.65.06 | 16 GB | 19/19, bit for bit (incl. GR1–GR3; NVRTC 12.4: fallback to sm_90) | 0.41 | 19.3 | 1225 s |
 | GeForce RTX 3080 | Ampere (8.6) | 580.95.05 | 10 GB | 19/19, bit for bit (incl. GR1–GR3) | 0.71 | 36.2 | 1252 s |
+| RTX 4000 Ada | Ada (8.9) | 595.112.07 | 20 GB | 19/19, bit for bit (incl. GR1–GR3) | 0.96 | 41.8 | 1728 s |
 
 Together with the cards tested earlier the same day (RTX 4090 at home, RTX 5090, A100 SXM, H100 SXM, MI300X,
 RX 9070 XT): 24 GPU models, five NVIDIA architectures from Volta (sm_70, 2017) to Blackwell (sm_100, sm_120) and two
