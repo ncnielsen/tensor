@@ -27,11 +27,14 @@ right-hand side at n = 149 (ns per point).
 | RTX PRO 6000 Blackwell Server | Blackwell (12.0) | 595.112.07 | 96 GB | 16/16, bit for bit (NVRTC 12.4: fallback to sm_90) | 0.23 | 10.9 | 673 s |
 | L4 | Ada (8.9) | 595.112.07 | 24 GB | 16/16, bit for bit | 1.03 | 43.0 | 1470 s |
 | RTX A4000 | Ampere (8.6) | 595.112.13 | 16 GB | 16/16, bit for bit | 1.16 | 56.4 | 1831 s |
+| L40 | Ada (8.9) | 550.144.03 | 48 GB | 19/19, bit for bit (incl. GR1–GR3) | 0.35 | 13.6 | 1588 s |
+| RTX A5000 | Ampere (8.6) | 550.144.03 | 24 GB | 19/19, bit for bit (incl. GR1–GR3) | 0.75 | 39.0 | 1670 s |
+| GeForce RTX 5080 | Blackwell (12.0) | 580.65.06 | 16 GB | 19/19, bit for bit (incl. GR1–GR3; NVRTC 12.4: fallback to sm_90) | 0.41 | 19.3 | 1225 s |
 
 Together with the cards tested earlier the same day (RTX 4090 at home, RTX 5090, A100 SXM, H100 SXM, MI300X,
 RX 9070 XT): 24 GPU models, five NVIDIA architectures from Volta (sm_70, 2017) to Blackwell (sm_100, sm_120) and two
 AMD architectures (CDNA3, RDNA4), every one equal to the processor bit for bit.
 
-Not tested (sold out on both clouds during the survey): RTX A5000, RTX A6000, RTX 4000 Ada, L40, RTX PRO 5000
-Blackwell, GeForce RTX 3080 / 3080 Ti / 3090 Ti / 4070 Ti / 4080 / 5080, B300. Rubin is not offered.
+Later the same evening (commit with the mesh-refinement tests GR1–GR3, 19 tests): L40, RTX A5000, RTX 5080, and the
+cards below as they came into stock. Still missing at the time of writing: see the device table. Rubin is not offered.
 Cost of the survey: about $10 (RunPod balance 18.45 → 8.89 including the last minutes of the earlier MI300X pod).
