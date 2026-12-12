@@ -15,7 +15,7 @@ categories.workspace = true
 exclude = ["results/", "runs/phase_b/", "runs/phase_c/", "*.log", "*.sh"]
 
 [dependencies]
-numerical-relativity = { path = "../../solver", version = "0.3.0" }
-numerical-relativity-gpu = { path = "../../gpu", version = "0.3.0" }
+numerical-relativity = { path = "../../solver", version = "0.4.0" }
+numerical-relativity-gpu = { path = "../../gpu", version = "0.4.0" }
 rayon = "1"
 toml = "0.8"

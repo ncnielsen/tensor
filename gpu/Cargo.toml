@@ -14,7 +14,7 @@ categories.workspace = true
 
 [dependencies]
 rayon = "1"
-numerical-relativity = { path = "../solver", version = "0.3.0" }
+numerical-relativity = { path = "../solver", version = "0.4.0" }
 cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
 libloading = { version = "0.8", optional = true }
 

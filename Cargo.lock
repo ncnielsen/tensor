@@ -166,7 +166,7 @@ dependencies = [
 
 [[package]]
 name = "legacy"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mimalloc",
  "numerical-relativity",
@@ -230,7 +230,7 @@ dependencies = [
 
 [[package]]
 name = "nr-farm"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "toml",
@@ -238,15 +238,16 @@ dependencies = [
 
 [[package]]
 name = "nr-run"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "numerical-relativity",
+ "numerical-relativity-gpu",
  "numerical-relativity-pump",
 ]
 
 [[package]]
 name = "numerical-relativity"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "hdf5-pure",
  "mimalloc",
@@ -256,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-gpu"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cudarc",
  "libloading 0.8.9",
@@ -266,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-pump"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "numerical-relativity",
  "numerical-relativity-gpu",
@@ -276,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-tensor"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "proc-macro2"

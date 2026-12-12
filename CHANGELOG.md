@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-12
+
+Neutron stars on the GPU: the perfect fluid in CUDA and HIP, alone or coupled to Z4c, equal to the processor bit
+for bit on NVIDIA and AMD cards and about 40 times faster than eight processor threads; `device = "gpu"` for
+stars in run files. The AMD Instinct MI300X joins the tested cards.
+
 ### Added
 - The perfect fluid on the GPU (CUDA and HIP): `GpuFluid` on a fixed spacetime and `GpuFluidZ4c` coupled to Z4c,
   equal to `Fluid3d` and `FluidZ4c` bit for bit (tests GF1, GF2); the coupling goes through the matter interface
