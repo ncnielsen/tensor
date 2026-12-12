@@ -1,0 +1,34 @@
+# The head-on collision of two equal Brill–Lindquist black holes (total mass 1, separation 2) on the GPU:
+# the run of solver/examples/head_on.rs (n = 65, 4 levels) as a run file, with the common-horizon search
+# of release 0.5 (ellipsoids along the punctures' axis, then the last surface found).
+format = 2
+[grid]
+spacing = 0.5
+points = 65
+levels = 4
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.03125, 0.03125, 1.03125]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.03125, 0.03125, -0.96875]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 20.0
+device = "gpu"
+[[observe]]
+kind = "horizon"
+every = 0.5
+level = 3
+r0 = 0.9
+l_max = 8
+[[observe]]
+kind = "track"
+every = 0.5
+[[observe]]
+kind = "psi4"
+every = 0.5
+radius = 10.0
