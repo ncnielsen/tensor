@@ -6,6 +6,25 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added: neutron stars (the perfect fluid)
+- A relativistic perfect fluid coupled to Einstein's equations: the Valencia formulation, PLM reconstruction with
+  the MC limiter, the HLLE Riemann solver, third-order TVD Runge–Kutta, a Γ-law equation of state, an atmosphere
+  (`fluid3d`, with the 1D special-relativistic solver `fluid` for the Riemann tests). The fluid's stress-energy is
+  the source of Z4c (`Z4cGrid::set_source`); `FluidZ4c` advances both together. On the processor, one grid level.
+- TOV stars: `fluid3d::Tov` (integrated from the centre, isotropic coordinates); in run files
+  `[initial_data] kind = "tov"` (k, gamma, rho_c, rho_atm), `[evolution] cowling` (the spacetime fixed), the
+  observer `fluid` (t, central and maximum density, rest mass, central lapse); checkpoints, bit-for-bit resume.
+- Example `tov_oscillation` and `benchmarks/tools/tov_frequency.py` (the radial modes);
+  `benchmarks/tools/srhd_riemann_exact.py` (the exact special-relativistic Riemann solution).
+- Validation: the Martí & Müller shock tube against the exact solution; the TOV star in equilibrium, converging
+  (central density drift to t = 20: 3.2%, 1.8%, 1.24% at h = 0.5, 0.25, 0.125); the radial F-mode within 1% of
+  the mode calculations at the finest grids (spacetime fixed 2.686 kHz against 2.706; coupled 1.472 against 1.458).
+  Guide chapter "Neutron stars: the perfect fluid".
+
+### Changed
+- The feature `unstable-fluids` is no longer needed (the fluid code is always built); it remains as an empty
+  feature so that existing build commands keep working.
+
 ### Tested (GPU)
 - Rented data-centre and new cards (roadmap 3z), all GP tests passing bit for bit: A100 SXM 80 GB, H100 SXM
   80 GB, RTX 5090. Z4c right-hand side, n = 149: 8.8, 4.6 and 9.4 ns per point. New script

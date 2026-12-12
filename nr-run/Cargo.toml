@@ -22,4 +22,5 @@ numerical-relativity-pump = { path = "../studies/spacetime-pumping", version = "
 
 [features]
 # fluids (TOV stars in run files) until release 0.3
+# Former gate of the fluid code (until 0.3); kept so that old build commands still work.
 unstable-fluids = ["numerical-relativity/unstable-fluids"]

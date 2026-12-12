@@ -30,7 +30,7 @@
 //! every = 1.0
 //! ```
 //!
-//! A neutron star (feature `unstable-fluids` until 0.3; one level, radiative boundary):
+//! A neutron star (one level, radiative boundary):
 //! ```toml
 //! [initial_data]
 //! kind = "tov"             # a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect fluid

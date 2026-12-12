@@ -42,12 +42,9 @@
 
 pub mod boundary;
 pub mod flux;
-/// Relativistic perfect fluid, 1D special relativity (work in progress for 0.3; feature `unstable-fluids`).
-#[cfg(feature = "unstable-fluids")]
+/// Relativistic perfect fluid, 1D special relativity: the Riemann-problem tests of the numerics.
 pub mod fluid;
-/// Relativistic perfect fluid on a curved slice, coupled to Z4c; TOV stars (work in progress for 0.3;
-/// feature `unstable-fluids`).
-#[cfg(feature = "unstable-fluids")]
+/// Relativistic perfect fluid on a curved slice (Valencia formulation), coupled to Z4c; TOV stars.
 pub mod fluid3d;
 pub mod horizon;
 pub mod initial_data;

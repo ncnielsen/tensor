@@ -1,7 +1,6 @@
 # Neutron stars: the perfect fluid
 
-*Planned for release 0.3; on `main` behind the feature `unstable-fluids`. On the processor, on one grid
-level; the GPU follows in 0.4, mesh refinement with fluids later.*
+*Since release 0.3. On the processor, on one grid level; the GPU follows in 0.4, mesh refinement with fluids later.*
 
 A relativistic perfect fluid, coupled to Einstein's equations: the matter of neutron stars.
 
@@ -54,8 +53,7 @@ every = 10.0
 ```
 
 `nr-run check` describes the file; `nr-run run` writes the series into one HDF5 file and checkpoints
-as for every run (a resumed star run equals an uninterrupted one bit for bit). Build `nr-run` with
-`--features unstable-fluids` until 0.3.
+as for every run (a resumed star run equals an uninterrupted one bit for bit).
 
 The star is the solution of the Tolman–Oppenheimer–Volkoff equations, integrated from the centre and
 transformed to isotropic coordinates (`fluid3d::Tov`). For the standard test star (K = 100, Γ = 2,
@@ -78,7 +76,7 @@ are a standard test. Example `tov_oscillation` records the central density, and
 `benchmarks/tools/tov_frequency.py` takes the spectrum:
 
 ```sh
-cargo run --release -p numerical-relativity --features unstable-fluids --example tov_oscillation -- cowling 49 0.5 1000 1 > cowling.txt
+cargo run --release -p numerical-relativity --example tov_oscillation -- cowling 49 0.5 1000 1 > cowling.txt
 python3 benchmarks/tools/tov_frequency.py cowling.txt 50
 ```
 

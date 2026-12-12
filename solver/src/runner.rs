@@ -83,13 +83,10 @@ pub fn build(rf: &RunFile) -> Result<Refined, String> {
             }
         }
         // the star's spacetime on its one level (the fluid itself is set up by the fluid branch of run_with)
-        #[cfg(feature = "unstable-fluids")]
         InitialDataSpec::Tov { k, gamma, rho_c, .. } => {
             let tov = crate::fluid3d::Tov::solve(*k, *gamma, *rho_c);
             r.levels[0].fill_from_adm(|x| tov.at(x).0);
         }
-        #[cfg(not(feature = "unstable-fluids"))]
-        InitialDataSpec::Tov { .. } => return Err("a star (initial data kind \"tov\") needs the feature unstable-fluids until release 0.3".into()),
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
     }
     let _ = psi;
@@ -302,10 +299,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 /// checkpoint of the same run file exists, and removes it when the run is complete.
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     if let InitialDataSpec::Tov { .. } = rf.initial_data {
-        #[cfg(feature = "unstable-fluids")]
         return run_fluid(rf, name, out_dir, attrs, opts, log);
-        #[cfg(not(feature = "unstable-fluids"))]
-        return Err("a star (initial data kind \"tov\") needs the feature unstable-fluids until release 0.3".into());
     }
     validate(rf)?;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
@@ -537,7 +531,6 @@ radius = 3.5
 
     /// A TOV star from a run file (0.3 item 4), coupled and Cowling: the fluid observer, its
     /// equilibrium over a short run, and a stop-and-resume equal to the straight run bit for bit.
-    #[cfg(feature = "unstable-fluids")]
     #[test]
     fn a_star_from_a_run_file() {
         let text = r#"
@@ -656,7 +649,6 @@ radius = 3.5
     }
 }
 
-#[cfg(feature = "unstable-fluids")]
 const CK_FLUID_MAGIC: &[u8; 8] = b"NRCKFL01";
 
 /// The fluid branch of [`run_with`] (0.3 item 4): a polytropic TOV star on one level, the fluid
@@ -664,7 +656,6 @@ const CK_FLUID_MAGIC: &[u8; 8] = b"NRCKFL01";
 /// `constraints`, `adm` and `fluid` (t, ρ_c, ρ_max, rest mass, α_c). Checkpoints hold the grid, the
 /// fluid's conserved and primitive variables (the primitives seed the next recovery, so a resumed
 /// run equals an uninterrupted one bit for bit) and the output so far.
-#[cfg(feature = "unstable-fluids")]
 fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     use crate::fluid::GammaLaw;
     use crate::fluid3d::{Fluid3d, FluidZ4c, Tov};
