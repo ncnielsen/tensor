@@ -12,7 +12,8 @@
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
-//! ([`RunOptions`]). Not yet: GPU (refined levels on the GPU are roadmap 3b).
+//! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies
+//! the steppers (nr-run), bit for bit.
 
 use crate::horizon::{find_horizon, HorizonSettings};
 use crate::output::RunOutput;
@@ -159,11 +160,15 @@ pub struct RunOptions {
     /// The GPU stepper for stars (`[evolution] device = "gpu"`), supplied by a program that links the
     /// GPU crate (`nr-run`: `numerical_relativity_gpu::star_stepper`).
     pub star_gpu: Option<StarStepperFactory>,
+    /// The GPU stepper for every other run (`[evolution] device = "gpu"`: a refined hierarchy, e.g.
+    /// black holes), supplied by a program that links the GPU crate (`nr-run`:
+    /// `numerical_relativity_gpu::refined_stepper`).
+    pub refined_gpu: Option<RefinedStepperFactory>,
 }
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None }
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None }
     }
 }
 
@@ -175,6 +180,25 @@ pub trait StarStepper {
     /// checkpoints.
     fn download_into(&mut self, fz: &mut crate::fluid3d::FluidZ4c) -> Result<(), String>;
 }
+
+/// A refined hierarchy evolved elsewhere than in the processor objects (on the GPU), equal to them bit
+/// for bit. The runner copies back only what it needs: the shift for puncture tracking at every step,
+/// level 0 at every step when a Ψ₄ flux is accumulated, everything for observers and checkpoints.
+pub trait RefinedStepper {
+    /// One coarse step (finer levels take 2^l steps), as `Refined::step`.
+    fn step(&mut self, dt: f64, params: &crate::z4c::Z4cParams, eps_ko: f64) -> Result<(), String>;
+    /// Copy the whole state into `r` (fields of every level, time, origins, time history).
+    fn download_into(&mut self, r: &mut crate::refinement::Refined) -> Result<(), String>;
+    /// Copy the fields of level `l` into `r.levels[l]`.
+    fn download_level(&mut self, l: usize, r: &mut crate::refinement::Refined) -> Result<(), String>;
+    /// Copy the shift β^i of every level into `r` (the other fields stay as they are).
+    fn download_shift(&mut self, r: &mut crate::refinement::Refined) -> Result<(), String>;
+    /// Replace the state by `r`'s (after moving levels on the processor).
+    fn upload_from(&mut self, r: &crate::refinement::Refined) -> Result<(), String>;
+}
+
+/// Makes a [`RefinedStepper`] from the processor hierarchy (the state to start from).
+pub type RefinedStepperFactory = fn(&crate::refinement::Refined) -> Result<Box<dyn RefinedStepper>, String>;
 
 /// Makes a [`StarStepper`] from the processor objects (the state to start from) and the Cowling flag.
 pub type StarStepperFactory = fn(&crate::fluid3d::FluidZ4c, bool) -> Result<Box<dyn StarStepper>, String>;
@@ -383,6 +407,17 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         }
         out = saved;
     }
+    // on the GPU the processor hierarchy is brought up to date only where the runner reads it: the
+    // shift after every step (tracking), level 0 at every step when a flux is accumulated, all of it
+    // for observers and checkpoints; the steps are the same, so the output is the same bit for bit
+    let mut gpu = match rf.evolution.device.as_str() {
+        "gpu" => {
+            let make = opts.refined_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use nr-run)")?;
+            log(&format!("{name}: evolving on the GPU"));
+            Some(make(&r)?)
+        }
+        _ => None,
+    };
     let start = std::time::Instant::now();
     let mut last_write = std::time::Instant::now();
     let mut last_ck = std::time::Instant::now();
@@ -390,7 +425,20 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         let t = s as f64 * dt;
         // checkpoint at the start of a step (before its observations), so a resume repeats nothing
         let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
-        if s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes) {
+        let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
+        let mut fresh = true;
+        if let Some(g) = gpu.as_mut() {
+            let obs_due = rf.observe.iter().enumerate().any(|(i, _)| t + 1e-9 >= next[i]);
+            fresh = s == first || ck_due || obs_due || s == steps;
+            if s > first {
+                if fresh {
+                    g.download_into(&mut r)?;
+                } else if fluxes.iter().any(|f| f.is_some()) {
+                    g.download_level(0, &mut r)?;
+                }
+            }
+        }
+        if ck_due {
             let st = RunState {
                 step: s,
                 tracked: tracked.clone(),
@@ -464,7 +512,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         if s % 10 == 0 {
             log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
         }
-        let finite = r.levels.iter().all(|g| g.raw().iter().all(|v| v.is_finite()));
+        let finite = !fresh || r.levels.iter().all(|g| g.raw().iter().all(|v| v.is_finite()));
         if !finite {
             out.set_attr("result", &format!("non-finite state at t = {t}"));
             out.write(&path)?;
@@ -475,7 +523,15 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             last_write = std::time::Instant::now();
         }
         if s < steps {
-            r.step(dt, &rf.gauge.params, rf.evolution.dissipation);
+            match gpu.as_mut() {
+                Some(g) => {
+                    g.step(dt, &rf.gauge.params, rf.evolution.dissipation)?;
+                    if !tracked.is_empty() {
+                        g.download_shift(&mut r)?;
+                    }
+                }
+                None => r.step(dt, &rf.gauge.params, rf.evolution.dissipation),
+            }
             for p in tracked.iter_mut() {
                 *p = r.track(*p, dt);
             }

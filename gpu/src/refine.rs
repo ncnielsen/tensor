@@ -15,6 +15,7 @@
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
 use numerical_relativity::refinement::{Refined, RESTRICT_MARGIN};
+use numerical_relativity::runner::RefinedStepper;
 use numerical_relativity::sphere::axis_stencil;
 use numerical_relativity::z4c::Z4cParams;
 
@@ -271,6 +272,42 @@ impl GpuRefined {
     }
 }
 
+/// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs).
+/// Pass it as `RunOptions::refined_gpu`.
+pub fn refined_stepper(r: &Refined) -> Result<Box<dyn RefinedStepper>, String> {
+    Ok(Box::new(GpuRefined::new(r)?))
+}
+
+impl RefinedStepper for GpuRefined {
+    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
+        GpuRefined::step(self, dt, params, eps_ko)
+    }
+    fn download_into(&mut self, r: &mut Refined) -> Result<(), String> {
+        GpuRefined::download_into(self, r)
+    }
+    fn download_level(&mut self, l: usize, r: &mut Refined) -> Result<(), String> {
+        self.levels[l].download_state(r.levels[l].raw_mut())
+    }
+    fn download_shift(&mut self, r: &mut Refined) -> Result<(), String> {
+        use numerical_relativity::z4c::Z_BETA;
+        for (z, g) in self.levels.iter().zip(r.levels.iter_mut()) {
+            let npts = z.n * z.n * z.n;
+            let v = z.gpu.stream.clone_dtoh(&z.u.slice(Z_BETA * npts..(Z_BETA + 3) * npts)).map_err(err)?;
+            let st = z.nf;
+            let raw = g.raw_mut();
+            for p in 0..npts {
+                for i in 0..3 {
+                    raw[p * st + Z_BETA + i] = v[i * npts + p];
+                }
+            }
+        }
+        Ok(())
+    }
+    fn upload_from(&mut self, r: &Refined) -> Result<(), String> {
+        GpuRefined::upload_from(self, r)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -340,5 +377,80 @@ mod tests {
         assert_eq!(n, 0);
         assert_eq!((0..3).map(|l| cpu.origin(l)).collect::<Vec<_>>(), (0..3).map(|l| mirror.origin(l)).collect::<Vec<_>>());
         assert_eq!(cpu.t, mirror.t);
+    }
+}
+
+#[cfg(test)]
+mod run_file_tests {
+    use crate::gpu_available;
+    use numerical_relativity::output::RunOutput;
+    use numerical_relativity::runner::{run_with, RunOptions};
+
+    /// GR2: a black-hole run file with every observer (constraints, horizon, track, adm, psi4 with its
+    /// flux) and `device = "gpu"` writes the same series as on the processor, bit for bit, also when
+    /// stopped and resumed.
+    #[test]
+    fn gpu_puncture_run_file_matches_cpu() {
+        if !gpu_available() {
+            println!("GR2 skipped: no GPU device");
+            return;
+        }
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.4
+points = 25
+levels = 3
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.05, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 0.8
+[[observe]]
+kind = "constraints"
+every = 0.2
+r_in = 1.5
+r_out = 2.2
+[[observe]]
+kind = "horizon"
+every = 0.4
+puncture = 1
+r0 = 0.55
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "adm"
+every = 0.4
+radius = 3.5
+[[observe]]
+kind = "psi4"
+every = 0.2
+radius = 3.0
+"#;
+        let base = std::env::temp_dir().join(format!("nr_gpu_bh_{}", std::process::id()));
+        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
+        let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 0.8", "t_end = 0.8\ndevice = \"gpu\"")).unwrap();
+        let opts = RunOptions { refined_gpu: Some(crate::refined_stepper), ..Default::default() };
+        let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
+        run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
+        run_with(&gpu_rf, "bh", &dg, &[], &opts, |_| {}).unwrap();
+        let stop = RunOptions { stop_after_steps: Some(4), ..opts.clone() };
+        run_with(&gpu_rf, "bh", &dr, &[], &stop, |_| {}).unwrap();
+        run_with(&gpu_rf, "bh", &dr, &[], &opts, |_| {}).unwrap();
+        let read = |d: &std::path::Path| RunOutput::read(&d.join("bh.h5")).unwrap();
+        let (c, g, r) = (read(&dc), read(&dg), read(&dr));
+        let bits = |x: &Vec<Vec<f64>>| x.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
+        for s in ["constraints", "horizon", "track", "adm", "psi4"] {
+            let (sc, sg, sr) = (c.series(s).unwrap(), g.series(s).unwrap(), r.series(s).unwrap());
+            println!("GR2 {s}: {} rows; GPU {}, resumed GPU {}", sc.rows.len(), if bits(&sc.rows) == bits(&sg.rows) { "equals the processor" } else { "DIFFERS" }, if bits(&sc.rows) == bits(&sr.rows) { "equal" } else { "DIFFERENT" });
+            assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: GPU run differs from the processor");
+            assert_eq!(bits(&sc.rows), bits(&sr.rows), "{s}: resumed GPU run differs");
+        }
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
