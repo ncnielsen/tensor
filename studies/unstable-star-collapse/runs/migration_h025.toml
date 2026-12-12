@@ -1,0 +1,22 @@
+# Migration test: the unstable star (rho_c = 7.993e-3) disturbed only by truncation error, coupled to Z4c,
+# on the GPU. The box (half-width 12) holds the expanded star (stable partner: isotropic radius 8.0).
+format = 2
+[grid]
+spacing = 0.25
+points = 97
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+[evolution]
+t_end = 1000.0
+device = "gpu"
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "constraints"
+every = 10.0
+r_out = 10.0

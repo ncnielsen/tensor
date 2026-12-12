@@ -400,6 +400,8 @@ pub struct Tov {
     pub mass: f64,
     pub radius: f64,
     pub radius_isotropic: f64,
+    /// Rest (baryon) mass ∫ ρ √γ u^t α d³x = ∫ 4π r² ρ / √(1 − 2m/r) dr.
+    pub rest_mass: f64,
 }
 
 impl Tov {
@@ -411,15 +413,17 @@ impl Tov {
             rho + p / (gamma - 1.0) // total energy density e = ρ(1 + ε)
         };
         let dr = 1e-4;
-        let rhs = |r: f64, y: [f64; 4]| -> [f64; 4] {
-            // y = (m, p, ν, ln r̄)
+        let rhs = |r: f64, y: [f64; 5]| -> [f64; 5] {
+            // y = (m, p, ν, ln r̄, rest mass)
             let (m, p) = (y[0], y[1].max(0.0));
             let e = eos_e(p, k, gamma);
             let dm = 4.0 * std::f64::consts::PI * r * r * e;
             let dnu = (m + 4.0 * std::f64::consts::PI * r * r * r * p) / (r * (r - 2.0 * m));
             let dp = -(e + p) * dnu;
             let dln = 1.0 / (r * (1.0 - 2.0 * m / r).sqrt());
-            [dm, dp, dnu, dln]
+            // rest mass: ∫ 4π r² ρ / √(1 − 2m/r) dr (each component integrates independently)
+            let dm0 = 4.0 * std::f64::consts::PI * r * r * (p / k).powf(1.0 / gamma) / (1.0 - 2.0 * m / r).sqrt();
+            [dm, dp, dnu, dln, dm0]
         };
         fn eos_e(p: f64, k: f64, gamma: f64) -> f64 {
             let rho = (p / k).powf(1.0 / gamma);
@@ -430,18 +434,18 @@ impl Tov {
         // start a little off the centre with the series m ≈ 4π e_c r³/3
         let r0 = dr;
         let e_c = eos_e(p_c, k, gamma);
-        let mut y = [4.0 / 3.0 * std::f64::consts::PI * e_c * r0 * r0 * r0, p_c, 0.0, r0.ln()];
+        let mut y = [4.0 / 3.0 * std::f64::consts::PI * e_c * r0 * r0 * r0, p_c, 0.0, r0.ln(), 4.0 / 3.0 * std::f64::consts::PI * rho_c * r0 * r0 * r0];
         let mut r = r0;
         let (mut rs, mut rbs, mut nus, mut ps) = (vec![0.0], vec![0.0], vec![0.0], vec![p_c]);
         while y[1] > 1e-14 * p_c {
             let k1 = rhs(r, y);
-            let y2: [f64; 4] = std::array::from_fn(|i| y[i] + 0.5 * dr * k1[i]);
+            let y2: [f64; 5] = std::array::from_fn(|i| y[i] + 0.5 * dr * k1[i]);
             let k2 = rhs(r + 0.5 * dr, y2);
-            let y3: [f64; 4] = std::array::from_fn(|i| y[i] + 0.5 * dr * k2[i]);
+            let y3: [f64; 5] = std::array::from_fn(|i| y[i] + 0.5 * dr * k2[i]);
             let k3 = rhs(r + 0.5 * dr, y3);
-            let y4: [f64; 4] = std::array::from_fn(|i| y[i] + dr * k3[i]);
+            let y4: [f64; 5] = std::array::from_fn(|i| y[i] + dr * k3[i]);
             let k4 = rhs(r + dr, y4);
-            let next: [f64; 4] = std::array::from_fn(|i| y[i] + dr / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
+            let next: [f64; 5] = std::array::from_fn(|i| y[i] + dr / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
             if next[1] <= 0.0 {
                 break;
             }
@@ -459,7 +463,7 @@ impl Tov {
         let shift_nu = 0.5 * (1.0 - 2.0 * mass / radius).ln() - y[2];
         let rbar: Vec<f64> = rbs.iter().enumerate().map(|(i, l)| if i == 0 { 0.0 } else { (l + shift_ln).exp() }).collect();
         let nu: Vec<f64> = nus.iter().map(|v| v + shift_nu).collect();
-        Self { k, gamma, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s }
+        Self { k, gamma, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s, rest_mass: y[4] }
     }
 
     /// ADM data (γ_ij, K_ij = 0, α, β = 0) and the primitives at isotropic position x.
