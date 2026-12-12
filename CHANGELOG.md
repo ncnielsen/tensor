@@ -12,6 +12,16 @@ All notable changes are recorded here. The format follows
 - `hip` (numerical-relativity-gpu): an AMD backend (HIP/ROCm) for the same kernels; not yet run on AMD
   hardware (`gpu/test_on_amd.sh`).
 
+## [0.2.1] — 2026-12-12
+
+Only `numerical-relativity-gpu` changes; the other crates stay at 0.2.0 and pick it up automatically.
+
+### Fixed
+- GPU (CUDA): a card newer than the loaded NVRTC library failed to compile its kernels, e.g. every RTX 50-series
+  card (Blackwell, sm_120) with NVRTC 12.4 ("invalid value for --gpu-architecture"). The backend now falls back
+  to the newest architecture NVRTC knows, and the driver translates the code for the card. Results are unchanged
+  bit for bit: all GPU tests pass on an RTX 5090 with NVRTC 12.4 (fallback) and 12.8 (native).
+
 ## [0.2.0] — 2026-12-12
 
 Standard benchmarks with CCZ4 as an option next to Z4c, black holes (punctures, horizons, a head-on collision), fixed mesh refinement on the CPU, and run-file format 2 with HDF5 output.

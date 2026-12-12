@@ -1,7 +1,7 @@
 [package]
 name = "numerical-relativity-gpu"
 description = "CUDA backend for the numerical-relativity solver: in-core, low-storage and out-of-core evolution, bit for bit equal to the CPU code"
-version.workspace = true
+version = "0.2.1"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true

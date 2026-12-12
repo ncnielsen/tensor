@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-gpu"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cudarc",
  "libloading 0.8.9",
