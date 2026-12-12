@@ -29,6 +29,9 @@ mod cuda {
         std::panic::catch_unwind(|| CudaContext::new(0).is_ok()).unwrap_or(false)
     }
 
+    /// Architectures NVRTC versions know, newest first (the fallback for a card newer than NVRTC).
+    const KNOWN_ARCHS: [i32; 12] = [120, 100, 90, 89, 87, 86, 80, 75, 70, 61, 60, 52];
+
     /// Compile kernel source for the device of `ctx`, without fused multiply-add, and load the named
     /// functions.
     pub fn compile(ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec<CudaFunction>, String> {
@@ -36,9 +39,36 @@ mod cuda {
             ctx.attribute(cudarc::driver::sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR).map_err(|e| format!("{e:?}"))?,
             ctx.attribute(cudarc::driver::sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR).map_err(|e| format!("{e:?}"))?,
         );
-        let arch: &'static str = Box::leak(format!("sm_{major}{minor}").into_boxed_str());
-        let opts = CompileOptions { arch: Some(arch), fmad: Some(false), ..Default::default() };
-        let ptx = compile_ptx_with_opts(src, opts).map_err(|e| format!("NVRTC: {e:?}"))?;
+        // The card's own architecture first. An NVRTC older than the card (e.g. 12.4 on a
+        // Blackwell card, sm_120) rejects it: then the newest older architecture it accepts; the
+        // driver translates that code for the card at load time (PTX is forward compatible).
+        let own = major * 10 + minor;
+        let mut archs = vec![own];
+        archs.extend(KNOWN_ARCHS.iter().copied().filter(|&a| a < own));
+        let mut first_err = None;
+        let mut ptx = None;
+        for a in archs {
+            let arch: &'static str = Box::leak(format!("sm_{a}").into_boxed_str());
+            let opts = CompileOptions { arch: Some(arch), fmad: Some(false), ..Default::default() };
+            match compile_ptx_with_opts(src, opts) {
+                Ok(p) => {
+                    if a != own {
+                        eprintln!("NVRTC does not know sm_{own}; compiled for {arch}, translated by the driver");
+                    }
+                    ptx = Some(p);
+                    break;
+                }
+                Err(e) => {
+                    let msg = format!("{e:?}");
+                    let arch_problem = msg.contains("architecture") || msg.contains("arch");
+                    first_err.get_or_insert(msg);
+                    if !arch_problem {
+                        break;
+                    }
+                }
+            }
+        }
+        let ptx = ptx.ok_or_else(|| format!("NVRTC: {}", first_err.unwrap_or_default()))?;
         let module = ctx.load_module(ptx).map_err(|e| format!("load: {e:?}"))?;
         names.iter().map(|n| module.load_function(n).map_err(|e| format!("{n}: {e:?}"))).collect()
     }
