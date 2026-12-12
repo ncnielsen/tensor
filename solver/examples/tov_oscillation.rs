@@ -1,12 +1,13 @@
 //! A TOV star (K = 100, Γ = 2, ρ_c = 1.28e-3: M = 1.400) evolved for many radial oscillation periods,
-//! for the F-mode frequency (0.3 item 2): the spacetime fixed (Cowling) or evolving with Z4c. Prints
+//! for the F-mode frequency (0.3 item 2): the spacetime fixed (Cowling) or evolving with Z4c or CCZ4
+//! (the same damping κ₁ = 0.02, as a cross-check of the formulations). Prints
 //! t, ρ_c, α_c and the rest mass; `benchmarks/tools/tov_frequency.py` takes the spectrum.
 //!
 //!     cargo run --release -p numerical-relativity --features unstable-fluids --example tov_oscillation -- \
-//!         [cowling|z4c] [n] [h] [t_end] [every]
+//!         [cowling|z4c|ccz4] [n] [h] [t_end] [every]
 use numerical_relativity::fluid::GammaLaw;
 use numerical_relativity::fluid3d::{Fluid3d, FluidZ4c, Tov};
-use numerical_relativity::z4c::{Z4cParams, Z_ALPHA};
+use numerical_relativity::z4c::{Scheme, Z4cParams, Z_ALPHA};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 fn main() {
@@ -39,8 +40,9 @@ fn main() {
                 }
             }
         }
-        "z4c" => {
-            let mut fz = FluidZ4c { grid: g, fluid, params: Z4cParams::default(), eps_ko: 0.1 };
+        "z4c" | "ccz4" => {
+            let scheme = if mode == "ccz4" { Scheme::Ccz4 } else { Scheme::Z4c };
+            let mut fz = FluidZ4c { grid: g, fluid, params: Z4cParams { scheme, ..Z4cParams::default() }, eps_ko: 0.1 };
             for s in 0..=steps {
                 if s % out_every == 0 {
                     report(s as f64 * dt, &fz.fluid, fz.grid.get(c, c, c, Z_ALPHA));
@@ -50,6 +52,6 @@ fn main() {
                 }
             }
         }
-        other => panic!("mode {other}: cowling or z4c"),
+        other => panic!("mode {other}: cowling, z4c or ccz4"),
     }
 }
