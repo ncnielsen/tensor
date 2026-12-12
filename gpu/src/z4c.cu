@@ -1022,7 +1022,9 @@ extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int*
 // holds it). Reads u only, writes du only.
 // The full rhs (interior or boundary band) at global point (ix, iy, iz); u holds the
 // x-planes [x0, x0 + nxl); w is the global NewRad weight array (index gp).
-__device__ void lsrk_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
+// Inlined: on AMD (hipRTC) a separate call with the per-point arrays overflowed the default stack and
+// corrupted the stage without an error (found on an RX 9070 XT, 12 Dec 2026); NVRTC inlines it anyway.
+__device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
                                int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
                                double eps_ko, double kappa1, double kappa2, double eta,
                                int evolve_lapse, int harmonic, int evolve_shift, int newrad, double* rv) {
