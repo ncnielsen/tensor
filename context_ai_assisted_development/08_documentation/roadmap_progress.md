@@ -235,7 +235,8 @@ steps 0–4 in `02_design/cloud_gpu_tests.md`. `gpu/test_on_cuda.sh` added (chec
       Logs: benchmarks/results/gpu_devices/.* NVIDIA (A100 or H100): the GP tests (bit for bit against the CPU) and a speed measurement (GP2/GP4 style:
       ns per point per right-hand side; f64 is about 30× faster than on the RTX 4090). Moves rows of `gpu/devices.json`
       from "expected" to "tested".
-- [ ] 3z-b. AMD Instinct (MI250/MI300) with the HIP backend, after the RX 9070 XT test (3x-c): GP tests and speed.
+- [x] 3z-b. *Done 12 Dec (RunPod MI300X, ROCm 6.4): 15/15 tests incl. the fluid GF1/GF2 and the run-file test GF3, bit for bit;
+      Z4c rhs 6.3 ns per point. Log: benchmarks/results/gpu_devices/mi300x_20261212.txt.* AMD Instinct (MI250/MI300) with the HIP backend, after the RX 9070 XT test (3x-c): GP tests and speed.
 - [ ] 3z-c. *Nice to have (user decision 12 Dec): parked — Azure's automatic GPU quota was rejected and the support
       ticket could not be created for the new subscription; Windows is covered by the RTX 4090, the data-centre cards by
       Linux; users of the crates can report Windows Server results.* NVIDIA data-centre card under Windows Server (e.g. Azure's NC A100 v4 / NCads H100 v5 families offer
@@ -341,6 +342,8 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *(3) done 12 Dec: example `tov_oscillation_gpu` (cowling|z4c|ccz4), output identical character for character to
       the processor runs (21 lines to t = 20, both modes); 10.7 ms per step coupled, 3.0 ms Cowling (n = 49, RTX 4090
       shared with production) against 431 / 128 ms on the laptop's 8 threads: about 40×.*
+      *(2) done 12 Dec: MI300X (rented) passes GF1–GF3 bit for bit. (5) done 12 Dec (user: in 0.4): `[evolution] device = "gpu"`
+      for stars; nr-run supplies the stepper; GF3 run-file output equal to the processor's, also resumed (RTX 4090, MI300X).*
 - [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
@@ -396,6 +399,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 13:52: 0.4 items 2 and 5: MI300X bit for bit (3z-b done); run files with device = "gpu" for stars (GF3).
 - 12 Dec 2026, 13:26: 0.4 items 1 and 3: the fluid on the GPU, bit for bit (GF1, GF2; example output identical), ~40× the laptop.
 - 12 Dec 2026, 12:53: bookkeeping: 2h, 3x-d, 3y-1, 5b closed (done earlier).
 - 12 Dec 2026, 12:51: RELEASE 0.3.0 published (neutron stars, AMD GPUs, Blackwell fix, A100/H100/RTX 5090/RX 9070 XT tested), tag v0.3.0.

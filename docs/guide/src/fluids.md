@@ -120,5 +120,6 @@ cargo run --release -p numerical-relativity-gpu --example tov_oscillation_gpu --
 On an RTX 4090 a step of the coupled star at n = 49 takes 10.7 ms, about 40 times faster than eight
 processor threads; with the spacetime fixed, 3.0 ms. The coupling uses the matter interface of the Z4c
 kernels unchanged: the fluid's stress-energy is written into extra fields of the GPU state before every
-right-hand side. Run files (`nr-run`) still evolve stars on the processor.
+right-hand side. In a run file, `device = "gpu"` under `[evolution]` does the same through `nr-run`: the output and the
+checkpoints are those of a processor run, bit for bit.
 

@@ -11,6 +11,11 @@ All notable changes are recorded here. The format follows
   equal to `Fluid3d` and `FluidZ4c` bit for bit (tests GF1, GF2); the coupling goes through the matter interface
   of the Z4c kernels, which are unchanged. Example `tov_oscillation_gpu` (output identical to `tov_oscillation`);
   about 40 times faster than eight processor threads on an RTX 4090.
+- Run files: `[evolution] device = "gpu"` evolves a star on the GPU (nr-run), with the same output and
+  checkpoints as on the processor, bit for bit (test GF3). The GPU fluid supports the NewRad boundary.
+
+### Tested (GPU)
+- AMD Instinct MI300X (rented): all GPU tests, the fluid included, bit for bit; Z4c 6.3 ns per point.
 
 ## [0.3.0] — 2026-12-12
 

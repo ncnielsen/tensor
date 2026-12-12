@@ -11,7 +11,8 @@
     {"vendor": "NVIDIA", "devices": "Other cards as above", "backend": "CUDA", "os": "Windows", "status": "expected", "note": "Same requirements as on Linux. Windows Server with data-centre cards not tested: reports welcome (an issue on GitHub with the log of gpu/test_on_windows.ps1)"},
     {"vendor": "AMD", "devices": "Radeon RX 9070 XT (RDNA4, gfx1201)", "backend": "HIP (ROCm)", "os": "Ubuntu 26.04", "status": "tested", "note": "All GP tests bit for bit, 12 Dec 2026 (ROCm from the Ubuntu archive); Z4c 22.2 ns per point (consumer RDNA: slow f64)"},
     {"vendor": "AMD", "devices": "Radeon RX 9000 and 7000 series, Radeon PRO W7000 (RDNA3/4)", "backend": "HIP (ROCm)", "os": "Linux", "status": "expected", "note": "Cards on ROCm's support list; same backend as the tested RX 9070 XT"},
-    {"vendor": "AMD", "devices": "Instinct MI200, MI300 (CDNA)", "backend": "HIP (ROCm)", "os": "Linux", "status": "expected", "note": "Fast f64; the GPUs of LUMI and Frontier. Same backend as the tested RX 9070 XT; a rented test is planned"},
+    {"vendor": "AMD", "devices": "Instinct MI300X (CDNA3, gfx942)", "backend": "HIP (ROCm)", "os": "Ubuntu 24.04", "status": "tested", "note": "All GP and fluid tests bit for bit, 12 Dec 2026 (rented; ROCm 6.4); Z4c 6.3 ns per point"},
+    {"vendor": "AMD", "devices": "Instinct MI200, MI325, MI350 (CDNA)", "backend": "HIP (ROCm)", "os": "Linux", "status": "expected", "note": "Fast f64; the GPUs of LUMI and Frontier. Same backend as the tested MI300X and RX 9070 XT"},
     {"vendor": "Apple", "devices": "M-series", "backend": "none", "os": "macOS", "status": "no", "note": "Apple GPUs have no f64; the code runs on the processor"},
     {"vendor": "Intel", "devices": "Arc, Data Center GPU Max", "backend": "none", "os": "", "status": "no", "note": "No backend; Arc lacks native f64"}
   ]
