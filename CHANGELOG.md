@@ -12,6 +12,14 @@ All notable changes are recorded here. The format follows
 - `hip` (numerical-relativity-gpu): an AMD backend (HIP/ROCm) for the same kernels; not yet run on AMD
   hardware (`gpu/test_on_amd.sh`).
 
+## [0.2.2] — 2026-12-12
+
+All five crates; no code changes.
+
+### Fixed
+- The links in the README on the crates.io pages (to the changelog, the study, the benchmarks and the citation
+  file) gave 404: crates.io resolves relative links against each crate's folder. They are absolute now.
+
 ## [0.2.1] — 2026-12-12
 
 Only `numerical-relativity-gpu` changes; the other crates stay at 0.2.0 and pick it up automatically.
