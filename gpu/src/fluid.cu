@@ -124,10 +124,25 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
     double s2 = -0.0;
     for (int i = 0; i < 3; i++) s2 += s[i] * su[i];
     double smag = sqrt(s2);
+    // |S| ≥ τ + D has no primitives: cap it just below, keeping the direction (as Fluid3d::to_prim)
+    double lim = (1.0 - 1e-10) * (tau + d);
+    if (smag > lim) {
+        double f = lim / smag;
+        smag = lim;
+        for (int i = 0; i < 3; i++) su[i] = su[i] * f;
+    }
     double rho, v, p;
     if (fl_eos_to_prim(gamma, d, smag, tau, guess[4], &rho, &v, &p) != 0) {
         if (d < 1e4 * rho_atm) { fl_atm(gamma, rho_atm, q); return 0; }
-        return 1;
+        if (d < 1e6 * rho_atm) {
+            // cold recovery of a surface cell (as Fluid3d::to_prim)
+            p = (gamma - 1.0) * d * 1e-6;
+            double e0 = tau + d + p;
+            v = fmin(smag / e0, 1.0 - 1e-10);
+            rho = d * sqrt(1.0 - v * v);
+        } else {
+            return 1;
+        }
     }
     if (rho < rho_atm) { fl_atm(gamma, rho_atm, q); return 0; }
     double e = tau + d + p;
@@ -256,7 +271,7 @@ extern "C" __global__ void fluid_to_prim(const double* __restrict__ u, double* _
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
     if (fl_to_prim(gamma, rho_atm, met + p * MSZ, u + p * 5, guess, out) != 0) {
-        atomicExch(err, 1);
+        atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
         return;
     }
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
@@ -337,7 +352,7 @@ extern "C" __global__ void fluid_update_prim(double* __restrict__ u, double* __r
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
     if (fl_to_prim(gamma, rho_atm, m, u + p * 5, guess, out) != 0) {
-        atomicExch(err, 1);
+        atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
         return;
     }
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];

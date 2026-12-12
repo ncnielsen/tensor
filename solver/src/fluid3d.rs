@@ -149,11 +149,29 @@ impl Fluid3d {
         }
         let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());
         let smag = (0..3).map(|i| s[i] * su[i]).sum::<f64>().sqrt();
+        // a state whose momentum exceeds its energy (|S| ≥ τ + D: faster than light, from truncation
+        // error at a violent surface) has no primitives: cap |S| just below the limit, keeping its direction
+        let lim = (1.0 - 1e-10) * (tau + d);
+        let (smag, su) = if smag > lim {
+            let f = lim / smag;
+            (lim, [su[0] * f, su[1] * f, su[2] * f])
+        } else {
+            (smag, su)
+        };
         let q1 = match self.eos.to_prim(&crate::fluid::Cons { d, s: smag, tau }, guess[4]) {
             Ok(q) => q,
             // at low density (the star's surface layer) a failed recovery is reset to atmosphere;
             // inside the matter it is an error
             Err(_) if d < 1e4 * self.rho_atm => return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]),
+            // a thin surface layer (up to 10⁶ ρ_atm) can be left by truncation error with less energy
+            // than its motion needs (negative internal energy): no pressure fits. Cold recovery: the
+            // atmosphere's specific internal energy, density and velocity from D and S
+            Err(_) if d < 1e6 * self.rho_atm => {
+                let p = (self.eos.gamma - 1.0) * d * 1e-6;
+                let e = tau + d + p;
+                let v = (smag / e).min(1.0 - 1e-10);
+                crate::fluid::Prim { rho: d * (1.0 - v * v).sqrt(), v, p }
+            }
             Err(e) => return Err(format!("con2prim at D = {d:e}: {e}")),
         };
         if q1.rho < self.rho_atm {
