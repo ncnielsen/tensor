@@ -33,6 +33,8 @@ pub mod device;
 #[cfg(feature = "hip")]
 mod hip;
 pub mod fluid;
+pub mod refine;
+pub use refine::GpuRefined;
 pub use fluid::{star_stepper, GpuFluid, GpuFluidZ4c};
 
 use device::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
@@ -660,10 +662,30 @@ impl GpuZ4c {
     }
 
     fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String) -> Result<Self, String> {
-        assert_eq!(point_major.len(), n * n * n * nf);
-        let npts = n * n * n;
         let gpu = Gpu::new()?;
         let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage"])?;
+        Self::build(gpu, f, n, h, nf, point_major, storage)
+    }
+
+    /// Another grid (e.g. a refined level) on the same context and stream as `self`, with the same
+    /// fields and compiled kernels: its kernels run in order with `self`'s, and nothing is compiled again.
+    pub(crate) fn sibling(&self, n: usize, h: f64, point_major: &[f64], storage: Storage) -> Result<Self, String> {
+        let f = vec![
+            self.rhs_fn.clone(),
+            self.band_fn.clone(),
+            self.axpy_to.clone(),
+            self.axpy_inplace.clone(),
+            self.kphys_fn.clone(),
+            self.weyl_fn.clone(),
+            self.sample_fn.clone(),
+            self.lsrk_fn.clone(),
+        ];
+        Self::build(Gpu { ctx: self.gpu.ctx.clone(), stream: self.gpu.stream.clone() }, f, n, h, self.nf, point_major, storage)
+    }
+
+    fn build(gpu: Gpu, f: Vec<CudaFunction>, n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
+        assert_eq!(point_major.len(), n * n * n * nf);
+        let npts = n * n * n;
         let e = |e: device::DriverError| format!("{e:?}");
         let u = gpu.stream.clone_htod(&to_field_major(point_major, nf)).map_err(e)?;
         let r = gpu.stream.alloc_zeros::<f64>(if storage == Storage::Rk4 { point_major.len() } else { 1 }).map_err(e)?;

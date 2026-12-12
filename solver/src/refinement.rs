@@ -18,7 +18,7 @@ use crate::z4c::Z4cParams;
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// Points of a fine level's interior next to the interface that are not restricted to the parent.
-const RESTRICT_MARGIN: usize = 6;
+pub const RESTRICT_MARGIN: usize = 6;
 
 /// A hierarchy of nested levels; level 0 is the coarsest.
 pub struct Refined {
