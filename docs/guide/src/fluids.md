@@ -91,5 +91,6 @@ with the spacetime fixed, F-mode 1.458 kHz coupled to Einstein's equations.
 
 The fixed-spacetime frequencies approach the reference values monotonically as the grid is refined;
 at the finest grids both cases are within 1%, as for the established 3D codes (2.684 and 1.440 kHz as
-measured in arXiv:1011.3010). The convergence is about first order: the star's surface, where the
+measured in arXiv:1011.3010). With CCZ4 instead of Z4c (`[gauge] scheme = "ccz4"`), the coupled star at h = 0.5 gives F = 1.439 kHz
+(Z4c: 1.457): the two formulations agree within the truncation error of the grid. The convergence is about first order: the star's surface, where the
 density drops to the atmosphere, limits it, as in every finite-volume code.

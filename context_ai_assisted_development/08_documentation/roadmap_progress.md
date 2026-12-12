@@ -378,7 +378,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       the literature (2.684 and 1.440 kHz in arXiv:1011.3010). TOV equilibrium (item 1): ρ_c drift to t = 20 of
       3.2% / 1.8% / 1.24% at h = 0.5 / 0.25 / 0.125 (coupled): converging, below first order (surface).*
       *Added by the user 12 Dec: CCZ4 cross-check, the same star with CCZ4 (κ₁ = 0.02 as Z4c), h = 0.5 to t = 1000 queued.*
+      *CCZ4 cross-check done 12 Dec: F = 1.439 kHz (Z4c 1.457, reference 1.458, 3D codes 1.440 ± 0.050), H1 3.608 (Z4c 3.598);
+      ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
+      against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 12:11: 0.3 CCZ4 cross-check: the star with CCZ4 agrees with Z4c (F 1.439 vs 1.457 kHz); 0.3 ready to publish.
 - 12 Dec 2026, 09:48: RELEASE 0.2.2 (user): all five crates, README links absolute; tag v0.2.2 on branch release-0.2.2; main at 0.2.2.
 - 12 Dec 2026, 09:24: RELEASE 0.2.1 (user): numerical-relativity-gpu only, the NVRTC architecture fallback for RTX 50-series; tag v0.2.1 on branch release-0.2.1.
 - 12 Dec 2026, 09:18: 3z-c parked as nice to have (user): Azure quota blocked; users can report Windows Server results.

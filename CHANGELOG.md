@@ -19,6 +19,7 @@ All notable changes are recorded here. The format follows
 - Validation: the Martí & Müller shock tube against the exact solution; the TOV star in equilibrium, converging
   (central density drift to t = 20: 3.2%, 1.8%, 1.24% at h = 0.5, 0.25, 0.125); the radial F-mode within 1% of
   the mode calculations at the finest grids (spacetime fixed 2.686 kHz against 2.706; coupled 1.472 against 1.458).
+  The coupled star with CCZ4 agrees with Z4c (F-mode 1.439 against 1.457 kHz at h = 0.5).
   Guide chapter "Neutron stars: the perfect fluid".
 
 ### Changed
