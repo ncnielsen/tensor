@@ -179,7 +179,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       by 0.5 mid-run agrees with a uniform fine grid, 6.9e-4 → 1.1e-5 (order 5.9).*
 - [ ] 2g. Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
       ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
-- [ ] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF.
+- [x] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF. *Closed 12 Dec: chapter "Black holes and
+      mesh refinement"; run files with `kind = "punctures"` and the observers horizon, track, psi4; website. Boxes that
+      follow the punctures in run files belong to 2g/3c.*
 
 ## 3. Mesh refinement — planned
 - [x] 3a. Fixed box-in-box refinement (Berger–Oliger, time interpolation for RK sub-steps, 5th-order prolongation).
@@ -210,7 +212,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       for bit; Z4c rhs 22.2 ns per point. CUDA re-tested unchanged. Log: benchmarks/results/gpu_devices/rx9070xt_20261212.txt.*
       First AMD test: Radeon RX 9070 XT (gfx1201), Ubuntu 26.04, ROCm from the Ubuntu archive; a one-script
       test (`gpu/test_on_amd.sh`). Fallback if hipRTC fails: kernels compiled ahead of time with hipcc.
-- [ ] 3x-d. Device table (`gpu/devices.json`, rendered on the Package page) updated from the run: done for the
+- [x] 3x-d. *Closed 12 Dec: rows tested from actual runs (RTX 4090 Linux/Windows, RTX 5090, A100, H100, RX 9070 XT).* Device table (`gpu/devices.json`, rendered on the Package page) updated from the run: done for the
       table itself 11 Dec; rows move to "tested" only from an actual run.
 
 ## 3w. Keep the GPU busy between runs (user request 11 Dec 2026)
@@ -246,7 +248,7 @@ steps 0–4 in `02_design/cloud_gpu_tests.md`. `gpu/test_on_cuda.sh` added (chec
 ## 3y. Distributed computing on commodity hardware — planned (user decision 11 Dec: Headscale, SSH keys only)
 Design: `02_design/distributed_compute.md`. Tier 1 (internet): a run farm of independent runs on heterogeneous
 machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Never one run across the internet.
-- [ ] 3y-1. Connectivity: self-hosted Headscale; laptop, RTX 4090 machine (Ubuntu), RX 9070 XT test machine; SSH keys only.
+- [x] 3y-1. *Closed 12 Dec: laptop, GPU machine and the AMD test machine on the VPN; tested from outside (single TCP port, relay).* Connectivity: self-hosted Headscale; laptop, RTX 4090 machine (Ubuntu), RX 9070 XT test machine; SSH keys only.
       *Server done 11 Dec (`farm/vpn/setup_server.sh`): Headscale 0.29.8 on the development laptop, built-in relay,
       one forwarded range 3478–3479, Let's Encrypt certificate through DNS (auto-renewed), DNS updater every 5 min;
       the laptop is the first member. Three fixes on the way (example-config placeholder relay addresses; the
@@ -291,7 +293,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *Done 11 Dec: `matter::ScalarField` (the GPU test's bit-matching Rust) and `SCALAR_FIELD_CUDA` + `GpuMatter`
       in the GPU crate; GP13 uses the library type (to be rerun on the GPU); the exact-wave check passes for
       the built-in model (order 3.63, as the user-code version).*
-- [ ] 5b. Perfect fluid (Valencia formulation, high-resolution shock capturing), a TOV star test.
+- [x] 5b. *Done in release 0.3 (12 Dec).* Perfect fluid (Valencia formulation, high-resolution shock capturing), a TOV star test.
       *5b-1 done 11 Dec (`fluid`, special relativity, 1D): Γ-law, con2prim (Newton on p), PLM/MC, HLLE, TVD RK3.
       Advected pulse converges at 1.99; D, τ conserved to round-off; Martí & Müller problem 1 stable, shell
       velocity 0.719 vs 0.714 (value to confirm). Next: 3D on the curved slice with metric sources and the
@@ -385,6 +387,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 12:53: bookkeeping: 2h, 3x-d, 3y-1, 5b closed (done earlier).
 - 12 Dec 2026, 12:51: RELEASE 0.3.0 published (neutron stars, AMD GPUs, Blackwell fix, A100/H100/RTX 5090/RX 9070 XT tested), tag v0.3.0.
 - 12 Dec 2026, 12:36: 3x-b/3x-c done: HIP backend passes all GP tests bit for bit on the RX 9070 XT after a stack fix (inlining); HIP goes into 0.3 (user's condition met).
 - 12 Dec 2026, 12:11: 0.3 CCZ4 cross-check: the star with CCZ4 agrees with Z4c (F 1.439 vs 1.457 kHz); 0.3 ready to publish.
