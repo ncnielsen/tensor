@@ -231,7 +231,9 @@ steps 0–4 in `02_design/cloud_gpu_tests.md`. `gpu/test_on_cuda.sh` added (chec
       ns per point per right-hand side; f64 is about 30× faster than on the RTX 4090). Moves rows of `gpu/devices.json`
       from "expected" to "tested".
 - [ ] 3z-b. AMD Instinct (MI250/MI300) with the HIP backend, after the RX 9070 XT test (3x-c): GP tests and speed.
-- [ ] 3z-c. NVIDIA data-centre card under Windows Server (e.g. Azure's NC A100 v4 / NCads H100 v5 families offer
+- [ ] 3z-c. *Nice to have (user decision 12 Dec): parked — Azure's automatic GPU quota was rejected and the support
+      ticket could not be created for the new subscription; Windows is covered by the RTX 4090, the data-centre cards by
+      Linux; users of the crates can report Windows Server results.* NVIDIA data-centre card under Windows Server (e.g. Azure's NC A100 v4 / NCads H100 v5 families offer
       Windows images with the data-centre driver; check availability per card and region when renting), with
       `gpu/test_on_windows.ps1`: completes the Windows column of the device table for data-centre cards.
 - Practicalities: Linux images with the driver (CUDA / ROCm); the repository's test scripts (`gpu/test_on_amd.sh`, a CUDA
@@ -377,6 +379,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       3.2% / 1.8% / 1.24% at h = 0.5 / 0.25 / 0.125 (coupled): converging, below first order (surface).*
       *Added by the user 12 Dec: CCZ4 cross-check, the same star with CCZ4 (κ₁ = 0.02 as Z4c), h = 0.5 to t = 1000 queued.*
 ## Log
+- 12 Dec 2026, 09:18: 3z-c parked as nice to have (user): Azure quota blocked; users can report Windows Server results.
 - 12 Dec 2026, 08:53: 0.3 items 1–2: TOV and F-mode convergence recorded (Cowling F −0.7% at h = 0.25, coupled +1.0% at h = 0.375).
 - 12 Dec 2026, 08:15: 3z-a done: A100, H100, RTX 5090 pass all GP tests bit for bit; Blackwell NVRTC bug found and fixed.
 - 12 Dec 2026, 08:10: Azure: budget alert set, A100 quota (24 vCPU) and regional cores (32) requested in Sweden Central.
