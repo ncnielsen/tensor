@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-12
+
+Neutron stars and AMD GPUs. A relativistic perfect fluid coupled to Einstein's equations, with TOV stars in run
+files, validated against the exact shock tube and the published oscillation frequencies (within 1%); the AMD
+backend (HIP), tested bit for bit on a Radeon RX 9070 XT; new cards tested: A100, H100, RTX 5090.
+
 ### Added: neutron stars (the perfect fluid)
 - A relativistic perfect fluid coupled to Einstein's equations: the Valencia formulation, PLM reconstruction with
   the MC limiter, the HLLE Riemann solver, third-order TVD Runge–Kutta, a Γ-law equation of state, an atmosphere
