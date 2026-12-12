@@ -1,0 +1,16 @@
+name: Feature request
+description: A capability the package should have (for open-ended ideas, start a discussion first).
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: What you would like to do, and what it would let you study or check.
+    validations:
+      required: true
+  - type: textarea
+    id: refs
+    attributes:
+      label: References
+      description: Papers, codes or methods this builds on.

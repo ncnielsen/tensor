@@ -1,0 +1,38 @@
+name: Bug report
+description: Something in the package gives a wrong result, crashes or does not build.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for reporting. Questions about using the package and ideas are welcome in the Discussions instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Paste error messages as text.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The run file, command or code (as small as possible).
+      render: toml
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: e.g. 0.4.0, or the git commit
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and device
+      description: Operating system; for GPU problems the card, driver and backend (CUDA or HIP), e.g. "Ubuntu 24.04, RTX 4090, driver 580, CUDA"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: For GPU problems the log of gpu/test_on_cuda.sh, gpu/test_on_amd.sh or gpu/test_on_windows.ps1 helps most.
+      render: text
