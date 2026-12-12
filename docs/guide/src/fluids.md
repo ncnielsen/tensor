@@ -1,6 +1,7 @@
 # Neutron stars: the perfect fluid
 
-*Since release 0.3. On the processor, on one grid level; the GPU follows in 0.4, mesh refinement with fluids later.*
+*Since release 0.3 on the processor; on the GPU (NVIDIA and AMD) from 0.4, equal to the processor bit for bit. One grid
+level; mesh refinement with fluids later.*
 
 A relativistic perfect fluid, coupled to Einstein's equations: the matter of neutron stars.
 
@@ -94,3 +95,30 @@ at the finest grids both cases are within 1%, as for the established 3D codes (2
 measured in arXiv:1011.3010). With CCZ4 instead of Z4c (`[gauge] scheme = "ccz4"`), the coupled star at h = 0.5 gives F = 1.439 kHz
 (Z4c: 1.457): the two formulations agree within the truncation error of the grid. The convergence is about first order: the star's surface, where the
 density drops to the atmosphere, limits it, as in every finite-volume code.
+
+## On the GPU
+
+`numerical_relativity_gpu::GpuFluid` (the spacetime fixed) and `GpuFluidZ4c` (coupled to Z4c) evolve
+the same star on the graphics card, equal to `Fluid3d` and `FluidZ4c` bit for bit: they start from the
+processor objects and return the same arrays.
+
+```rust
+use numerical_relativity_gpu::GpuFluidZ4c;
+let mut gz = GpuFluidZ4c::new(&fz)?;      // fz: a FluidZ4c set up as on the processor
+for _ in 0..steps { gz.step(dt)?; }
+let (u, q) = gz.download_fluid()?;       // conserved and primitive variables, as Fluid3d::u and ::q
+let z = gz.download_z4c()?;              // the spacetime, as Z4cGrid::raw
+```
+
+The example `tov_oscillation_gpu` runs the oscillating star with the same arguments and output as
+`tov_oscillation`:
+
+```sh
+cargo run --release -p numerical-relativity-gpu --example tov_oscillation_gpu -- z4c 49 0.5 1000 1 > z4c.txt
+```
+
+On an RTX 4090 a step of the coupled star at n = 49 takes 10.7 ms, about 40 times faster than eight
+processor threads; with the spacetime fixed, 3.0 ms. The coupling uses the matter interface of the Z4c
+kernels unchanged: the fluid's stress-energy is written into extra fields of the GPU state before every
+right-hand side. Run files (`nr-run`) still evolve stars on the processor.
+

@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- The perfect fluid on the GPU (CUDA and HIP): `GpuFluid` on a fixed spacetime and `GpuFluidZ4c` coupled to Z4c,
+  equal to `Fluid3d` and `FluidZ4c` bit for bit (tests GF1, GF2); the coupling goes through the matter interface
+  of the Z4c kernels, which are unchanged. Example `tov_oscillation_gpu` (output identical to `tov_oscillation`);
+  about 40 times faster than eight processor threads on an RTX 4090.
+
 ## [0.3.0] — 2026-12-12
 
 Neutron stars and AMD GPUs. A relativistic perfect fluid coupled to Einstein's equations, with TOV stars in run
