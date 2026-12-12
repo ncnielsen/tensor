@@ -13,5 +13,6 @@
 - [Design](design.md)
 - [Standard benchmarks](benchmarks.md)
 - [Black holes and mesh refinement](black-holes.md)
+- [Neutron stars: the perfect fluid](fluids.md)
 - [What the tests guarantee](validation.md)
 - [Reproducing the study](reproducing.md)
