@@ -362,6 +362,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       RefinedStepper downloads only what it reads (β every step for tracking, level 0 every step for a Ψ₄ flux, all for
       observers and checkpoints). GR2: a puncture run file with every observer equals the processor's bit for bit, also
       resumed.*
+      *(B) done 12 Dec: `[grid] follow = k` (puncture k) or `"mean"`, `follow_from`; `Refined::try_follow` checks that every
+      moved level stays inside its parent (an error, not a panic); on the GPU a move goes through the processor objects.
+      GR3: a puncture off the box centre, the finest box moves on the first step; horizon, track and constraints equal
+      to the processor's bit for bit; M_irr 0.9995. Example h5dump (print an HDF5 output as CSV).*
 - [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
@@ -417,6 +421,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 17:09: 0.5 (B): moving boxes in run files (follow), bit for bit on the GPU (GR3).
 - 12 Dec 2026, 16:46: 0.5 (C): device = "gpu" for black-hole and flat run files, bit for bit with every observer (GR2).
 - 12 Dec 2026, 16:41: 0.5 (A): mesh refinement on the GPU, bit for bit (GR1), 40-50x the processor for two punctures.
 - 12 Dec 2026, 16:13: GPU survey on RunPod (user): 18 more cards, V100 to B200, all 16 tests bit for bit on each; 24 models in total; about $10.

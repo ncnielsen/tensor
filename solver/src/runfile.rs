@@ -7,6 +7,8 @@
 //! points = 49              # per side (n ≡ 1 mod 4 when levels > 1)
 //! levels = 3               # nested boxes, spacing halved each, centred on `centre`
 //! centre = [0.0, 0.0, 0.0]
+//! follow = 1               # optional: levels follow_from.. follow puncture 1 (or "mean": the punctures' mean)
+//! follow_from = 1          # the coarsest level that moves
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
 //! kind = "punctures"       # "flat", "punctures", "tov", or a kind a study provides (its keys kept as a table)
@@ -44,7 +46,8 @@
 //! ```
 //!
 //! Format 1 files (the spacetime-pumping study's) are read by that study's crate and keep working.
-//! Refinement boxes are centred in 0.2; following the punctures is planned as an addition.
+//! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
+//! of their parent at a time).
 
 use std::collections::BTreeMap;
 
@@ -58,6 +61,18 @@ pub struct GridSpec {
     pub levels: usize,
     pub centre: [f64; 3],
     pub periodic: bool,
+    /// Refined levels from `follow_from` on move with this target (whole parent cells at a time).
+    pub follow: Option<Follow>,
+    pub follow_from: usize,
+}
+
+/// What moving refinement boxes follow.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Follow {
+    /// Puncture number k (1-based), as tracked along −β.
+    Puncture(usize),
+    /// The mean position of the tracked punctures.
+    Mean,
 }
 
 /// One puncture of `kind = "punctures"`.
@@ -195,7 +210,15 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     }
     // grid
     let g = table(&root, "grid")?;
-    check_keys(g, "grid", &["spacing", "points", "levels", "centre", "boundary"])?;
+    check_keys(g, "grid", &["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from"])?;
+    let follow = match g.get("follow") {
+        None => None,
+        Some(v) => match (v.as_integer(), v.as_str()) {
+            (Some(k), _) if k >= 1 => Some(Follow::Puncture(k as usize)),
+            (_, Some("mean")) => Some(Follow::Mean),
+            _ => return Err("[grid] follow: a puncture number (1, 2, …) or \"mean\"".into()),
+        },
+    };
     let boundary = text(g, "grid", "boundary", "radiative")?;
     let periodic = match boundary {
         "radiative" => false,
@@ -208,7 +231,12 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         levels: int(g, "grid", "levels", Some(1))?,
         centre: vec3(g, "grid", "centre")?,
         periodic,
+        follow,
+        follow_from: int(g, "grid", "follow_from", Some(1))?,
     };
+    if grid.follow.is_some() && (grid.levels < 2 || grid.follow_from < 1 || grid.follow_from >= grid.levels) {
+        return Err(format!("[grid] follow needs refined levels and 1 ≤ follow_from < levels (levels = {}, follow_from = {})", grid.levels, grid.follow_from));
+    }
     if grid.spacing <= 0.0 || grid.points < 9 || grid.levels == 0 {
         return Err("[grid] needs spacing > 0, points ≥ 9 and levels ≥ 1".into());
     }
@@ -336,6 +364,17 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         cowling,
         device,
     };
+    if let Some(f) = grid.follow {
+        let n = match &initial_data {
+            InitialDataSpec::Punctures(p) => p.len(),
+            _ => return Err("[grid] follow needs initial_data kind = \"punctures\"".into()),
+        };
+        if let Follow::Puncture(k) = f {
+            if k > n {
+                return Err(format!("[grid] follow = {k}, but there are {n} punctures"));
+            }
+        }
+    }
     if evolution.device == "gpu" && matches!(initial_data, InitialDataSpec::Other { .. }) {
         return Err("[evolution] device = \"gpu\" is available for the package's kinds (flat, punctures, tov), not for a study's".into());
     }

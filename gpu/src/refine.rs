@@ -454,3 +454,69 @@ radius = 3.0
         let _ = std::fs::remove_dir_all(&base);
     }
 }
+
+#[cfg(test)]
+mod follow_tests {
+    use crate::gpu_available;
+    use numerical_relativity::output::RunOutput;
+    use numerical_relativity::runner::{run_with, RunOptions};
+
+    /// GR3: boxes that follow a puncture placed off their centre (`follow = 1`): the processor and the
+    /// GPU write the same series, bit for bit; the horizon is found around the moved boxes.
+    #[test]
+    fn gpu_follow_run_file_matches_cpu() {
+        if !gpu_available() {
+            println!("GR3 skipped: no GPU device");
+            return;
+        }
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.4
+points = 25
+levels = 3
+follow = 1
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.12, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 0.6
+[[observe]]
+kind = "horizon"
+every = 0.3
+puncture = 1
+r0 = 0.5
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.3
+r_in = 1.5
+r_out = 2.2
+"#;
+        let base = std::env::temp_dir().join(format!("nr_gpu_follow_{}", std::process::id()));
+        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
+        let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 0.6", "t_end = 0.6\ndevice = \"gpu\"")).unwrap();
+        let opts = RunOptions { refined_gpu: Some(crate::refined_stepper), ..Default::default() };
+        let (dc, dg) = (base.join("cpu"), base.join("gpu"));
+        run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
+        run_with(&gpu_rf, "bh", &dg, &[], &opts, |_| {}).unwrap();
+        let read = |d: &std::path::Path| RunOutput::read(&d.join("bh.h5")).unwrap();
+        let (c, g) = (read(&dc), read(&dg));
+        let bits = |x: &Vec<Vec<f64>>| x.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
+        for s in ["horizon", "track", "constraints"] {
+            let (sc, sg) = (c.series(s).unwrap(), g.series(s).unwrap());
+            println!("GR3 {s}: {} rows; GPU {}", sc.rows.len(), if bits(&sc.rows) == bits(&sg.rows) { "equals the processor" } else { "DIFFERS" });
+            assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: GPU run differs from the processor");
+        }
+        let h = &c.series("horizon").unwrap().rows;
+        println!("GR3 horizon M_irr {:?}", h.iter().map(|r| r[1]).collect::<Vec<_>>());
+        assert!(h.iter().all(|r| (r[1] - 1.0).abs() < 0.05), "horizon around the moved boxes: {h:?}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

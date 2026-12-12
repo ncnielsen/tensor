@@ -269,6 +269,39 @@ impl Refined {
         }
     }
 
+    /// Whether [`Refined::follow`] toward `centre` would move any level from `from` on.
+    pub fn needs_follow(&self, from: usize, centre: [f64; 3]) -> bool {
+        (from.max(1)..self.levels.len()).any(|l| {
+            let hp = self.levels[l - 1].h();
+            (0..3).any(|a| ((centre[a] - self.origins[l][a]) / hp).round() as i64 != 0)
+        })
+    }
+
+    /// As [`Refined::follow`], but first checks that every moved level stays inside its (possibly
+    /// moved) parent; returns whether anything moved, or an error and leaves everything in place.
+    pub fn try_follow(&mut self, from: usize, centre: [f64; 3]) -> Result<bool, String> {
+        let mut origins = self.origins.clone();
+        let mut moved = false;
+        for l in from.max(1)..self.levels.len() {
+            let hp = self.levels[l - 1].h();
+            let cells: [i64; 3] = std::array::from_fn(|a| ((centre[a] - origins[l][a]) / hp).round() as i64);
+            if cells != [0; 3] {
+                moved = true;
+                for a in 0..3 {
+                    origins[l][a] += cells[a] as f64 * hp;
+                }
+            }
+            let d: [f64; 3] = std::array::from_fn(|a| origins[l][a] - origins[l - 1][a]);
+            if !self.fits(l, d) {
+                return Err(format!("level {l} would leave level {} following {centre:?}: enlarge the coarser levels or follow from a finer one", l - 1));
+            }
+        }
+        if moved {
+            self.follow(from, centre);
+        }
+        Ok(moved)
+    }
+
     /// As [`Refined::shift_level`], without the check that the next finer level still fits
     /// (used by `follow`, which moves that one next).
     fn shift_level_unchecked_children(&mut self, l: usize, cells: [i64; 3]) {

@@ -535,6 +535,27 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             for p in tracked.iter_mut() {
                 *p = r.track(*p, dt);
             }
+            // moving boxes: the refined levels follow their target (whole parent cells at a time);
+            // on the GPU the move goes through the processor hierarchy
+            if let Some(f) = rf.grid.follow {
+                let target = match f {
+                    crate::runfile::Follow::Puncture(k) => tracked[k - 1],
+                    crate::runfile::Follow::Mean => {
+                        let k = tracked.len() as f64;
+                        std::array::from_fn(|a| tracked.iter().map(|p| p[a]).sum::<f64>() / k)
+                    }
+                };
+                if r.needs_follow(rf.grid.follow_from, target) {
+                    if let Some(g) = gpu.as_mut() {
+                        g.download_into(&mut r)?;
+                    }
+                    let t_now = (s + 1) as f64 * dt;
+                    r.try_follow(rf.grid.follow_from, target).map_err(|e| format!("t = {t_now}: {e}"))?;
+                    if let Some(g) = gpu.as_mut() {
+                        g.upload_from(&r)?;
+                    }
+                }
+            }
         }
     }
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
@@ -628,7 +649,7 @@ r_out = 6.0
             let rf = crate::runfile::parse(&t).unwrap();
             let (a, b) = (base.join(format!("straight{cowling}")), base.join(format!("resumed{cowling}")));
             run(&rf, "star", &a, &[], |_| {}).unwrap();
-            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), star_gpu: None }, |_| {}).unwrap();
+            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), star_gpu: None, refined_gpu: None }, |_| {}).unwrap();
             assert!(b.join("checkpoints/star.ckpt").exists());
             run(&rf, "star", &b, &[], |_| {}).unwrap();
             let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
@@ -686,7 +707,7 @@ radius = 3.5
         let base = std::env::temp_dir().join(format!("nr_resume_{}", std::process::id()));
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(4), star_gpu: None }, |_| {}).unwrap();
+        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(4), star_gpu: None, refined_gpu: None }, |_| {}).unwrap();
         assert!(b.join("checkpoints/bh.ckpt").exists());
         // another run file must not resume from it
         let other = crate::runfile::parse(&text.replace("t_end = 0.8", "t_end = 1.2")).unwrap();
