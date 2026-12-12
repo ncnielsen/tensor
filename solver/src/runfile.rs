@@ -40,6 +40,7 @@
 //! rho_atm = 1e-10          # the atmosphere's density
 //! [evolution]
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
+//! device = "cpu"           # stars only: "gpu" evolves the star on the graphics card (nr-run), bit for bit
 //! ```
 //!
 //! Format 1 files (the spacetime-pumping study's) are read by that study's crate and keep working.
@@ -94,6 +95,9 @@ pub struct EvolutionSpec {
     pub dissipation: f64,
     /// Fluids only: keep the spacetime fixed (Cowling approximation).
     pub cowling: bool,
+    /// "cpu" (default) or "gpu"; the GPU is available for stars (fluids) only, through a program
+    /// that supplies the GPU stepper (`nr-run`; see [`crate::runner::RunOptions::star_gpu`]).
+    pub device: String,
 }
 
 /// One `[[observe]]` entry: its kind, output interval and kind-specific keys.
@@ -313,7 +317,14 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     };
     // evolution
     let ev = table(&root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device"])?;
+    let device = match ev.get("device") {
+        None => "cpu".to_string(),
+        Some(v) => match v.as_str() {
+            Some(d @ ("cpu" | "gpu")) => d.to_string(),
+            _ => return Err("[evolution] device: \"cpu\" or \"gpu\"".into()),
+        },
+    };
     let cowling = match ev.get("cowling") {
         None => false,
         Some(v) => v.as_bool().ok_or("[evolution] cowling: true or false")?,
@@ -323,7 +334,11 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         courant: num(ev, "evolution", "courant", Some(0.25))?,
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         cowling,
+        device,
     };
+    if evolution.device == "gpu" && !matches!(initial_data, InitialDataSpec::Tov { .. }) {
+        return Err("[evolution] device = \"gpu\" is available for stars (initial_data kind = \"tov\") only so far".into());
+    }
     if cowling && !matches!(initial_data, InitialDataSpec::Tov { .. }) {
         return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\") only".into());
     }

@@ -31,7 +31,7 @@ fn main() -> Result<(), String> {
         let mass = u.iter().map(|u| u[0]).sum::<f64>() * h.powi(3);
         println!("{t:.4}, {:.12e}, {:.12e}, {:.12e}", q[pc][0], a, mass);
     };
-    let mut start = std::time::Instant::now();
+    let start;
     match mode.as_str() {
         "cowling" => {
             let a = g.get(c, c, c, Z_ALPHA);

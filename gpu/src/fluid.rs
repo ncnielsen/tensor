@@ -11,6 +11,7 @@ use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::fluid3d::{Cons5, Fluid3d, FluidZ4c, Prim5};
 use numerical_relativity::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+use numerical_relativity::runner::StarStepper;
 use numerical_relativity::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
 use numerical_relativity::z4c_grid::Z4cGrid;
 
@@ -241,16 +242,14 @@ pub struct GpuFluidZ4c {
 impl GpuFluidZ4c {
     pub fn new(fz: &FluidZ4c) -> Result<Self, String> {
         let grid = &fz.grid;
-        if grid.radpower().is_some() {
-            return Err("GpuFluidZ4c: the NewRad boundary (radpower) is not supported yet".into());
-        }
         let (n, nf) = (grid.n(), Z4C_FIELDS + SOURCE_FIELDS);
         let npts = n * n * n;
         let mut pm = vec![0.0; nf * npts];
         for (p, row) in grid.raw().chunks_exact(Z4C_FIELDS).enumerate() {
             pm[p * nf..p * nf + Z4C_FIELDS].copy_from_slice(row);
         }
-        let z = GpuZ4c::with_matter(n, grid.h(), &pm, Storage::Rk4, &SourceFields)?;
+        let mut z = GpuZ4c::with_matter(n, grid.h(), &pm, Storage::Rk4, &SourceFields)?;
+        z.set_radpower(grid.radpower())?;
         // one context and one stream for both, so that every kernel runs in order
         let core = FluidCore::new(Gpu { ctx: z.gpu.ctx.clone(), stream: z.gpu.stream.clone() }, &fz.fluid)?;
         let s = &z.gpu.stream;
@@ -306,6 +305,39 @@ impl GpuFluidZ4c {
         let mut all = vec![0.0; nf * self.core.npts()];
         self.z.download_state(&mut all)?;
         Ok(all.chunks_exact(nf).flat_map(|c| c[..Z4C_FIELDS].to_vec()).collect())
+    }
+}
+
+/// The GPU stepper of the run-file runner (`[evolution] device = "gpu"`): the fluid alone on the
+/// fixed spacetime (`cowling`) or coupled to Z4c. Pass it as `RunOptions::star_gpu`.
+pub fn star_stepper(fz: &FluidZ4c, cowling: bool) -> Result<Box<dyn StarStepper>, String> {
+    if cowling {
+        Ok(Box::new(GpuFluid::new(&fz.fluid, &fz.grid)?))
+    } else {
+        Ok(Box::new(GpuFluidZ4c::new(fz)?))
+    }
+}
+
+impl StarStepper for GpuFluid {
+    fn step(&mut self, dt: f64) -> Result<(), String> {
+        GpuFluid::step(self, dt)
+    }
+    fn download_into(&mut self, fz: &mut FluidZ4c) -> Result<(), String> {
+        (fz.fluid.u, fz.fluid.q) = self.download()?;
+        Ok(())
+    }
+}
+
+impl StarStepper for GpuFluidZ4c {
+    fn step(&mut self, dt: f64) -> Result<(), String> {
+        GpuFluidZ4c::step(self, dt)
+    }
+    fn download_into(&mut self, fz: &mut FluidZ4c) -> Result<(), String> {
+        (fz.fluid.u, fz.fluid.q) = self.download_fluid()?;
+        fz.grid.raw_mut().copy_from_slice(&self.download_z4c()?);
+        // the fluid's metric follows the grid, as after a processor step
+        fz.fluid.refresh_metric(&fz.grid);
+        Ok(())
     }
 }
 
@@ -376,5 +408,64 @@ mod tests {
         let mz = fz.grid.raw().iter().zip(&z).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
         println!("GF2 fluid + Z4c, n = {n}, {steps} steps: fluid u {du} differ (max {mu:.1e}), q {dq} (max {mq:.1e}); Z4c {dz} of {} differ (max {mz:.1e})", z.len());
         assert_eq!((du, dq, dz), (0, 0, 0));
+    }
+}
+
+#[cfg(test)]
+mod run_file_tests {
+    use crate::gpu_available;
+    use numerical_relativity::output::RunOutput;
+    use numerical_relativity::runner::{run_with, RunOptions};
+
+    /// GF3: a star run file with `device = "gpu"` writes the same series as on the processor, bit for
+    /// bit, coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU.
+    #[test]
+    fn gpu_star_run_file_matches_cpu() {
+        if !gpu_available() {
+            println!("GF3 skipped: no GPU device");
+            return;
+        }
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.5
+points = 41
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 2.0
+[[observe]]
+kind = "fluid"
+every = 0.5
+[[observe]]
+kind = "constraints"
+every = 1.0
+r_out = 6.0
+"#;
+        let base = std::env::temp_dir().join(format!("nr_gpu_star_{}", std::process::id()));
+        for cowling in [false, true] {
+            let t = if cowling { text.replace("t_end = 2.0", "t_end = 2.0\ncowling = true") } else { text.to_string() };
+            let cpu_rf = numerical_relativity::runfile::parse(&t).unwrap();
+            let gpu_rf = numerical_relativity::runfile::parse(&t.replace("t_end = 2.0", "t_end = 2.0\ndevice = \"gpu\"")).unwrap();
+            let opts = RunOptions { star_gpu: Some(crate::star_stepper), ..Default::default() };
+            let (dc, dg, dr) = (base.join(format!("cpu{cowling}")), base.join(format!("gpu{cowling}")), base.join(format!("resume{cowling}")));
+            run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
+            run_with(&gpu_rf, "star", &dg, &[], &opts, |_| {}).unwrap();
+            let stop = RunOptions { stop_after_steps: Some(7), ..opts.clone() };
+            run_with(&gpu_rf, "star", &dr, &[], &stop, |_| {}).unwrap();
+            run_with(&gpu_rf, "star", &dr, &[], &opts, |_| {}).unwrap();
+            let read = |d: &std::path::Path| RunOutput::read(&d.join("star.h5")).unwrap();
+            let (c, g, r) = (read(&dc), read(&dg), read(&dr));
+            for s in ["fluid", "constraints"] {
+                let (sc, sg, sr) = (c.series(s).unwrap(), g.series(s).unwrap(), r.series(s).unwrap());
+                let bits = |x: &Vec<Vec<f64>>| x.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
+                println!("GF3 {} {s}: {} rows; GPU {} the processor, resumed GPU {}", if cowling { "Cowling" } else { "coupled" }, sc.rows.len(),
+                    if bits(&sc.rows) == bits(&sg.rows) { "equals" } else { "DIFFERS from" }, if bits(&sc.rows) == bits(&sr.rows) { "equal" } else { "DIFFERENT" });
+                assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: GPU run differs from the processor");
+                assert_eq!(bits(&sc.rows), bits(&sr.rows), "{s}: resumed GPU run differs");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

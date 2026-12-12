@@ -33,7 +33,7 @@ pub mod device;
 #[cfg(feature = "hip")]
 mod hip;
 pub mod fluid;
-pub use fluid::{GpuFluid, GpuFluidZ4c};
+pub use fluid::{star_stepper, GpuFluid, GpuFluidZ4c};
 
 use device::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
 use std::sync::Arc;

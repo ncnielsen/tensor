@@ -156,13 +156,28 @@ pub struct RunOptions {
     pub checkpoint_minutes: f64,
     /// Stop (with a checkpoint) after this many coarse steps: for tests of stop and resume.
     pub stop_after_steps: Option<usize>,
+    /// The GPU stepper for stars (`[evolution] device = "gpu"`), supplied by a program that links the
+    /// GPU crate (`nr-run`: `numerical_relativity_gpu::star_stepper`).
+    pub star_gpu: Option<StarStepperFactory>,
 }
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None }
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None }
     }
 }
+
+/// A star evolved elsewhere than in the processor objects (on the GPU), equal to them bit for bit.
+pub trait StarStepper {
+    /// One TVD RK3 step (coupled, or the fluid alone for a Cowling run).
+    fn step(&mut self, dt: f64) -> Result<(), String>;
+    /// Copy the current state into the processor objects (grid and fluid), for observers and
+    /// checkpoints.
+    fn download_into(&mut self, fz: &mut crate::fluid3d::FluidZ4c) -> Result<(), String>;
+}
+
+/// Makes a [`StarStepper`] from the processor objects (the state to start from) and the Cowling flag.
+pub type StarStepperFactory = fn(&crate::fluid3d::FluidZ4c, bool) -> Result<Box<dyn StarStepper>, String>;
 
 /// A little-endian byte stream for checkpoints.
 struct Ck(Vec<u8>);
@@ -557,7 +572,7 @@ r_out = 6.0
             let rf = crate::runfile::parse(&t).unwrap();
             let (a, b) = (base.join(format!("straight{cowling}")), base.join(format!("resumed{cowling}")));
             run(&rf, "star", &a, &[], |_| {}).unwrap();
-            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5) }, |_| {}).unwrap();
+            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), star_gpu: None }, |_| {}).unwrap();
             assert!(b.join("checkpoints/star.ckpt").exists());
             run(&rf, "star", &b, &[], |_| {}).unwrap();
             let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
@@ -615,7 +630,7 @@ radius = 3.5
         let base = std::env::temp_dir().join(format!("nr_resume_{}", std::process::id()));
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(4) }, |_| {}).unwrap();
+        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(4), star_gpu: None }, |_| {}).unwrap();
         assert!(b.join("checkpoints/bh.ckpt").exists());
         // another run file must not resume from it
         let other = crate::runfile::parse(&text.replace("t_end = 0.8", "t_end = 1.2")).unwrap();
@@ -728,12 +743,31 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         out = RunOutput::from_bytes(cr.bytes()?)?;
         log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
     }
+    // on the GPU, the processor objects are brought up to date only when an observer or a checkpoint
+    // needs them (or at the end); the steps are the same, so the output is the same bit for bit
+    let mut gpu = match rf.evolution.device.as_str() {
+        "gpu" => {
+            let make = opts.star_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use nr-run)")?;
+            log(&format!("{name}: evolving the star on the GPU"));
+            Some(make(&fz, rf.evolution.cowling)?)
+        }
+        _ => None,
+    };
     let start = std::time::Instant::now();
     let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
     for s in first..=steps {
         let t = s as f64 * dt;
         let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
-        if s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes) {
+        let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
+        let mut fresh = true;
+        if let Some(g) = gpu.as_mut() {
+            let obs_due = rf.observe.iter().enumerate().any(|(i, _)| t + 1e-9 >= next[i]);
+            fresh = s == first || ck_due || obs_due || s == steps;
+            if fresh && s > first {
+                g.download_into(&mut fz)?;
+            }
+        }
+        if ck_due {
             let mut ck = Ck(CK_FLUID_MAGIC.to_vec());
             ck.bytes(identity.as_bytes());
             ck.u64(s as u64);
@@ -777,7 +811,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         if s % 10 == 0 {
             log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
         }
-        let finite = fz.grid.raw().iter().all(|v| v.is_finite()) && fz.fluid.u.iter().flatten().all(|v| v.is_finite());
+        let finite = !fresh || fz.grid.raw().iter().all(|v| v.is_finite()) && fz.fluid.u.iter().flatten().all(|v| v.is_finite());
         if !finite {
             out.set_attr("result", &format!("non-finite state at t = {t}"));
             out.write(&path)?;
@@ -788,7 +822,11 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             last_write = std::time::Instant::now();
         }
         if s < steps {
-            let r = if rf.evolution.cowling { fz.fluid.step(dt) } else { fz.step(dt) };
+            let r = match gpu.as_mut() {
+                Some(g) => g.step(dt),
+                None if rf.evolution.cowling => fz.fluid.step(dt),
+                None => fz.step(dt),
+            };
             if let Err(e) = r {
                 out.set_attr("result", &format!("failed at t = {t}: {e}"));
                 out.write(&path)?;

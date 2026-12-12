@@ -131,7 +131,8 @@ fn main() -> ExitCode {
                 let name = name_of(f);
                 let version = env!("CARGO_PKG_VERSION");
                 let attrs = [("format", "2"), ("version", version), ("git_commit", numerical_relativity_pump::GIT_COMMIT), ("run_file", text.as_str())];
-                if let Err(e) = numerical_relativity::runner::run(rf, &name, &out, &attrs, |l| println!("{l}")) {
+                let opts = numerical_relativity::runner::RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), ..Default::default() };
+                if let Err(e) = numerical_relativity::runner::run_with(rf, &name, &out, &attrs, &opts, |l| println!("{l}")) {
                     println!("== {name} failed: {e}");
                     failed.push(name);
                 }
