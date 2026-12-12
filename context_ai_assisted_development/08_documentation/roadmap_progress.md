@@ -332,6 +332,15 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       Format-1 output byte-identical. Not yet: GPU, the pumping study as a format-2 kind (6x-d).
       *Checkpoints added 11 Dec (6x-e): whole state incl. observers and output; stop+resume equals a straight run
       bit for bit; other run files refused; removed after completion.*
+- [ ] 6c. 0.4.0, the fluid on the GPU (user decision 12 Dec; chosen first among the open items). Items: (1) kernels and
+      bit-for-bit tests against the processor; (2) AMD (HIP) check; (3) GPU example and speed; (4) guide, website,
+      changelog; (5) open question for the user: GPU runs from run files (nr-run has no GPU path yet); (6) publish.
+      *(1) done 12 Dec: `gpu/src/fluid.cu` + `fluid.rs`: GpuFluid (fixed spacetime) and GpuFluidZ4c (coupled through the
+      matter interface: the stress-energy in 11 extra fields, Z4c kernels unchanged); GF1 (6 steps) and GF2 (4 steps,
+      fluid and Z4c) 0 values differ on the RTX 4090. All device functions inlined (the AMD stack lesson).*
+      *(3) done 12 Dec: example `tov_oscillation_gpu` (cowling|z4c|ccz4), output identical character for character to
+      the processor runs (21 lines to t = 20, both modes); 10.7 ms per step coupled, 3.0 ms Cowling (n = 49, RTX 4090
+      shared with production) against 431 / 128 ms on the laptop's 8 threads: about 40×.*
 - [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
@@ -387,6 +396,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 13:26: 0.4 items 1 and 3: the fluid on the GPU, bit for bit (GF1, GF2; example output identical), ~40× the laptop.
 - 12 Dec 2026, 12:53: bookkeeping: 2h, 3x-d, 3y-1, 5b closed (done earlier).
 - 12 Dec 2026, 12:51: RELEASE 0.3.0 published (neutron stars, AMD GPUs, Blackwell fix, A100/H100/RTX 5090/RX 9070 XT tested), tag v0.3.0.
 - 12 Dec 2026, 12:36: 3x-b/3x-c done: HIP backend passes all GP tests bit for bit on the RX 9070 XT after a stack fix (inlining); HIP goes into 0.3 (user's condition met).
