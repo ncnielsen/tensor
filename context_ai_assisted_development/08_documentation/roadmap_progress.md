@@ -223,7 +223,11 @@ Both in the code on `main`; the running production series stays on its frozen co
 Test the GPU backends on data-centre cards by renting cloud instances by the hour, instead of owning them.
 *Plan decided by the user 12 Dec: RunPod for NVIDIA and AMD Instinct on Linux, Azure only for Windows, no AWS;
 steps 0–4 in `02_design/cloud_gpu_tests.md`. `gpu/test_on_cuda.sh` added (checked on the GPU machine).*
-- [ ] 3z-a. NVIDIA (A100 or H100): the GP tests (bit for bit against the CPU) and a speed measurement (GP2/GP4 style:
+- [x] 3z-a. *Done 12 Dec (RunPod, $3.99 for three cards): A100 SXM 80 GB and H100 SXM 80 GB pass all 13 GP tests bit for
+      bit (NVRTC 12.4); Z4c rhs n = 149: A100 8.8, H100 4.6 ns per point (memory-bound, as expected; f64 peak is not
+      the limit). Also the RTX 5090 (Blackwell): failed with NVRTC 12.4 (sm_120 unknown) — fixed by an architecture
+      fallback (5a4fec4), then 13/13 bit for bit with NVRTC 12.8 natively and with 12.4 through the fallback.
+      Logs: benchmarks/results/gpu_devices/.* NVIDIA (A100 or H100): the GP tests (bit for bit against the CPU) and a speed measurement (GP2/GP4 style:
       ns per point per right-hand side; f64 is about 30× faster than on the RTX 4090). Moves rows of `gpu/devices.json`
       from "expected" to "tested".
 - [ ] 3z-b. AMD Instinct (MI250/MI300) with the HIP backend, after the RX 9070 XT test (3x-c): GP tests and speed.
@@ -365,6 +369,8 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       (peaks interpolated): needs the convergence series before it counts as validated.*
       *Added by the user 12 Dec: CCZ4 cross-check, the same star with CCZ4 (κ₁ = 0.02 as Z4c), h = 0.5 to t = 1000 queued.*
 ## Log
+- 12 Dec 2026, 08:15: 3z-a done: A100, H100, RTX 5090 pass all GP tests bit for bit; Blackwell NVRTC bug found and fixed.
+- 12 Dec 2026, 08:10: Azure: budget alert set, A100 quota (24 vCPU) and regional cores (32) requested in Sweden Central.
 - 12 Dec 2026, 02:58: F-mode coupled to Z4c, h = 0.5: 1.457 kHz (reference 1.458).
 - 12 Dec 2026, 02:41: RELEASE 0.2.0 published (numerical-relativity, -tensor, -gpu, -pump, nr-run), tag v0.2.0.
 - 12 Dec 2026, 02:40: 2e done (head-on: common horizon from t = 6, final M_irr 0.9987, E_rad 9.08e-4 M); 3y-3 ticked; 6x closed.

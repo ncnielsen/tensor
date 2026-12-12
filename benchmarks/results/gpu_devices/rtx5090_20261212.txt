@@ -1,0 +1,22 @@
+# gpu/test_on_cuda.sh on a rented RTX 5090 (RunPod, Secure Cloud), 12 Dec 2026
+# Ubuntu 24.04.3, 32 vCPU; NVIDIA GeForce RTX 5090 (Blackwell), 32 GB, driver 595.112.13, compute capability 12.0
+#
+# 1) commit b1f5c23, NVRTC 12.4.127 (PyPI): FAILED, NVRTC_ERROR_INVALID_OPTION
+#    "invalid value for --gpu-architecture (-arch)" for sm_120 (NVRTC 12.4 predates Blackwell).
+#    Fixed in 5a4fec4: fall back to the newest architecture NVRTC knows; the driver translates.
+#
+# 2) commit 5a4fec4, NVRTC 12.8 (the image's /usr/local/cuda): native sm_120
+GP2 GPU wave, n = 256 (16 M points): 14.41 ms per RK4 step, 0.21 ns per point per RHS
+GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 27.5 ms per rhs, 9.4 ns per point
+GP8 Z4c image: 881 of 433026 values differ, max |Δ| = 9.9e-16 (within tolerance, as on every card)
+GP8 Weyl: 2516 of 236196 values differ, max |Δ| = 1.2e-14 (within tolerance, as on every card)
+all other GP comparisons: 0 values differ
+test result: ok. 13 passed; 0 failed; 1 ignored; finished in 1100.58s
+#
+# 3) commit 5a4fec4, NVRTC 12.4.127 (PyPI): fallback
+NVRTC does not know sm_120; compiled for sm_90, translated by the driver   (34 compilations)
+GP2 GPU wave, n = 256 (16 M points): 13.98 ms per RK4 step, 0.21 ns per point per RHS
+GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 28.1 ms per rhs, 9.6 ns per point
+GP8 Z4c image / Weyl: as in 2) (881 and 2516 values within tolerance)
+all other GP comparisons: 0 values differ
+test result: ok. 13 passed; 0 failed; 1 ignored; finished in 1051.63s

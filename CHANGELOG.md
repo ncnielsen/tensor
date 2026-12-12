@@ -6,6 +6,17 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed (GPU)
+- A card newer than the loaded NVRTC library failed to compile its kernels (RTX 5090, Blackwell sm_120, with
+  NVRTC 12.4, which `gpu/test_on_windows.ps1` installs: "invalid value for --gpu-architecture"). The CUDA
+  backend now falls back to the newest architecture NVRTC knows and lets the driver translate; results
+  unchanged bit for bit (all GP tests on the RTX 5090 both ways).
+
+### Tested (GPU)
+- Rented data-centre and new cards (roadmap 3z), all GP tests passing bit for bit: A100 SXM 80 GB, H100 SXM
+  80 GB, RTX 5090. Z4c right-hand side, n = 149: 8.8, 4.6 and 9.4 ns per point. New script
+  `gpu/test_on_cuda.sh` for Linux machines with an NVIDIA driver (fetches NVRTC if missing).
+
 ### On `main` but not part of 0.2 (behind non-default features)
 - `unstable-fluids` (numerical-relativity): a relativistic perfect fluid, 1D (`fluid`) and on a curved
   slice coupled to Z4c with TOV stars (`fluid3d`). Planned for 0.3.

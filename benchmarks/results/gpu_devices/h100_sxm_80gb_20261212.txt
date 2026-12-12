@@ -1,0 +1,28 @@
+# gpu/test_on_cuda.sh on a rented H100 (RunPod, Secure Cloud, EUR-IS-3), 12 Dec 2026, commit b1f5c23
+# Ubuntu 24.04.3, kernel 6.8.0-149, 160 vCPU; NVIDIA H100 80GB HBM3, driver 595.112.07, compute capability 9.0
+# NVRTC 12.4.127 from PyPI (gpu/.nvrtc); rustc 1.100.1. Build lines omitted.
+GP10 LSRK (None), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP10 LSRK (Some(4.0)), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP10 low-storage vs RK4 mode: Z4c image equal true, Weyl equal true (58956 non-zero), spheres equal true
+GP8 rhs (None): 0 of 511758 values differ, max |Δ| = 0.0e0 (scale 2.7e-2)
+GP8 RK4 (None), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP8 rhs (Some(4.0)): 0 of 511758 values differ, max |Δ| = 0.0e0 (scale 2.7e-2)
+GP8 RK4 (Some(4.0)), 3 steps: 0 values differ, max |Δ| = 0.0e0
+GP8 Z4c image: 881 of 433026 values differ, max |Δ| = 9.9e-16 (scale 1.0e0)
+GP8 Weyl: 2516 of 236196 values differ, max |Δ| = 1.2e-14 (scale 1.2e-2)
+GP11 linear out-of-core, slab 4/5/7/27: state, image, Weyl 0 differ
+GP1 GPU vs CPU wave, n = 40, 40 RK4 steps: max |Δ| = 0.00e0 (scale 8.18)
+GP2 GPU wave, n = 256 (16 M points): 4.77 ms per RK4 step, 0.07 ns per point per RHS
+GP5 Einstein–Maxwell + band (radpower None / Some(4.0)), n = 25: 0 of 437500 values differ
+GP9a LSRK GPU vs CPU reference, 6 steps: max |Δ| = 0.00e0 (scale 1.18e0)
+GP9b |LSRK − RK4| at t = 1.2: dt = 0.075, 0.0375, 0.01875 → 6.65e-4, 5.10e-5, 3.48e-6 (ratios 13.0, 14.7)
+GP9c Weyl in the work array: 0 of 187500 values differ (40500 non-zero); sphere samples equal: true
+GP10 out-of-core, slab 4/5/7/25, 4 steps: 0 of 437500 values differ; Weyl: 0 differ
+GP6 RK4, Einstein–Maxwell + NewRad, n = 25, 10 steps: max |Δ| = 0.00e0, 0 of 437500 values differ
+GP13a verify_matter (scalar field, user code; and with CCZ4): max |CPU − GPU| = 0.00e0
+GP13b user matter, GPU in-core vs out-of-core, 4 LSRK steps: 0 of 421875 values differ
+GP13c user matter, GPU vs CPU after 4 steps: max |Δ| = 0.00e0 (scale 1.19e0)
+GP7 Weyl fields, n = 25: 0 of 187500 values differ; sphere R = 2, 128 nodes: 0 interpolated values differ
+GP3 Z4c rhs, n = 25, all 8 cases (1+log/Gamma driver, harmonic, frozen lapse, harmonic lapse and shift, coefficient 1, CCZ4 damped, Z4cc, χ below floor): 0 values differ
+GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 13.6 ms per rhs, 4.6 ns per point
+test result: ok. 13 passed; 0 failed; 1 ignored; finished in 936.25s
