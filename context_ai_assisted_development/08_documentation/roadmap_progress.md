@@ -361,6 +361,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *Coupled to Z4c (h = 0.5, to t = 1000): F = 1.457 kHz (reference 1.458), H1 = 3.598 kHz; stable, rest mass to 0.1%.
       Caution: better agreement than the Cowling run at the same grid, and the window's frequency resolution is 0.21 kHz
       (peaks interpolated): needs the convergence series before it counts as validated.*
+      *Added by the user 12 Dec: CCZ4 cross-check, the same star with CCZ4 (κ₁ = 0.02 as Z4c), h = 0.5 to t = 1000 queued.*
 ## Log
 - 12 Dec 2026, 02:58: F-mode coupled to Z4c, h = 0.5: 1.457 kHz (reference 1.458).
 - 12 Dec 2026, 02:41: RELEASE 0.2.0 published (numerical-relativity, -tensor, -gpu, -pump, nr-run), tag v0.2.0.
