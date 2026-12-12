@@ -6,12 +6,6 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-### Fixed (GPU)
-- A card newer than the loaded NVRTC library failed to compile its kernels (RTX 5090, Blackwell sm_120, with
-  NVRTC 12.4, which `gpu/test_on_windows.ps1` installs: "invalid value for --gpu-architecture"). The CUDA
-  backend now falls back to the newest architecture NVRTC knows and lets the driver translate; results
-  unchanged bit for bit (all GP tests on the RTX 5090 both ways).
-
 ### Tested (GPU)
 - Rented data-centre and new cards (roadmap 3z), all GP tests passing bit for bit: A100 SXM 80 GB, H100 SXM
   80 GB, RTX 5090. Z4c right-hand side, n = 149: 8.8, 4.6 and 9.4 ns per point. New script
@@ -22,6 +16,16 @@ All notable changes are recorded here. The format follows
   slice coupled to Z4c with TOV stars (`fluid3d`). Planned for 0.3.
 - `hip` (numerical-relativity-gpu): an AMD backend (HIP/ROCm) for the same kernels; not yet run on AMD
   hardware (`gpu/test_on_amd.sh`).
+
+## [0.2.1] — 2026-12-12
+
+Only `numerical-relativity-gpu` changes; the other crates stay at 0.2.0 and pick it up automatically.
+
+### Fixed
+- GPU (CUDA): a card newer than the loaded NVRTC library failed to compile its kernels, e.g. every RTX 50-series
+  card (Blackwell, sm_120) with NVRTC 12.4 ("invalid value for --gpu-architecture"). The backend now falls back
+  to the newest architecture NVRTC knows, and the driver translates the code for the card. Results are unchanged
+  bit for bit: all GPU tests pass on an RTX 5090 with NVRTC 12.4 (fallback) and 12.8 (native).
 
 ## [0.2.0] — 2026-12-12
 

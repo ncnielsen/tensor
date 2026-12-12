@@ -379,6 +379,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       3.2% / 1.8% / 1.24% at h = 0.5 / 0.25 / 0.125 (coupled): converging, below first order (surface).*
       *Added by the user 12 Dec: CCZ4 cross-check, the same star with CCZ4 (κ₁ = 0.02 as Z4c), h = 0.5 to t = 1000 queued.*
 ## Log
+- 12 Dec 2026, 09:24: RELEASE 0.2.1 (user): numerical-relativity-gpu only, the NVRTC architecture fallback for RTX 50-series; tag v0.2.1 on branch release-0.2.1.
 - 12 Dec 2026, 09:18: 3z-c parked as nice to have (user): Azure quota blocked; users can report Windows Server results.
 - 12 Dec 2026, 08:53: 0.3 items 1–2: TOV and F-mode convergence recorded (Cowling F −0.7% at h = 0.25, coupled +1.0% at h = 0.375).
 - 12 Dec 2026, 08:15: 3z-a done: A100, H100, RTX 5090 pass all GP tests bit for bit; Blackwell NVRTC bug found and fixed.
