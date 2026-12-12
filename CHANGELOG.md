@@ -6,7 +6,15 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-Toward 0.2.0 (on `main`, not yet published).
+### On `main` but not part of 0.2 (behind non-default features)
+- `unstable-fluids` (numerical-relativity): a relativistic perfect fluid, 1D (`fluid`) and on a curved
+  slice coupled to Z4c with TOV stars (`fluid3d`). Planned for 0.3.
+- `hip` (numerical-relativity-gpu): an AMD backend (HIP/ROCm) for the same kernels; not yet run on AMD
+  hardware (`gpu/test_on_amd.sh`).
+
+## [0.2.0] — 2026-12-12
+
+Standard benchmarks with CCZ4 as an option next to Z4c, black holes (punctures, horizons, a head-on collision), fixed mesh refinement on the CPU, and run-file format 2 with HDF5 output.
 
 ### Added
 - **Standard benchmarks**: the "Apples with Apples" testbeds (robust stability, linear wave, gauge
@@ -49,12 +57,6 @@ Toward 0.2.0 (on `main`, not yet published).
   variant `Harmonic`.
 - Repository layout: study 1 (crate `numerical-relativity-pump`) in `studies/spacetime-pumping/`,
   package benchmarks in `benchmarks/`.
-
-### On `main` but not part of 0.2 (behind non-default features)
-- `unstable-fluids` (numerical-relativity): a relativistic perfect fluid, 1D (`fluid`) and on a curved
-  slice coupled to Z4c with TOV stars (`fluid3d`). Planned for 0.3.
-- `hip` (numerical-relativity-gpu): an AMD backend (HIP/ROCm) for the same kernels; not yet run on AMD
-  hardware (`gpu/test_on_amd.sh`).
 
 ## [0.1.0] — 2026-12-11
 
