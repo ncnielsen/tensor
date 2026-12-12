@@ -70,7 +70,7 @@ rest mass 1.506, as published.
 | 3D solver on flat space against the 1D solver | equal to 1.5 × 10⁻¹⁵ |
 | Smooth flow | 2nd-order convergence |
 | TOV star, spacetime fixed, to t = 20 | central density within 0.22% (h = 0.5), rest mass to 3 × 10⁻⁵ |
-| TOV star coupled to Z4c, to t = 20 | central density within 3.2% (h = 0.5) and 1.8% (h = 0.25): it converges, at about first order, which the star's surface limits |
+| TOV star coupled to Z4c, to t = 20 | central density within 3.2% (h = 0.5), 1.8% (h = 0.25) and 1.24% (h = 0.125): it converges, below first order, which the star's surface limits |
 | Radial oscillation (F-mode) | see below |
 
 **Oscillation frequencies.** The truncation error excites the star's radial modes; their frequencies
@@ -82,6 +82,16 @@ cargo run --release -p numerical-relativity --features unstable-fluids --example
 python3 benchmarks/tools/tov_frequency.py cowling.txt 50
 ```
 
-Reference values for this star: F-mode 2.706 kHz with the spacetime fixed, 1.458 kHz coupled to
-Einstein's equations. At h = 0.5 the fixed-spacetime F-mode comes out at 2.567 kHz (5% low, as expected
-with 16 points across the star's radius); the results at finer resolution follow here.
+Reference values for this star (mode calculations): F-mode 2.706 kHz and first overtone H1 4.547 kHz
+with the spacetime fixed, F-mode 1.458 kHz coupled to Einstein's equations.
+
+| Grid spacing h | F, spacetime fixed | H1, spacetime fixed | F, coupled to Z4c |
+|---|---|---|---|
+| 0.5 | 2.567 kHz (−5.1%) | 4.271 kHz (−6.1%) | 1.457 kHz (−0.1%) |
+| 0.375 | 2.629 kHz (−2.8%) | 4.370 kHz (−3.9%) | 1.472 kHz (+1.0%) |
+| 0.25 | 2.686 kHz (−0.7%) | 4.463 kHz (−1.8%) | — |
+
+The fixed-spacetime frequencies approach the reference values monotonically as the grid is refined;
+at the finest grids both cases are within 1%, as for the established 3D codes (2.684 and 1.440 kHz as
+measured in arXiv:1011.3010). The convergence is about first order: the star's surface, where the
+density drops to the atmosphere, limits it, as in every finite-volume code.

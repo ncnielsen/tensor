@@ -367,8 +367,17 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *Coupled to Z4c (h = 0.5, to t = 1000): F = 1.457 kHz (reference 1.458), H1 = 3.598 kHz; stable, rest mass to 0.1%.
       Caution: better agreement than the Cowling run at the same grid, and the window's frequency resolution is 0.21 kHz
       (peaks interpolated): needs the convergence series before it counts as validated.*
+      *Convergence 12 Dec (spectra from t = 50; Cowling to t = 1000 except h = 0.25 to 600):
+      Cowling F = 2.567 / 2.629 / 2.686 kHz at h = 0.5 / 0.375 / 0.25 (reference 2.706: −5.1%, −2.8%, −0.7%);
+      Cowling H1 = 4.271 / 4.370 / 4.463 (reference 4.547: −1.8% at h = 0.25); monotone, about first order (the
+      star's surface limits it; a three-point extrapolation gives 2.77 and 4.61, +2.5% and +1.5%, fragile with
+      this frequency uncertainty). Coupled to Z4c: F = 1.457 / 1.472 kHz at h = 0.5 / 0.375 (reference 1.458:
+      −0.1%, +1.0%). At the finest grids both within 1% of the mode calculations, comparable to the 3D codes of
+      the literature (2.684 and 1.440 kHz in arXiv:1011.3010). TOV equilibrium (item 1): ρ_c drift to t = 20 of
+      3.2% / 1.8% / 1.24% at h = 0.5 / 0.25 / 0.125 (coupled): converging, below first order (surface).*
       *Added by the user 12 Dec: CCZ4 cross-check, the same star with CCZ4 (κ₁ = 0.02 as Z4c), h = 0.5 to t = 1000 queued.*
 ## Log
+- 12 Dec 2026, 08:53: 0.3 items 1–2: TOV and F-mode convergence recorded (Cowling F −0.7% at h = 0.25, coupled +1.0% at h = 0.375).
 - 12 Dec 2026, 08:15: 3z-a done: A100, H100, RTX 5090 pass all GP tests bit for bit; Blackwell NVRTC bug found and fixed.
 - 12 Dec 2026, 08:10: Azure: budget alert set, A100 quota (24 vCPU) and regional cores (32) requested in Sweden Central.
 - 12 Dec 2026, 02:58: F-mode coupled to Z4c, h = 0.5: 1.457 kHz (reference 1.458).

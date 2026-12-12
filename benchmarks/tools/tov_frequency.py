@@ -26,7 +26,8 @@ p = [power(k) for k in range(kmax)]
 peaks = [k for k in range(2, kmax - 1) if p[k] > p[k - 1] and p[k] >= p[k + 1]]
 peaks.sort(key=lambda k: -p[k])
 print(f"{n} samples, dt = {dt}, span {t[-1] - t[0]:.0f} M; resolution {1 / ((t[-1] - t[0]) * T_UNIT) / 1e3:.3f} kHz")
-for k in sorted(peaks[:3]):
+npk = int(sys.argv[3]) if len(sys.argv) > 3 else 3
+for k in sorted(peaks[:npk]):
     a, b, c = p[k - 1], p[k], p[k + 1]
     d = 0.5 * (a - c) / (a - 2 * b + c)
     f = (k + d) / (nf * dt)
