@@ -19,3 +19,7 @@ path = "src/main.rs"
 [dependencies]
 numerical-relativity = { path = "../solver", version = "0.2.0" }
 numerical-relativity-pump = { path = "../studies/spacetime-pumping", version = "0.2.0" }
+
+[features]
+# fluids (TOV stars in run files) until release 0.3
+unstable-fluids = ["numerical-relativity/unstable-fluids"]

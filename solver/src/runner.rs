@@ -82,6 +82,14 @@ pub fn build(rf: &RunFile) -> Result<Refined, String> {
                 }
             }
         }
+        // the star's spacetime on its one level (the fluid itself is set up by the fluid branch of run_with)
+        #[cfg(feature = "unstable-fluids")]
+        InitialDataSpec::Tov { k, gamma, rho_c, .. } => {
+            let tov = crate::fluid3d::Tov::solve(*k, *gamma, *rho_c);
+            r.levels[0].fill_from_adm(|x| tov.at(x).0);
+        }
+        #[cfg(not(feature = "unstable-fluids"))]
+        InitialDataSpec::Tov { .. } => return Err("a star (initial data kind \"tov\") needs the feature unstable-fluids until release 0.3".into()),
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
     }
     let _ = psi;
@@ -293,6 +301,12 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 /// Run `rf`, writing `out_dir/<name>.h5`; resumes from `out_dir/checkpoints/<name>.ckpt` if a
 /// checkpoint of the same run file exists, and removes it when the run is complete.
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
+    if let InitialDataSpec::Tov { .. } = rf.initial_data {
+        #[cfg(feature = "unstable-fluids")]
+        return run_fluid(rf, name, out_dir, attrs, opts, log);
+        #[cfg(not(feature = "unstable-fluids"))]
+        return Err("a star (initial data kind \"tov\") needs the feature unstable-fluids until release 0.3".into());
+    }
     validate(rf)?;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
     let path = out_dir.join(format!("{name}.h5"));
@@ -521,6 +535,57 @@ radius = 3.5
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// A TOV star from a run file (0.3 item 4), coupled and Cowling: the fluid observer, its
+    /// equilibrium over a short run, and a stop-and-resume equal to the straight run bit for bit.
+    #[cfg(feature = "unstable-fluids")]
+    #[test]
+    fn a_star_from_a_run_file() {
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.5
+points = 41
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.5
+[[observe]]
+kind = "fluid"
+every = 0.5
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 6.0
+"#;
+        let base = std::env::temp_dir().join(format!("nr_star_{}", std::process::id()));
+        for cowling in [false, true] {
+            let t = if cowling { text.replace("t_end = 1.5", "t_end = 1.5\ncowling = true") } else { text.to_string() };
+            let rf = crate::runfile::parse(&t).unwrap();
+            let (a, b) = (base.join(format!("straight{cowling}")), base.join(format!("resumed{cowling}")));
+            run(&rf, "star", &a, &[], |_| {}).unwrap();
+            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5) }, |_| {}).unwrap();
+            assert!(b.join("checkpoints/star.ckpt").exists());
+            run(&rf, "star", &b, &[], |_| {}).unwrap();
+            let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
+            let fa = oa.series("fluid").unwrap();
+            assert_eq!(fa.columns, ["t", "rho_c", "rho_max", "rest_mass", "alpha_c"]);
+            let (rho0, rho1) = (fa.rows[0][1], fa.rows.last().unwrap()[1]);
+            assert!((rho1 / rho0 - 1.0).abs() < 0.01, "cowling {cowling}: central density {rho0} -> {rho1}");
+            for name in ["fluid", "constraints"] {
+                let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
+                assert_eq!(sa.rows.len(), sb.rows.len());
+                for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+                    assert!(ra.iter().zip(rb).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: {ra:?} vs {rb:?}");
+                }
+            }
+            assert!(oa.attr("star").unwrap().contains(if cowling { "Cowling" } else { "Z4c" }));
+        }
+        // refinement with a star is refused, and cowling needs a fluid
+        assert!(crate::runfile::parse(&text.replace("points = 41", "points = 41\nlevels = 2")).unwrap_err().contains("one level"));
+        std::fs::remove_dir_all(&base).ok();
+    }
+
     /// Stop halfway with a checkpoint, resume: the output equals the straight run's bit for bit,
     /// and the checkpoint is removed at the end. A checkpoint of another run file is refused.
     #[test]
@@ -589,4 +654,160 @@ radius = 3.5
         let err = build(&crate::runfile::parse(text).unwrap()).err().unwrap();
         assert!(err.contains("lies on a grid point"), "{err}");
     }
+}
+
+#[cfg(feature = "unstable-fluids")]
+const CK_FLUID_MAGIC: &[u8; 8] = b"NRCKFL01";
+
+/// The fluid branch of [`run_with`] (0.3 item 4): a polytropic TOV star on one level, the fluid
+/// coupled to Z4c, or on the fixed spacetime with `[evolution] cowling = true`. Observers:
+/// `constraints`, `adm` and `fluid` (t, ρ_c, ρ_max, rest mass, α_c). Checkpoints hold the grid, the
+/// fluid's conserved and primitive variables (the primitives seed the next recovery, so a resumed
+/// run equals an uninterrupted one bit for bit) and the output so far.
+#[cfg(feature = "unstable-fluids")]
+fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
+    use crate::fluid::GammaLaw;
+    use crate::fluid3d::{Fluid3d, FluidZ4c, Tov};
+    let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm } = rf.initial_data else { unreachable!() };
+    for o in &rf.observe {
+        if !["constraints", "adm", "fluid"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid)", o.kind));
+        }
+    }
+    let g = &rf.grid;
+    let tov = Tov::solve(k, gamma, rho_c);
+    let half = (g.points - 1) as f64 / 2.0 * g.spacing;
+    if half < 1.2 * tov.radius_isotropic {
+        return Err(format!("[grid] half-width {half:.2} does not hold the star (isotropic radius {:.2}) with a margin: use at least {:.2}", tov.radius_isotropic, 1.2 * tov.radius_isotropic));
+    }
+    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    let path = out_dir.join(format!("{name}.h5"));
+    let ck_dir = out_dir.join("checkpoints");
+    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
+    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let identity = format!("{rf:?}");
+    let mut grid = Z4cGrid::new(g.points, g.spacing, crate::z4c_grid::Z4cBoundary::Sommerfeld);
+    grid.set_radpower(Some(1.0));
+    grid.fill_from_adm(|x| tov.at(x).0);
+    let fluid = Fluid3d::new(GammaLaw { gamma }, &grid, rho_atm, |x| tov.at(x).1);
+    let mut fz = FluidZ4c { grid, fluid, params: rf.gauge.params, eps_ko: rf.evolution.dissipation };
+    let c = (g.points - 1) / 2;
+    let mut out = RunOutput::new();
+    for (k, v) in attrs {
+        out.set_attr(k, v);
+    }
+    out.set_attr("star", &format!("TOV K = {k}, Gamma = {gamma}, rho_c = {rho_c}: M = {:.6}, R = {:.4} (areal), {}", tov.mass, tov.radius, if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }));
+    let names: Vec<String> = rf
+        .observe
+        .iter()
+        .enumerate()
+        .map(|(i, o)| if rf.observe.iter().filter(|p| p.kind == o.kind).count() > 1 { format!("{}_{}", o.kind, i + 1) } else { o.kind.clone() })
+        .collect();
+    for (o, n) in rf.observe.iter().zip(&names) {
+        let cols: &[&str] = match o.kind.as_str() {
+            "constraints" => &["t", "H_rms", "M_rms"],
+            "adm" => &["t", "M_ADM", "J_z"],
+            _ => &["t", "rho_c", "rho_max", "rest_mass", "alpha_c"],
+        };
+        out.declare(n, cols);
+    }
+    let dt = rf.evolution.courant * g.spacing;
+    let steps = (rf.evolution.t_end / dt).round() as usize;
+    let mut next: Vec<f64> = vec![0.0; rf.observe.len()];
+    let mut first = 0usize;
+    if let Ok(bytes) = std::fs::read(&ck_path) {
+        let mut cr = CkRead(&bytes, 0);
+        if cr.take(8)? != CK_FLUID_MAGIC {
+            return Err(format!("{}: not a fluid checkpoint", ck_path.display()));
+        }
+        if cr.bytes()? != identity.as_bytes() {
+            return Err(format!("{}: written by a different run file; remove it to start again", ck_path.display()));
+        }
+        first = cr.u64()? as usize;
+        let raw = cr.f64s()?;
+        if raw.len() != fz.grid.raw().len() {
+            return Err("checkpoint: grid sizes differ".into());
+        }
+        fz.grid.raw_mut().copy_from_slice(&raw);
+        let u = cr.f64s()?;
+        let q = cr.f64s()?;
+        fz.fluid.u = u.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
+        fz.fluid.q = q.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
+        next = cr.f64s()?;
+        out = RunOutput::from_bytes(cr.bytes()?)?;
+        log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
+    }
+    let start = std::time::Instant::now();
+    let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
+    for s in first..=steps {
+        let t = s as f64 * dt;
+        let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
+        if s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes) {
+            let mut ck = Ck(CK_FLUID_MAGIC.to_vec());
+            ck.bytes(identity.as_bytes());
+            ck.u64(s as u64);
+            ck.f64s(fz.grid.raw());
+            ck.f64s(&fz.fluid.u.iter().flatten().copied().collect::<Vec<_>>());
+            ck.f64s(&fz.fluid.q.iter().flatten().copied().collect::<Vec<_>>());
+            ck.f64s(&next);
+            ck.bytes(&out.to_bytes()?);
+            let tmp = ck_path.with_extension("ckpt.tmp");
+            std::fs::write(&tmp, &ck.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
+            std::fs::rename(&tmp, &ck_path).map_err(|e| format!("{}: {e}", ck_path.display()))?;
+            out.write(&path)?;
+            last_ck = std::time::Instant::now();
+            if stop_now {
+                log(&format!("== {name}: stopped at step {s} with a checkpoint"));
+                return Ok(());
+            }
+        }
+        for (i, o) in rf.observe.iter().enumerate() {
+            if t + 1e-9 < next[i] {
+                continue;
+            }
+            next[i] += o.every;
+            let hw = half;
+            let row: Vec<f64> = match o.kind.as_str() {
+                "constraints" => {
+                    let cs = fz.grid.constraints_in_shell([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw));
+                    vec![t, cs.hamiltonian_rms, cs.momentum_rms]
+                }
+                "adm" => {
+                    let (rad, nt) = (key_f64(o, "radius", 0.8 * hw), key_usize(o, "n_theta", 16));
+                    vec![t, fz.grid.adm_mass(rad, nt), fz.grid.adm_angular_momentum_z(rad, nt)]
+                }
+                _ => {
+                    let rho_max = fz.fluid.q.iter().fold(0.0f64, |m, q| m.max(q[0]));
+                    vec![t, fz.fluid.central_density(), rho_max, fz.fluid.rest_mass(), fz.grid.get(c, c, c, crate::z4c::Z_ALPHA)]
+                }
+            };
+            out.push(&names[i], &row);
+        }
+        if s % 10 == 0 {
+            log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
+        }
+        let finite = fz.grid.raw().iter().all(|v| v.is_finite()) && fz.fluid.u.iter().flatten().all(|v| v.is_finite());
+        if !finite {
+            out.set_attr("result", &format!("non-finite state at t = {t}"));
+            out.write(&path)?;
+            return Err(format!("non-finite state at t = {t}"));
+        }
+        if last_write.elapsed().as_secs() > 300 {
+            out.write(&path)?;
+            last_write = std::time::Instant::now();
+        }
+        if s < steps {
+            let r = if rf.evolution.cowling { fz.fluid.step(dt) } else { fz.step(dt) };
+            if let Err(e) = r {
+                out.set_attr("result", &format!("failed at t = {t}: {e}"));
+                out.write(&path)?;
+                return Err(format!("t = {t}: {e}"));
+            }
+        }
+    }
+    out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
+    out.write(&path)?;
+    let _ = std::fs::remove_file(&ck_path);
+    log(&format!("== {name}: completed in {:.0} s, {}", start.elapsed().as_secs_f64(), path.display()));
+    Ok(())
 }

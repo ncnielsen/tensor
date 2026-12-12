@@ -9,7 +9,7 @@
 //! centre = [0.0, 0.0, 0.0]
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
-//! kind = "punctures"       # "flat", "punctures", or a kind a study provides (its keys kept as a table)
+//! kind = "punctures"       # "flat", "punctures", "tov", or a kind a study provides (its keys kept as a table)
 //! [[initial_data.puncture]]
 //! mass = 0.5
 //! position = [0.0, 0.0, 1.0]
@@ -26,8 +26,20 @@
 //! courant = 0.25
 //! dissipation = 0.1
 //! [[observe]]
-//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4"
+//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "fluid"
 //! every = 1.0
+//! ```
+//!
+//! A neutron star (feature `unstable-fluids` until 0.3; one level, radiative boundary):
+//! ```toml
+//! [initial_data]
+//! kind = "tov"             # a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect fluid
+//! k = 100.0
+//! gamma = 2.0
+//! rho_c = 1.28e-3
+//! rho_atm = 1e-10          # the atmosphere's density
+//! [evolution]
+//! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 //! ```
 //!
 //! Format 1 files (the spacetime-pumping study's) are read by that study's crate and keep working.
@@ -61,6 +73,8 @@ pub struct PunctureSpec {
 pub enum InitialDataSpec {
     Flat,
     Punctures(Vec<PunctureSpec>),
+    /// A polytropic TOV star (p = K ρ^Γ) at the centre, evolved as a Γ-law perfect fluid.
+    Tov { k: f64, gamma: f64, rho_c: f64, rho_atm: f64 },
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
 }
@@ -78,6 +92,8 @@ pub struct EvolutionSpec {
     pub t_end: f64,
     pub courant: f64,
     pub dissipation: f64,
+    /// Fluids only: keep the spacetime fixed (Cowling approximation).
+    pub cowling: bool,
 }
 
 /// One `[[observe]]` entry: its kind, output interval and kind-specific keys.
@@ -98,7 +114,7 @@ pub struct RunFile {
     pub observe: Vec<ObserveSpec>,
 }
 
-pub const OBSERVER_KINDS: [&str; 5] = ["constraints", "adm", "horizon", "track", "psi4"];
+pub const OBSERVER_KINDS: [&str; 6] = ["constraints", "adm", "horizon", "track", "psi4", "fluid"];
 
 fn table<'a>(root: &'a toml::Table, name: &str) -> Result<&'a toml::Table, String> {
     match root.get(name) {
@@ -225,6 +241,21 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             }
             InitialDataSpec::Punctures(ps)
         }
+        "tov" => {
+            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "rho_atm"])?;
+            let t = InitialDataSpec::Tov {
+                k: num(id, "initial_data", "k", Some(100.0))?,
+                gamma: num(id, "initial_data", "gamma", Some(2.0))?,
+                rho_c: num(id, "initial_data", "rho_c", None)?,
+                rho_atm: num(id, "initial_data", "rho_atm", Some(1e-10))?,
+            };
+            if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm } = t {
+                if !(k > 0.0 && gamma > 1.0 && rho_c > 0.0 && rho_atm > 0.0 && rho_atm < rho_c) {
+                    return Err(format!("[initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {k}, gamma = {gamma}, rho_c = {rho_c}, rho_atm = {rho_atm})"));
+                }
+            }
+            t
+        }
         "" => return Err("[initial_data] kind is required".into()),
         other => {
             let mut t = id.clone();
@@ -282,12 +313,25 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     };
     // evolution
     let ev = table(&root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling"])?;
+    let cowling = match ev.get("cowling") {
+        None => false,
+        Some(v) => v.as_bool().ok_or("[evolution] cowling: true or false")?,
+    };
     let evolution = EvolutionSpec {
         t_end: num(ev, "evolution", "t_end", None)?,
         courant: num(ev, "evolution", "courant", Some(0.25))?,
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
+        cowling,
     };
+    if cowling && !matches!(initial_data, InitialDataSpec::Tov { .. }) {
+        return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\") only".into());
+    }
+    if let InitialDataSpec::Tov { .. } = initial_data {
+        if grid.levels != 1 {
+            return Err(format!("[grid] levels = {}: a star runs on one level (refinement with fluids is planned)", grid.levels));
+        }
+    }
     if !(evolution.courant > 0.0 && evolution.courant <= 0.5) {
         return Err(format!("[evolution] courant = {}: use 0 < courant ≤ 0.5", evolution.courant));
     }
