@@ -358,7 +358,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *Item 2, first result 12 Dec (Cowling, h = 0.5, n = 49, to t = 1000, spectrum from t = 50): F = 2.567 kHz (reference
       2.706, −5.1%), H1 = 4.271 kHz; central density drifts +3.7% over the run, rest mass −0.1%. Low frequencies are
       expected at this resolution (16 points across the radius); h = 0.25 decides the convergence.*
+      *Coupled to Z4c (h = 0.5, to t = 1000): F = 1.457 kHz (reference 1.458), H1 = 3.598 kHz; stable, rest mass to 0.1%.
+      Caution: better agreement than the Cowling run at the same grid, and the window's frequency resolution is 0.21 kHz
+      (peaks interpolated): needs the convergence series before it counts as validated.*
 ## Log
+- 12 Dec 2026, 02:58: F-mode coupled to Z4c, h = 0.5: 1.457 kHz (reference 1.458).
 - 12 Dec 2026, 02:41: RELEASE 0.2.0 published (numerical-relativity, -tensor, -gpu, -pump, nr-run), tag v0.2.0.
 - 12 Dec 2026, 02:40: 2e done (head-on: common horizon from t = 6, final M_irr 0.9987, E_rad 9.08e-4 M); 3y-3 ticked; 6x closed.
 - 12 Dec 2026, 01:56: F-mode, Cowling h = 0.5: 2.567 kHz (reference 2.706); h = 0.25 pending.
