@@ -349,7 +349,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       (t, ρ_c, ρ_max, rest mass, α_c) into the HDF5 output; `run_with` has a fluid branch with its own checkpoints (grid,
       conserved and primitive variables): a resumed star run equals a straight one bit for bit (test, coupled and
       Cowling); `nr-run check` describes star files; nr-run passes the feature through.*
+      *Item 2, first result 12 Dec (Cowling, h = 0.5, n = 49, to t = 1000, spectrum from t = 50): F = 2.567 kHz (reference
+      2.706, −5.1%), H1 = 4.271 kHz; central density drifts +3.7% over the run, rest mass −0.1%. Low frequencies are
+      expected at this resolution (16 points across the radius); h = 0.25 decides the convergence.*
 ## Log
+- 12 Dec 2026, 01:56: F-mode, Cowling h = 0.5: 2.567 kHz (reference 2.706); h = 0.25 pending.
 - 12 Dec 2026, 01:25: 0.3 item 4: TOV stars in run files (kind tov, cowling, fluid observer, checkpoints).
 - 12 Dec 2026, 01:19: 0.3 item 2: TOV oscillation runs queued; targets 2.706 kHz (Cowling), 1.458 kHz (full GR).
 - 12 Dec 2026, 01:07: 0.3 item 3: shock tube confirmed against an exact Riemann solver (v* = 0.71399).

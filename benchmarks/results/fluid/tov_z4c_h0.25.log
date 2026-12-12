@@ -1,0 +1,7 @@
+
+running 1 test
+test fluid3d::tests::tov_star_stays_in_equilibrium_with_z4c has been running for over 60 seconds
+TOV with Z4c (n = 97, h = 0.25) to t = 20: max |ρ_c/ρ_c(0) − 1| = 1.822e-2, max |α_c/α_c(0) − 1| = 5.581e-3 (α_c(0) = 0.6699), rest mass 1.50618 → 1.50614
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 100 filtered out; finished in 3306.73s
+
