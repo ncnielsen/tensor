@@ -30,3 +30,8 @@ instead of K̂ = K − 2Θ and changes the Θ terms.
 **Tests.** (1) the (1, 0) cross-check; (2) robust stability and linear wave in CCZ4 mode; (3) 4th-order
 convergence on the gauge wave; (4) decisive: gauge wave A = 0.1, specified gauge, damped CCZ4, to
 t = 1000 at ρ = 1, 2, 4, against Daverio et al.
+
+## Decision, 12 Dec 2026: no BSSN
+
+The user decided not to add BSSN as a scheme: Z4c/CCZ4 cover its uses with better constraint behaviour;
+its only advantage, like-for-like comparison with published BSSN runs, does not justify it now.
