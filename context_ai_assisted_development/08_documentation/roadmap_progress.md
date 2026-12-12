@@ -370,8 +370,8 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       Caution: better agreement than the Cowling run at the same grid, and the window's frequency resolution is 0.21 kHz
       (peaks interpolated): needs the convergence series before it counts as validated.*
       *Convergence 12 Dec (spectra from t = 50; Cowling to t = 1000 except h = 0.25 to 600):
-      Cowling F = 2.567 / 2.629 / 2.686 kHz at h = 0.5 / 0.375 / 0.25 (reference 2.706: −5.1%, −2.8%, −0.7%);
-      Cowling H1 = 4.271 / 4.370 / 4.463 (reference 4.547: −1.8% at h = 0.25); monotone, about first order (the
+      Cowling F = 2.567 / 2.624 / 2.686 kHz at h = 0.5 / 0.375 / 0.25 (reference 2.706: −5.1%, −3.0%, −0.7%);
+      Cowling H1 = 4.271 / 4.362 / 4.463 (reference 4.547: −1.8% at h = 0.25); monotone, about first order (the
       star's surface limits it; a three-point extrapolation gives 2.77 and 4.61, +2.5% and +1.5%, fragile with
       this frequency uncertainty). Coupled to Z4c: F = 1.457 / 1.472 kHz at h = 0.5 / 0.375 (reference 1.458:
       −0.1%, +1.0%). At the finest grids both within 1% of the mode calculations, comparable to the 3D codes of

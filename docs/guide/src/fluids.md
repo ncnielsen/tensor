@@ -88,7 +88,7 @@ with the spacetime fixed, F-mode 1.458 kHz coupled to Einstein's equations.
 | Grid spacing h | F, spacetime fixed | H1, spacetime fixed | F, coupled to Z4c |
 |---|---|---|---|
 | 0.5 | 2.567 kHz (−5.1%) | 4.271 kHz (−6.1%) | 1.457 kHz (−0.1%) |
-| 0.375 | 2.629 kHz (−2.8%) | 4.370 kHz (−3.9%) | 1.472 kHz (+1.0%) |
+| 0.375 | 2.624 kHz (−3.0%) | 4.362 kHz (−4.1%) | 1.472 kHz (+1.0%) |
 | 0.25 | 2.686 kHz (−0.7%) | 4.463 kHz (−1.8%) | — |
 
 The fixed-spacetime frequencies approach the reference values monotonically as the grid is refined;
