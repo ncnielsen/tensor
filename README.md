@@ -12,7 +12,7 @@ Everything about the package is documented once, on the website, and this file l
 | Tests, CPU = GPU bit for bit, standard benchmarks, known failures | [Verification](https://numericalsolution.com/verification.html) |
 | Studies done with the package | [Studies](https://numericalsolution.com/studies.html) |
 | What comes next | [Roadmap](https://numericalsolution.com/roadmap.html) |
-| Every change | [`CHANGELOG.md`](CHANGELOG.md) |
+| Every change | [`CHANGELOG.md`](https://github.com/ncnielsen/tensor/blob/main/CHANGELOG.md) |
 
 API documentation: [docs.rs/numerical-relativity](https://docs.rs/numerical-relativity).
 Licence: MIT OR Apache-2.0 (your choice of either).
@@ -26,8 +26,8 @@ Licence: MIT OR Apache-2.0 (your choice of either).
 | `tensor-core/` | crate `numerical-relativity-tensor` |
 | `nr-run/` | crate `nr-run` (the program) |
 | `legacy/` | the earlier ADM evolution (nightly, not published) |
-| `studies/` | studies, one folder each ([`studies/README.md`](studies/README.md)) |
-| `benchmarks/` | standard benchmarks and black-hole runs ([`benchmarks/README.md`](benchmarks/README.md)) |
+| `studies/` | studies, one folder each ([`studies/README.md`](https://github.com/ncnielsen/tensor/blob/main/studies/README.md)) |
+| `benchmarks/` | standard benchmarks and black-hole runs ([`benchmarks/README.md`](https://github.com/ncnielsen/tensor/blob/main/benchmarks/README.md)) |
 | `docs/guide/` | the user guide (mdBook source, published on the website) |
 
 ## Building and testing
@@ -39,7 +39,7 @@ RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor
 
 ## Citing
 
-See [`CITATION.cff`](CITATION.cff).
+See [`CITATION.cff`](https://github.com/ncnielsen/tensor/blob/main/CITATION.cff).
 
 ## Contributing
 
